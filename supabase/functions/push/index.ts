@@ -20,8 +20,9 @@ const fail = (message: string, status: number) => json({ ok: false, message }, s
 // сообщения от базы — всем подписанным устройствам; на всё один запрос к базе
 async function hook(db: any, body: any) {
   const secret = String(body?.secret ?? "");
-  const r = secret ? await db.from("push_keys").select("public_key,private_key,subs:push_hook_subs").eq("id", 1).eq("hook_secret", secret).maybeSingle() : null;
-  if (!r?.data) return fail("Нет доступа", 401);
+  // секрет сверяется здесь: фильтр в запросе попал бы вместе с ним в логи Supabase
+  const r = secret ? await db.from("push_keys").select("hook_secret,public_key,private_key,subs:push_hook_subs").eq("id", 1).maybeSingle() : null;
+  if (!r?.data || r.data.hook_secret !== secret) return fail("Нет доступа", 401);
   const messages = (Array.isArray(body.messages) ? body.messages : []).slice(0, 8);
   const gone: string[] = [];
   for (const sub of r.data.subs ?? []) {
