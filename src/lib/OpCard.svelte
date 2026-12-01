@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { oc, closeOp } from './opcard.svelte.js';
   import { peek, refresh, put } from './cache.svelte.js';
-  import { loadCategories, setOpCategory, setOpType, loadSplits, saveSplits, clearSplits, rememberRule, countUncat, applyUncat, deleteOp, repeatOp, findBankPair, mergeBankPair } from './data.js';
+  import { loadCategories, setOpCategory, setOpType, loadSplits, saveSplits, clearSplits, rememberRule, countUncat, applyUncat, deleteOp, repeatOp, findBankPair, mergeBankPair, loadReturnPick, setReturnShop, opsLoader } from './data.js';
   import { prefetchAll } from './prefetch.js';
   import { openNewOp } from './newop.svelte.js';
   import { fmt } from './format.js';
@@ -16,6 +16,27 @@
 
   let split = $state(false), parts = $state([]), typePick = $state(false), pick = $state(false), remember = $state(true), armed = $state(false), busy = $state(false), err = $state(''), more = $state(0), timer, sparts = $state([]), showParts = $state(false);
   let pair = $state(null), mergeOpen = $state(false);
+  // возврат без найденной покупки: магазин можно указать вручную
+  let ret = $state(null), shopOpen = $state(false), shopQ = $state('');
+  const shops = $derived((ret?.shops ?? []).filter((x) => x.name.toLowerCase().includes(shopQ.trim().toLowerCase())).slice(0, 30));
+  const buyText = (b) => `${fmt(b.amount, b.amount % 1 ? 2 : 0)} ${o?.sym ?? ''} · ${new Date(b.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Kyiv' })}`;
+  async function loadRet(id) {
+    const r = await loadReturnPick(id);
+    if (oc.open && oc.op?.id === id) ret = r;
+  }
+  async function chooseShop(shop) {
+    busy = true; err = '';
+    const id = o.id, key = oc.key;
+    try {
+      await setReturnShop(id, shop);
+      patch((x) => ({ ...x, return_shop: shop }));
+      shopOpen = false; shopQ = '';
+      await loadRet(id);
+      if (/^ops\.(m|y|r|all)\b/.test(key ?? '')) refresh(key, opsLoader(key), true).catch(() => {});
+      prefetchAll(true);
+    } catch (e) { err = e.message || 'Не удалось сохранить'; }
+    busy = false;
+  }
   let cats = $derived(peek('cats')?.list ?? []);
   // всегда берём свежую версию операции из списка (после смены категории и т. п.)
   let o = $derived(oc.op ? (peek(oc.key)?.ops.find((x) => x.id === oc.op.id) ?? oc.op) : null);
@@ -34,7 +55,8 @@
     refresh('cats', loadCategories).catch(() => {});
     const cur = untrack(() => o);
     untrack(() => {
-      pair = null; mergeOpen = false;
+      pair = null; mergeOpen = false; ret = null; shopOpen = false; shopQ = '';
+      if (cur?.action === 'RETURN') loadRet(cur.id).catch(() => {});
       if (cur?.mono) { findBankPair(cur).then((r) => { if (oc.open && oc.op?.id === cur.id) pair = r; }).catch(() => {}); }
     });
     const act = oc.act;
@@ -69,7 +91,7 @@
     const keep = cats.find((c) => c.id === was.category_id && (a === 'INCOME' ? c.type === 'INCOME' : c.type === 'EXPENSE'));
     patch((x) => ({ ...x, action: a, v: a === 'EXPENSE' ? -x.amount : x.amount, category_id: keep ? keep.id : null, cat: keep ? keep.name : 'Без категории', icon: keep ? keep.icon : 'tag', uncat: !keep, name: x.note.trim() ? x.name : keep ? keep.name : 'Операция' }));
     typePick = false;
-    try { await setOpType(was.id, a, keep ? keep.id : null); prefetchAll(true); }
+    try { await setOpType(was.id, a, keep ? keep.id : null); ret = null; shopOpen = false; if (a === 'RETURN') loadRet(was.id).catch(() => {}); prefetchAll(true); }
     catch (e) { err = e.message || 'Не удалось сменить тип'; patch(() => was); }
     busy = false;
   }
@@ -207,6 +229,28 @@
         {/if}
       </div>
 
+      {#if o.action === 'RETURN' && ret && (ret.shop || !ret.buy)}
+        <div class="rsw">
+          <button class="rs" class:set={ret.shop && ret.buy} aria-expanded={shopOpen} onclick={() => (shopOpen = !shopOpen)}>
+            {#if ret.shop}<OpAvatar icon="back" size={34} name={ret.shop} />{:else}<span class="ri"><Icon name="back" size={17} /></span>{/if}
+            <span class="rt"><b>{ret.shop ? ret.shop.split('\n')[0] : 'Указать магазин'}</b><small>{ret.buy ? 'Вычтено из покупки ' + buyText(ret.buy) : ret.shop ? 'Нет покупки на такую сумму' : 'Покупка не найдена'}</small></span>
+            <span class="rc" class:up={shopOpen}><Icon name="chevron" size={14} /></span>
+          </button>
+          {#if shopOpen}
+            <div class="rl">
+              <input placeholder="Найти магазин" aria-label="Найти магазин" bind:value={shopQ} />
+              {#if ret.shop}<button class="rr un" disabled={busy} onclick={() => chooseShop(null)}>Убрать выбор</button>{/if}
+              {#each shops as x, i (x.shop)}
+                <button class="rr" class:off={!x.buy} style:animation-delay="{Math.min(i, 8) * 40}ms" disabled={busy || !x.buy} onclick={() => chooseShop(x.shop)}>
+                  <OpAvatar icon="cart" size={34} name={x.shop} />
+                  <span class="rt"><b>{x.name}</b><small>{x.buy ? 'Покупка ' + buyText(x.buy) : 'Нет покупки на такую сумму'}</small></span>
+                </button>
+              {:else}<p class="rn">Ничего не найдено</p>{/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
+
       {#if o.mono}<div class="pill"><Icon name="lock" size={14} />Из банка: меняется только категория</div>{/if}
 
       {#if split}
@@ -284,6 +328,19 @@
   .cf :global(.cn.lg), .cn.lg { font-size: 13px; }
   .mct { margin: 14px 4px 2px; } .mct .ct { display: flex; align-items: center; gap: 12px; min-width: 0; } .mct .cn { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; } .mct .cn small { font-size: 13px; font-weight: 500; color: var(--muted); margin-top: 1px; } .mct .q { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgba(229, 88, 77, .14); color: #E5584D; font-weight: 700; flex: none; }
   .lr b.gold { color: var(--gold); font-weight: 600; }
+  .rsw { display: flex; flex-direction: column; gap: 10px; animation: rise2 .3s cubic-bezier(.2, .8, .2, 1) both; }
+  .rs, .rr { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 9px 14px; text-align: left; }
+  .rs { border-radius: 16px; background: var(--card); border: 1px solid rgba(217, 180, 91, .6); animation: glow 2.2s ease-in-out infinite; }
+  .rs.set { animation: none; }
+  @keyframes glow { 50% { background: var(--gold-soft); } }
+  .ri { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; background: linear-gradient(160deg, #EBC77A, #B8862C); color: #fff; }
+  .rt { flex: 1; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; } .rt b { display: block; font-size: 15px; font-weight: 600; } .rt small { display: block; font-size: 12px; color: var(--muted); }
+  .rc { display: flex; color: var(--muted); transition: transform .3s; } .rc.up { transform: rotate(90deg); }
+  .rl { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 8px 0 4px; }
+  .rl input { display: block; width: calc(100% - 20px); margin: 0 10px 4px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--fill); color: inherit; font-size: 16px; }
+  .rr { animation: rise2 .3s cubic-bezier(.2, .8, .2, 1) both; } .rr.off { opacity: .5; }
+  .rr.un { justify-content: center; color: #E5584D; font-weight: 600; font-size: 14px; }
+  .rn { text-align: center; color: var(--muted); font-size: 13px; padding: 14px; }
   .cat :global(svg) { color: var(--muted); flex: none; }
   .seg { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--fill); animation: rise2 .3s cubic-bezier(.2, .8, .2, 1) both; }
   @keyframes rise2 { from { opacity: 0; transform: translateY(8px); } }
@@ -337,5 +394,5 @@
   .act .d.armed .c { background: #E5484D; color: #fff; transform: scale(1.08); }
   .act .d.armed span { color: #E5484D; }
   .pill { display: flex; align-items: center; justify-content: center; gap: 7px; width: max-content; max-width: 100%; margin: 14px auto 12px; padding: 7px 13px; border-radius: 99px; background: rgba(214, 177, 95, .16); color: var(--gold); font-size: 12.5px; font-weight: 500; }
-  @media (prefers-reduced-motion: reduce) { .bd.in > :global(.cf), .bd.in .grp, .bd.in .act, .seg, .pk, .sp { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .bd.in > :global(.cf), .bd.in .grp, .bd.in .act, .seg, .pk, .sp, .rsw, .rs, .rr { animation: none; } }
 </style>

@@ -1,6 +1,6 @@
 import { sb } from './supabase.js';
 import { loadMonthSpend } from './spend.js';
-import { linkReturns, dayKey } from './report.js';
+import { linkReturns, returnChoices, dayKey } from './report.js';
 import { OP_COLS } from './opcols.js';
 import { opsRows, opsFreshSince } from './opsstore.js';
 
@@ -322,7 +322,7 @@ function mapOp(t, cm, am, sc, sp) {
   return {
     id: t.id, date: t.date, action: t.action, amount, to_amount: t.to_amount == null ? null : Number(t.to_amount),
     note: t.note || '', category_id: t.category_id, account_id: t.account_id, from_account_id: t.from_account_id, to_account_id: t.to_account_id,
-    currency: t.currency, rate: t.rate, mono: !!t.mono_op_id, splits: sc.get(t.id) ?? 0,
+    currency: t.currency, return_shop: t.return_shop ?? null, rate: t.rate, mono: !!t.mono_op_id, splits: sc.get(t.id) ?? 0,
     v: dc ? (dc.type === 'EXPENSE' ? -amount : amount) : t.action === 'INCOME' || t.action === 'RETURN' ? amount : t.action === 'EXPENSE' ? -amount : amount,
     foreign, sym: OP_SYM[cur] ?? cur,
     name: clean(t.note) || clean(c?.name) || (tr ? 'Перевод' : 'Операция'),
@@ -452,6 +452,19 @@ export async function loadPayNames(categories) {
 // Смена категории у операции
 export async function setOpCategory(id, categoryId) {
   const r = await sb.from('transactions').update({ category_id: categoryId }).eq('id', id);
+  if (r.error) throw r.error;
+}
+
+// Возврат: из какой покупки он вычтен и какие магазины можно указать вручную
+export async function loadReturnPick(id) {
+  const every = await allOps();
+  const r = every.find((t) => t.id === id);
+  if (!r) return null;
+  const e = linkReturns(every).linked.get(id);
+  return { shop: r.return_shop || null, buy: e ? { amount: Number(e.amount), date: e.date } : null, shops: returnChoices(every, id) };
+}
+export async function setReturnShop(id, shop) {
+  const r = await sb.from('transactions').update({ return_shop: shop }).eq('id', id);
   if (r.error) throw r.error;
 }
 

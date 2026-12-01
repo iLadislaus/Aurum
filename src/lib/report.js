@@ -42,26 +42,55 @@ function prevOf(p, today) {
 // Тратой считается только то, что не вернулось; такая трата остаётся в дне и категориях самого списания.
 // Возврат без найденной покупки в расходы и доходы не идёт
 const shopKey = (s) => (s || '').trim().replace(/^(скасування\.|повернення платежу|возврат\.?|платіж)\s*/i, '').trim().toLowerCase();
-export function linkReturns(ops) {
-  const spent = new Map();
+// какие покупки подходят возврату: раньше него, не старше полугода, и сумма в них ещё помещается
+const fits = (list, r, back) => {
+  const t = new Date(r.date).getTime(), amount = Number(r.amount);
+  const left = (e) => Number(e.amount) - (back.get(e.id) ?? 0);
+  // сначала списание ровно на эту сумму, иначе самое позднее, из которого она помещается
+  return list.filter((e) => { const d = t - new Date(e.date).getTime(); return d >= -120000 && d <= 180 * 86400000 && left(e) + 0.005 >= amount; })
+    .sort((a, b) => (Math.abs(left(b) - amount) < 0.005) - (Math.abs(left(a) - amount) < 0.005) || new Date(b.date) - new Date(a.date));
+};
+const grouped = (ops, key) => {
+  const m = new Map();
   for (const o of ops) {
     if (o.action !== 'EXPENSE' || !shopKey(o.note)) continue;
-    const k = o.account_id + '|' + shopKey(o.note);
-    if (!spent.has(k)) spent.set(k, []);
-    spent.get(k).push(o);
+    const k = key(o);
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(o);
   }
+  return m;
+};
+// магазин, выбранный вручную: карта может быть другой, валюта та же
+const shopIn = (currency, shop) => (currency ?? '') + '|' + shopKey(shop);
+
+export function linkReturns(ops) {
+  const own = grouped(ops, (o) => o.account_id + '|' + shopKey(o.note));
+  const any = grouped(ops, (o) => shopIn(o.currency, o.note));
   const back = new Map(), linked = new Map();
-  const rets = ops.filter((o) => o.action === 'RETURN').sort((a, b) => new Date(a.date) - new Date(b.date));
+  // сначала возвраты, которые находят покупку сами, затем те, где магазин указан вручную
+  const rets = ops.filter((o) => o.action === 'RETURN').sort((a, b) => !!a.return_shop - !!b.return_shop || new Date(a.date) - new Date(b.date));
   for (const r of rets) {
-    const t = new Date(r.date).getTime(), amount = Number(r.amount);
-    const left = (e) => Number(e.amount) - (back.get(e.id) ?? 0);
-    // сначала списание ровно на эту сумму, иначе самое позднее, из которого она помещается
-    const fit = (spent.get(r.account_id + '|' + shopKey(r.note)) ?? [])
-      .filter((e) => { const d = t - new Date(e.date).getTime(); return d >= -120000 && d <= 180 * 86400000 && left(e) + 0.005 >= amount; })
-      .sort((a, b) => (Math.abs(left(b) - amount) < 0.005) - (Math.abs(left(a) - amount) < 0.005) || new Date(b.date) - new Date(a.date));
-    if (fit[0]) { back.set(fit[0].id, r2((back.get(fit[0].id) ?? 0) + amount)); linked.set(r.id, fit[0]); }
+    const list = r.return_shop ? any.get(shopIn(r.currency, r.return_shop)) : own.get(r.account_id + '|' + shopKey(r.note));
+    const e = fits(list ?? [], r, back)[0];
+    if (e) { back.set(e.id, r2((back.get(e.id) ?? 0) + Number(r.amount))); linked.set(r.id, e); }
   }
   return { back, linked };
+}
+
+// Список магазинов для возврата: у каждого покупка, из которой он вычтется (или null, если сумма не помещается)
+export function returnChoices(ops, id) {
+  const r = ops.find((o) => o.id === id);
+  if (!r) return [];
+  const { back } = linkReturns(ops.filter((o) => o.id !== id));
+  const t = new Date(r.date).getTime();
+  const recent = ops.filter((o) => { const d = t - new Date(o.date).getTime(); return d >= -120000 && d <= 180 * 86400000 && (o.currency ?? '') === (r.currency ?? ''); });
+  const exact = (x) => !!x.buy && Math.abs(Number(x.buy.amount) - (back.get(x.buy.id) ?? 0) - Number(r.amount)) < 0.005;
+  return [...grouped(recent, (o) => shopKey(o.note)).values()]
+    .map((list) => {
+      const last = list.reduce((a, b) => (new Date(b.date) > new Date(a.date) ? b : a));
+      return { shop: last.note.trim(), name: last.note.trim().split('\n')[0], buy: fits(list, r, back)[0] ?? null, last: last.date };
+    })
+    .sort((a, b) => !!b.buy - !!a.buy || exact(b) - exact(a) || new Date(b.buy?.date ?? b.last) - new Date(a.buy?.date ?? a.last));
 }
 
 const GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
