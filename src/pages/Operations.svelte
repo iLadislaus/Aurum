@@ -74,14 +74,14 @@
   });
   const nfil = $derived(activeCount());
 
-  // итоги выбранного по гривневым счетам: расходы за вычетом возвратов
+  // итоги выбранного по гривневым счетам: расходы — всё реально списанное, возвраты идут только в итог
   let tot = $derived.by(() => {
-    let exp = 0, inc = 0;
+    let exp = 0, inc = 0, ret = 0;
     for (const t of found) {
       if (t.foreign || t.action === 'TRANSFER') continue;
-      if (t.action === 'EXPENSE') exp += t.amount; else if (t.action === 'RETURN') exp -= t.amount; else inc += t.amount;
+      if (t.action === 'EXPENSE') exp += t.amount; else if (t.action === 'RETURN') ret += t.amount; else inc += t.amount;
     }
-    return { exp, inc, net: inc - exp };
+    return { exp, inc, net: inc + ret - exp };
   });
   let uncatCount = $derived(base.filter((t) => t.uncat).length);
 
@@ -253,7 +253,7 @@
   <div hidden={sugg.length > 0}><OpsPeriod /></div>
   {#if data}
     <div class="sm" bind:this={card}>
-      <div class="r"><div><span>Расходы</span><b class:pos={tot.exp < 0}>{tot.exp > 0 ? '−' : tot.exp < 0 ? '+' : ''}{cash(Math.abs(tot.exp), 0)}</b></div><div><span>Доходы</span><b class:pos={tot.inc > 0}>{tot.inc > 0 ? '+' : ''}{cash(tot.inc, 0)}</b></div></div>
+      <div class="r"><div><span>Расходы</span><b>{tot.exp ? '−' : ''}{cash(tot.exp, 0)}</b></div><div><span>Доходы</span><b class:pos={tot.inc > 0}>{tot.inc > 0 ? '+' : ''}{cash(tot.inc, 0)}</b></div></div>
       <div class="pb"><i class="e" style:flex={Math.max(tot.exp, 1)}></i><i class="g" style:flex={Math.max(tot.inc, 1)}></i></div>
       <div class="nt"><span>{nfil || q.trim() ? 'Итого по выбранному · ' + found.length : 'Итого ' + perWord()}</span><b class:pos={tot.net >= 0}>{tot.net >= 0 ? '+' : '−'}{cash(Math.abs(tot.net), 0)}</b></div>
     </div>
