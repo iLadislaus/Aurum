@@ -15,7 +15,7 @@ async function all(query) {
   }
 }
 
-const COLS = ['id', 'date', 'action', 'amount', 'category_id', 'note', 'account_id', 'from_account_id'];
+const COLS = ['id', 'date', 'action', 'amount', 'category_id', 'note', 'account_id', 'from_account_id', 'currency', 'return_shop'];
 // траты и возвраты начиная с даты, по порядку
 function spendOps(rows, since) {
   const from = Date.parse(since);
