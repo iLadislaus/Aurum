@@ -1,5 +1,6 @@
 import { sb } from './supabase.js';
 import { loadMonthSpend } from './spend.js';
+import { linkReturns, dayKey } from './report.js';
 import { OP_COLS } from './opcols.js';
 import { opsRows, opsFreshSince } from './opsstore.js';
 
@@ -55,13 +56,21 @@ export async function loadHome() {
   const day0 = ymd(now);
   const today = list.filter((t) => t.action === 'EXPENSE' && ymd(new Date(t.date)) === day0 && !kind.get(t.account_id)?.is_foreign).reduce((s, t) => s + Number(t.amount), 0);
 
+  // вернувшееся вычитается из месяца самой покупки, а не из месяца возврата
+  const returned = new Map(), { back } = linkReturns(list);
+  const foreignAcc = new Set(accs.data.filter((a) => a.is_foreign).map((a) => a.id));
+  for (const t of list) {
+    if (!back.has(t.id) || foreignAcc.has(t.account_id)) continue;
+    const k = dayKey(t.date).slice(0, 7);
+    returned.set(k, (returned.get(k) ?? 0) + back.get(t.id));
+  }
   const months = sums.map((r, i) => {
     const d = mons[i], s = r.data;
     return {
       label: MON[d.getUTCMonth()][0].toUpperCase() + MON[d.getUTCMonth()].slice(1),
       name: MON_FULL[d.getUTCMonth()],
       income: Number(s.income),
-      expense: Number(s.expense) - Number(s.returns)
+      expense: Math.max(0, Math.round((Number(s.expense) - (returned.get(d.toISOString().slice(0, 7)) ?? 0)) * 100) / 100)
     };
   });
   const cur = sums[sums.length - 1].data;
@@ -324,12 +333,19 @@ function mapOp(t, cm, am, sc, sp) {
   };
 }
 
+// ev — сколько операция даёт в итоги: покупка за вычетом возвращённого (ищем по всей истории), сам возврат ничего
+function countReturns(ops, back) {
+  for (const o of ops) o.ev = o.action === 'RETURN' ? 0 : o.action === 'EXPENSE' ? -Math.max(0, Math.round((o.amount - (back.get(o.id) ?? 0)) * 100) / 100) : o.v;
+}
+
 // Операции за любой период: a и b — границы (ISO), без границы — до края; страницами по 1000
 export async function loadOpsRange(a, b) {
   const from = a ? Date.parse(a) : -Infinity, to = b ? Date.parse(b) : Infinity;
-  const rows = (await allOps()).filter((t) => { const d = Date.parse(t.date); return d >= from && d < to; });
+  const every = await allOps();
+  const rows = every.filter((t) => { const d = Date.parse(t.date); return d >= from && d < to; });
   const { cm, am, sc, sp } = await loadRefs();
   const ops = rows.filter((t) => !isMarker(t)).map((t) => mapOp(t, cm, am, sc, sp));
+  countReturns(ops, linkReturns(every).back);
   flagPaired(rows, ops);
   pairRefunds(ops);
   return { ops };

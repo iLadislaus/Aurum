@@ -74,12 +74,12 @@
   });
   const nfil = $derived(activeCount());
 
-  // итоги выбранного по гривневым счетам: расходы за вычетом возвратов
+  // итоги выбранного по гривневым счетам: возвращённое вычтено из самой покупки, возвраты не считаются
   let tot = $derived.by(() => {
     let exp = 0, inc = 0;
     for (const t of found) {
       if (t.foreign || t.action === 'TRANSFER') continue;
-      if (t.action === 'EXPENSE') exp += t.amount; else if (t.action === 'RETURN') exp -= t.amount; else inc += t.amount;
+      if (t.action === 'EXPENSE') exp += Math.abs(t.ev ?? t.v); else if (t.action !== 'RETURN') inc += t.amount;
     }
     return { exp, inc, net: inc - exp };
   });
@@ -142,7 +142,7 @@
       let g = out.at(-1);
       if (!g || g.k !== k) out.push((g = { k, title: dayTitle(k), sum: 0, items: [] }));
       g.items.push(t);
-      if (!t.foreign && t.action !== 'TRANSFER') g.sum += t.v;
+      if (!t.foreign && t.action !== 'TRANSFER') g.sum += t.ev ?? t.v;
     }
     return out;
   });

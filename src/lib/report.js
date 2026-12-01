@@ -39,7 +39,8 @@ function prevOf(p, today) {
 }
 
 // Возвраты: каждый привязываем к списанию, которое он отменяет (тот же счёт и название, до полугода назад).
-// Тратой считается только то, что не вернулось; такая трата остаётся в дне и категориях самого списания
+// Тратой считается только то, что не вернулось; такая трата остаётся в дне и категориях самого списания.
+// Возврат без найденной покупки в расходы и доходы не идёт
 const shopKey = (s) => (s || '').trim().replace(/^(скасування\.|повернення платежу|возврат\.?|платіж)\s*/i, '').trim().toLowerCase();
 export function linkReturns(ops) {
   const spent = new Map();
@@ -110,7 +111,6 @@ function ledger(raw) {
         if (c.type === 'EXPENSE' && (o.action === 'EXPENSE' || o.action === 'TRANSFER')) rows.push({ ...base, type: 'paid' });
         else if (c.type === 'INCOME' && (o.action === 'INCOME' || o.action === 'TRANSFER')) rows.push({ ...base, type: 'taken' });
       } else if (o.action === 'EXPENSE') rows.push({ ...base, type: 'exp' });
-      else if (o.action === 'RETURN') rows.push({ ...base, type: 'exp', amount: -amount });
       else if (o.action === 'INCOME') rows.push({ ...base, type: 'inc' });
     }
   }
