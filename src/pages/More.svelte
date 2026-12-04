@@ -8,9 +8,10 @@
   import { openRules } from '../lib/rules.svelte.js';
   import { openLogos } from '../lib/logoswin.svelte.js';
   import { openNotify } from '../lib/notifywin.svelte.js';
+  import { openApps } from '../lib/appswin.svelte.js';
   import { peek } from '../lib/cache.svelte.js';
 
-  let rules = $state(null), mono = $state('');
+  let rules = $state(null), mono = $state(''), apps = $state(0);
 
   const ago = (iso) => {
     const d = Math.round((Date.now() - new Date(iso)) / 3600000);
@@ -21,6 +22,7 @@
     sb.from('rules').select('id', { count: 'exact', head: true }).then((r) => { if (r.count != null) rules = r.count; });
     sb.from('transactions').select('date').not('mono_op_id', 'is', null).order('date', { ascending: false }).limit(1)
       .then((r) => { if (r.data?.[0]) mono = 'последняя операция ' + ago(r.data[0].date); });
+    sb.from('app_links').select('id', { count: 'exact', head: true }).eq('status', 'active').then((r) => { if (r.count != null) apps = r.count; });
   });
 
   // после правок в окне «Правила» счётчик берётся из свежего списка
@@ -55,6 +57,11 @@
       <span class="ic"><Icon name="bank" size={17} /></span>
       <span class="m"><b>Monobank</b><small>{mono || 'синхронизация'}</small></span>
       <span class="pill ok">онлайн</span><span class="ch"><Icon name="chevron" size={14} /></span>
+    </button>
+    <button class="it" onclick={openApps}>
+      <span class="ic"><Icon name="car" size={17} /></span>
+      <span class="m"><b>Подключённые приложения</b><small>{apps ? 'Garage видит категорию для заправок' : 'Garage: заправки из операций'}</small></span>
+      {#if apps}<span class="pill ok">{apps}</span>{/if}<span class="ch"><Icon name="chevron" size={14} /></span>
     </button>
   </div>
   <p class="ver rise" style="--i:3">Aurum · версия {__APP_VERSION__}</p>
