@@ -24,7 +24,7 @@ create policy "owner only" on public.app_links for all
   with check (auth.uid() = '6a19c40b-05af-4ce4-ac73-9a2d3476767a'::uuid);
 
 create or replace function public.app_hash(p text) returns text
-  language sql immutable as $$ select encode(sha256(convert_to(p, 'UTF8')), 'hex') $$;
+  language sql immutable set search_path = public as $$ select encode(sha256(convert_to(p, 'UTF8')), 'hex') $$;
 
 -- Garage вводит код: при успехе связь становится активной. Неверный код считается попыткой для всех ожидающих кодов,
 -- после 5 попыток коды перестают работать (подбор невозможен). Ответ: {ok, category} или {ok:false, error}.
