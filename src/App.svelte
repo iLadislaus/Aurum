@@ -31,6 +31,7 @@
   import MonoConnect from './lib/MonoConnect.svelte';
   import LogoPick from './lib/LogoPick.svelte';
   import NotifySheet from './lib/NotifySheet.svelte';
+  import AppsSheet from './lib/AppsSheet.svelte';
   import { cal } from './lib/opsfilter.svelte.js';
   import { prefetchAll } from './lib/prefetch.js';
   import { startUpdateWatch } from './lib/update.svelte.js';
@@ -80,7 +81,7 @@
   {/if}
 </main>
 <UpdateBanner />
-{#if auth.session}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet /><CatSheet /><PlanSheet /><DistSheet /><AnalyticsSheet /><RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
+{#if auth.session}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet /><CatSheet /><PlanSheet /><DistSheet /><AnalyticsSheet /><RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><AppsSheet /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
 {#if auth.session}<TabBar />{/if}
 
 <style>
