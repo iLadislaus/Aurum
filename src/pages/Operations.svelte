@@ -1,6 +1,12 @@
 <script>
   import { onMount, tick, untrack } from 'svelte';
-    import { loadCategories, loadAccList, opsLoader, deleteOp, repeatOp, clearSplits, unmergeOp } from '../lib/data.js';
+  import { loadCategories, loadAccList, opsLoader, deleteOp, repeatOp, clearSplits, unmergeOp, setOpCategory } from '../lib/data.js';
+  import { SvelteSet } from 'svelte/reactivity';
+  import { view, keys, anyLayer } from '../lib/desktop.svelte.js';
+  import { typing } from '../lib/hotkeys.js';
+  import { exportOps } from '../lib/opsExport.js';
+  import { openImport } from '../lib/importwin.svelte.js';
+  import { openCatPick } from '../lib/catpick.svelte.js';
   import { peek, refresh, put } from '../lib/cache.svelte.js';
   import { prefetchAll } from '../lib/prefetch.js';
   import { fmt, cash } from '../lib/format.js';
@@ -133,10 +139,20 @@
     const d = new Date(k + 'T12:00:00');
     return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
   }
+  // сортировка таблицы на компьютере: по дате (с днями), иначе одним списком
+  let sort = $state({ k: 'date', dir: -1 });
+  const SORTF = { date: (t) => t.date, name: (t) => t.name.toLowerCase(), cat: (t) => t.cat.toLowerCase(), acc: (t) => (t.acc || '').toLowerCase(), amount: (t) => t.v };
+  const sortBy = (k) => { sort = sort.k === k ? { k, dir: -sort.dir } : { k, dir: k === 'date' || k === 'amount' ? -1 : 1 }; };
+  let sorted = $derived.by(() => {
+    if (sort.k === 'date' && sort.dir < 0) return found;
+    const f = SORTF[sort.k];
+    return [...found].sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
+  });
   // порции по 50: остальное подгружается при прокрутке
-  let shownList = $derived(found.slice(0, limit));
+  let shownList = $derived(sorted.slice(0, limit));
   let groups = $derived.by(() => {
     const out = [];
+    if (sort.k !== 'date') return shownList.length ? [{ k: 'all', title: '', sum: 0, items: shownList }] : [];
     for (const t of shownList) {
       const k = dayKey(t.date);
       let g = out.at(-1);
@@ -162,6 +178,8 @@
     if (!searching) return;
     const t = e.target;
     if (t.closest?.('.hb')) return;
+    // на компьютере поиск не прячется: касание мимо только убирает подсказки
+    if (view.desktop) { if (!t.closest?.('.sg')) focused = false; return; }
     if (t.closest?.('.sg, .frow, .fpwrap')) { if (!t.closest('.sg')) { focused = false; inputEl?.blur(); } return; }
     closeSearch();
   }
@@ -202,19 +220,103 @@
     ...(t.splits ? [{ t: 'Убрать разделение', icon: 'close', run: () => unsplit(t) }] : []),
     ...(!t.mono ? [...(!t.splits ? [{ t: 'Повторить', icon: 'copy', run: () => repeat(t) }] : []), { t: 'Удалить', icon: 'trash', danger: true, sep: true, run: () => (askDel = t) }] : [])
   ]);
+  // ---------- компьютер: поиск всегда открыт, выбор нескольких строк, действия над выбранными, экспорт и импорт
+  $effect(() => { if (view.desktop) searching = true; else untrack(closeSearch); });
+  $effect(() => { if (keys.find) untrack(async () => { keys.find = false; searching = true; await tick(); inputEl?.focus(); }); });
+  $effect(() => { if (keys.changed) untrack(() => load(key)); });
+
+  const sel = new SvelteSet();
+  let anchor = null;
+  $effect(() => { key; untrack(() => { sel.clear(); anchor = null; }); });
+  let selOps = $derived(found.filter((t) => sel.has(t.id)));
+  let selSum = $derived(selOps.reduce((s, t) => s + (t.foreign || t.action === 'TRANSFER' ? 0 : t.v), 0));
+  let allSel = $derived(found.length > 0 && selOps.length === found.length);
+  function pickRow(t, e) {
+    if (e?.shiftKey && anchor != null) {
+      const ids = shownList.map((x) => x.id), a = ids.indexOf(anchor), b = ids.indexOf(t.id);
+      if (a >= 0 && b >= 0) { for (let i = Math.min(a, b); i <= Math.max(a, b); i++) sel.add(ids[i]); anchor = t.id; return; }
+    }
+    if (sel.has(t.id)) sel.delete(t.id); else sel.add(t.id);
+    anchor = t.id;
+  }
+  const toggleAll = () => { if (allSel) sel.clear(); else for (const t of found) sel.add(t.id); };
+  function rowClick(e, t) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) { e.preventDefault(); pickRow(t, e); return; }
+    openOp(t, key);
+  }
+
+  let note = $state(''), noteT = 0;
+  const say = (m) => { note = m; clearTimeout(noteT); noteT = setTimeout(() => (note = ''), 2800); };
+  let work = $state('');
+  async function bulk(label, list, fn) {
+    if (!list.length) return;
+    work = label;
+    let n = 0;
+    try { for (const t of list) { await fn(t); n++; } }
+    catch (e) { err = e.message || 'Не получилось'; say(`Сделано ${n} из ${list.length}: ${err}`); }
+    sel.clear(); work = '';
+    await load(key); prefetchAll(true);
+    return n;
+  }
+  let askBulk = $state(false);
+  let delList = $derived(selOps.filter((t) => !t.mono));
+  async function bulkDelete() {
+    askBulk = false;
+    const n = await bulk('Удаляю…', delList, (t) => deleteOp(t.id));
+    if (n) say(`Удалено: ${n}`);
+  }
+  async function bulkRepeat() {
+    const l = selOps.filter((t) => !t.mono && !t.splits);
+    if (!l.length) { say('Банковские и разделённые операции повторить нельзя'); return; }
+    const n = await bulk('Повторяю…', l, (t) => repeatOp(t));
+    if (n) say(`Повторено с сегодняшней датой: ${n}`);
+  }
+  function bulkCat() {
+    const l = selOps.filter((t) => t.action !== 'TRANSFER' && !t.splits);
+    if (!l.length) { say('У переводов и разделённых операций категорию так не поменять'); return; }
+    const types = new Set(l.map((t) => (t.action === 'INCOME' ? 'INCOME' : 'EXPENSE')));
+    if (types.size > 1) { say('Выберите только расходы или только доходы'); return; }
+    openCatPick([...types][0], l.length, async (c) => {
+      const n = await bulk('Меняю категорию…', l, (t) => setOpCategory(t.id, c.id));
+      if (n) say(`Категория «${c.name}»: ${n}`);
+    });
+  }
+  const exportMenu = (el, list, label) => openCtx(el, [
+    { t: 'Excel (.xlsx)', icon: 'down', run: () => exportOps(list, label, 'xlsx') },
+    { t: 'CSV для таблиц', icon: 'down', run: () => exportOps(list, label, 'csv') }
+  ]);
+  function deskKeys(e) {
+    if (!view.desktop || anyLayer() || askBulk || askDel || typing(e.target) || e.altKey) return;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.code === 'KeyA') { e.preventDefault(); for (const t of found) sel.add(t.id); return; }
+    if (!mod && (e.key === 'Delete' || e.key === 'Backspace') && sel.size) { e.preventDefault(); if (delList.length) askBulk = true; else say('Банковские операции удалить нельзя'); return; }
+    if (e.key === 'Escape' && sel.size) sel.clear();
+  }
+  const COLS = [['name', 'Операция'], ['cat', 'Категория'], ['acc', 'Счёт'], ['amount', 'Сумма']];
+  const hm = (iso) => new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
+  const dm = (iso) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'Europe/Kyiv' });
+
   const sgn = (t) => (t.action === 'TRANSFER' ? '' : t.v > 0 ? '+' : '−');
   const amt = (t) => sgn(t) + fmt(Math.abs(t.action === 'TRANSFER' ? t.amount : t.v), t.foreign ? 2 : Math.abs(t.amount) % 1 ? 2 : 0) + ' ' + t.sym;
 </script>
 
-<svelte:window onpointerdown={away} />
+<svelte:window onpointerdown={away} onkeydown={deskKeys} />
 
 <section>
   <div class="head rise">
-    <h1 class="large-title">Операции</h1>
+    <div>{#if view.desktop}<div class="sub">{periodText} · {found.length} {found.length % 10 === 1 && found.length % 100 !== 11 ? 'операция' : [2, 3, 4].includes(found.length % 10) && ![12, 13, 14].includes(found.length % 100) ? 'операции' : 'операций'}</div>{/if}<h1 class="large-title">Операции</h1></div>
+    {#if view.desktop}
+      <div class="db">
+        <button class="btn" onclick={openImport} title="Загрузить операции из Excel или CSV"><Icon name="down" size={16} />Импорт</button>
+        <button class="btn" disabled={!found.length} onclick={(e) => exportMenu(e.currentTarget, found, periodText)}><Icon name="upload" size={16} />Экспорт</button>
+        <button class="btn gold" onclick={() => openNewOp()} title="N">+ Операция</button>
+      </div>
+    {:else}
     <div class="hb">
       <button class="rf" class:on={searching || nfil > 0} aria-label="Поиск" onclick={toggleSearch}><Icon name={searching ? 'plus' : 'search'} size={20} />{#if nfil > 0 && !searching}<i class="bd">{nfil}</i>{/if}</button>
       <button class="rf plus" aria-label="Новая операция" onclick={(e) => flyOpen(e, () => openNewOp())}><Icon name="plus" size={20} /></button>
     </div>
+    {/if}
   </div>
 
   {#if searching}
@@ -268,6 +370,41 @@
   {:else}
     <UncatBanner n={uncatCount} onopen={() => { const t = base.find((x) => x.uncat); if (t) openOp(t, key); }} />
 
+    {#if view.desktop}
+      {#if sel.size}
+        <div class="selbar">
+          <b>Выбрано: {sel.size}{selSum ? ' · ' + (selSum > 0 ? '+' : '−') + cash(Math.abs(selSum), 0) : ''}</b>
+          <button class="btn" onclick={bulkCat}>Категория</button>
+          <button class="btn" onclick={bulkRepeat}>Повторить</button>
+          <button class="btn" onclick={(e) => exportMenu(e.currentTarget, selOps, 'выбранные')}>Экспорт</button>
+          <button class="btn red" onclick={() => (delList.length ? (askBulk = true) : say('Банковские операции удалить нельзя'))}>Удалить</button>
+          <button class="btn x" aria-label="Снять выбор" title="Esc" onclick={() => sel.clear()}>✕</button>
+        </div>
+      {/if}
+      <div class="tb" role="table" aria-label="Операции">
+        <div class="row th" role="row">
+          <span class="ck"><input type="checkbox" checked={allSel} indeterminate={sel.size > 0 && !allSel} onchange={toggleAll} aria-label="Выбрать все" title="⌘/Ctrl+A" /></span>
+          {#each COLS as [k, label] (k)}
+            <button class="so" class:on={sort.k === k} class:r={k === 'amount'} onclick={() => sortBy(k)}>{label}{#if sort.k === k}<i>{sort.dir < 0 ? '↓' : '↑'}</i>{/if}</button>
+          {/each}
+        </div>
+        {#if sort.k !== 'date'}<button class="reset" onclick={() => (sort = { k: 'date', dir: -1 })}>Сортировка: {COLS.find((c) => c[0] === sort.k)?.[1].toLowerCase()} · вернуть по дате</button>{/if}
+        {#each groups as g (g.k)}
+          {#if g.title}<div class="row day" role="row"><span></span><span>{g.title}</span><span></span><span></span><b class="r">{g.sum ? (g.sum > 0 ? '+' : '−') + cash(Math.abs(g.sum), 0) : ''}</b></div>{/if}
+          {#each g.items as t (t.id)}
+            <div class="row ro" class:sel={sel.has(t.id)} class:un={t.uncat} role="row" tabindex="0" use:longpress={(el) => menuOp(el, t)} onclick={(e) => rowClick(e, t)} onkeydown={(e) => { if (e.key === 'Enter') openOp(t, key); else if (e.key === ' ') { e.preventDefault(); pickRow(t, e); } }}>
+              <span class="ck"><input type="checkbox" checked={sel.has(t.id)} onclick={(e) => { e.stopPropagation(); pickRow(t, e); }} aria-label="Выбрать" /></span>
+              <span class="nc">{#if t.uncat}<span class="q">?</span>{:else}<OpAvatar icon={t.icon} size={34} name={t.splits ? '' : t.name} />{/if}<span class="nm"><b>{t.name}</b><small>{sort.k === 'date' ? hm(t.date) : dm(t.date) + ', ' + hm(t.date)}{t.mono ? ' · банк' : ''}</small></span></span>
+              <span class="cc"><span class="tag" class:un={t.uncat}>{t.cat}</span></span>
+              <span class="ac">{t.acc}</span>
+              <span class="r"><span class="am" class:pos={t.v > 0 && t.action !== 'TRANSFER'} class:tr={t.action === 'TRANSFER'}>{amt(t)}</span>{#if t.net != null}<small class="nt">итого {fmt(t.net, t.net % 1 ? 2 : 0)} {t.sym}</small>{/if}</span>
+            </div>
+          {/each}
+        {:else}
+          <p class="msg">{q || onlyUncat || nfil ? 'Ничего не найдено' : per.mode === 'all' ? 'Операций пока нет' : 'В этом периоде операций нет'}</p>
+        {/each}
+      </div>
+    {:else}
     {#each groups as g (g.k)}
       <div class="dh"><span>{g.title}</span><b>{g.sum ? (g.sum > 0 ? '+' : '−') + cash(Math.abs(g.sum), 0) : ''}</b></div>
       <div class="cd">
@@ -284,9 +421,18 @@
     {:else}
       <p class="msg">{q || onlyUncat || nfil ? 'Ничего не найдено' : per.mode === 'all' ? 'Операций пока нет' : 'В этом периоде операций нет'}</p>
     {/each}
+    {/if}
     {#if limit < found.length}<div class="more" bind:this={sentinel}>Подгружаю ещё…</div>{/if}
   {/if}
-  {#if busy}<div class="toast">Повторяю…</div>{/if}
+  {#if busy || work || note}<div class="toast">{work || (busy ? 'Повторяю…' : note)}</div>{/if}
+  {#if askBulk}
+    <div class="dbg" role="presentation" onclick={() => (askBulk = false)}>
+      <div class="dlg" role="alertdialog" aria-label="Удалить операции" onclick={(e) => e.stopPropagation()}>
+        <p><b>Удалить {delList.length} {delList.length === 1 ? 'операцию' : delList.length < 5 ? 'операции' : 'операций'}?</b>Вернуть их будет нельзя.{#if delList.length < selOps.length} Банковские ({selOps.length - delList.length}) останутся: их удалить нельзя.{/if}</p>
+        <div><button onclick={() => (askBulk = false)}>Отмена</button><button class="x" onclick={bulkDelete}>Удалить</button></div>
+      </div>
+    </div>
+  {/if}
   {#if askDel}
     <div class="dbg" role="presentation" onclick={() => (askDel = null)}>
       <div class="dlg" role="alertdialog" aria-label="Удалить операцию" onclick={(e) => e.stopPropagation()}>
@@ -377,6 +523,49 @@
   .dlg button { flex: 1; height: 48px; font-size: 16px; color: #C9A24A; }
   .dlg button + button { border-left: .5px solid var(--line); }
   .dlg button.x { color: #E5484D; font-weight: 600; }
+
+  /* ---------- компьютер: таблица операций */
+  .sub { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+  .db { display: flex; gap: 8px; padding-bottom: 4px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: 19px; font-size: 14px; font-weight: 600; color: var(--text); background: var(--fill); white-space: nowrap; transition: background .2s, box-shadow .2s; }
+  .btn:hover { box-shadow: inset 0 0 0 1px rgba(214, 164, 62, .55); }
+  .btn:disabled { opacity: .5; }
+  .btn :global(svg) { color: var(--gold); }
+  .btn.gold { color: #1a150d; background: linear-gradient(180deg, #F6E3A1, #D9B24C); box-shadow: 0 6px 20px -8px rgba(232, 194, 119, .7), inset 0 1px 0 rgba(255, 255, 255, .6); }
+  .btn.red { color: var(--neg); }
+  .btn.x { width: 38px; padding: 0; color: var(--muted); }
+  .selbar { position: sticky; top: 10px; z-index: 7; display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 8px 8px 18px; border-radius: 22px;
+    background: rgba(40, 32, 16, .82); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: inset 0 0 0 .5px rgba(232, 194, 119, .5), 0 10px 28px rgba(0, 0, 0, .35); animation: dpop .25s cubic-bezier(.2, .9, .3, 1.2) both; }
+  .selbar b { flex: 1; color: #F0CB82; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .selbar .btn { color: #F4EEDD; background: rgba(255, 255, 255, .08); }
+  .selbar .btn.red { color: #FF8A7E; }
+  .tb { margin-top: 14px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
+  .row { display: grid; grid-template-columns: 46px minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(130px, .9fr); align-items: center; gap: 12px; padding: 0 20px 0 6px; }
+  .row > * { min-width: 0; }
+  .th { height: 42px; position: sticky; top: 0; z-index: 3; background: var(--card); box-shadow: 0 .5px 0 var(--line); }
+  .so { display: inline-flex; align-items: center; gap: 4px; height: 42px; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); text-align: left; }
+  .so:hover, .so.on { color: var(--gold); }
+  .so.r { justify-content: flex-end; }
+  .so i { font-style: normal; }
+  .reset { display: block; width: 100%; padding: 8px 20px; text-align: left; font-size: 12.5px; color: var(--gold); background: var(--gold-soft); }
+  .ck { display: grid; place-items: center; }
+  .ck input { width: 17px; height: 17px; margin: 0; accent-color: #D9B24C; cursor: pointer; }
+  .day { padding-top: 16px; padding-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--gold); text-transform: uppercase; letter-spacing: .03em; }
+  .day .r { text-align: right; }
+  .day b { text-transform: none; letter-spacing: 0; color: var(--muted); font-weight: 600; }
+  .row.ro { min-height: 54px; border-top: .5px solid var(--line); cursor: pointer; transition: background .15s; outline: 0; }
+  .day + .row.ro { border-top: 0; }
+  .row.ro:hover { background: rgba(232, 194, 119, .06); }
+  .row.ro:focus-visible { box-shadow: inset 0 0 0 1.5px rgba(232, 194, 119, .6); }
+  .row.ro.sel { background: rgba(232, 194, 119, .13); }
+  .row.ro.un { background: rgba(229, 88, 77, .06); }
+  .nc { display: flex; align-items: center; gap: 12px; }
+  .nc .q { width: 34px; height: 34px; }
+  .tag { display: inline-block; max-width: 100%; padding: 3px 10px; border-radius: 99px; font-size: 12.5px; background: var(--fill); box-shadow: inset 0 0 0 .5px rgba(232, 194, 119, .22); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+  .tag.un { color: #E5584D; font-weight: 600; }
+  .ac { font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ro .r { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+  .tb .msg { padding: 40px 0; }
   @keyframes dfade { from { opacity: 0; } }
   @keyframes dpop { from { opacity: 0; transform: scale(.9); } }
 </style>

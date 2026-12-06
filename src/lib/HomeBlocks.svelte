@@ -1,5 +1,6 @@
 <script>
-  import { view } from './desktop.svelte.js';
+  import { view, layer } from './desktop.svelte.js';
+  $effect(() => { if (hb.open) return layer(57, closeBlocks); });
   import Icon from './Icon.svelte';
   import { hb, meta, toggle, move, closeBlocks, endLesson } from './homeblocks.svelte.js';
 

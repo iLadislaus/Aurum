@@ -1,8 +1,8 @@
 <script>
   // Боковое меню десктопа: то же золотое стекло, что у нижнего меню телефона
   import { nav } from './nav.svelte.js';
-  import { an, openAnalytics } from './analytics.svelte.js';
-  import { bg } from './budget.svelte.js';
+  import { an } from './analytics.svelte.js';
+  import { go } from './hotkeys.js';
   import { openNewOp } from './newop.svelte.js';
 
   const items = [
@@ -15,11 +15,7 @@
   ];
 
   const isOn = (id) => (id === 'analytics' ? an.open : nav.tab === id && !an.open);
-  function pick(id) {
-    if (id === 'analytics') { openAnalytics(bg.ym); return; }
-    an.open = false;
-    if (nav.tab !== id) nav.tab = id;
-  }
+  const pick = go;
 </script>
 
 <!-- Золотой градиент для активных иконок (нижнее меню на десктопе не показывается) -->
@@ -32,7 +28,7 @@
 
 <nav class="sb" aria-label="Основное меню">
   <div class="logo">Aurum</div>
-  {#each items as it (it.id)}
+  {#each items as it, i (it.id)}
     <button class="it" class:on={isOn(it.id)} onclick={() => pick(it.id)} aria-current={isOn(it.id) ? 'page' : undefined}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         {#if it.id === 'home'}<path class="f" d="M12 3.4 3.6 10.6a.8.8 0 0 0-.3.6V19a1.5 1.5 0 0 0 1.5 1.5h4.2v-5.8h5.6v5.8h4.2A1.5 1.5 0 0 0 20.2 19v-7.8a.8.8 0 0 0-.3-.6z" />
@@ -42,10 +38,11 @@
         {:else if it.id === 'analytics'}<path d="M4 20V11M10 20V5M16 20v-7M21.5 20h-19" />
         {:else}<g class="d"><circle cx="5.5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="18.5" cy="12" r="1.7" /></g>{/if}
       </svg>
-      <span>{it.label}</span>
+      <span>{it.label}</span><kbd>{i + 1}</kbd>
     </button>
   {/each}
-  <button class="add" onclick={() => openNewOp()}>+ Операция</button>
+  <div class="keys"><span><kbd>N</kbd> новая операция</span><span><kbd>/</kbd> поиск</span><span><kbd>Esc</kbd> закрыть окно</span></div>
+  <button class="add" onclick={() => openNewOp()} title="N">+ Операция</button>
 </nav>
 
 <style>
@@ -62,7 +59,12 @@
   .on { color: var(--gold); font-weight: 600; background: var(--glass-sel); box-shadow: inset 0 0 0 .5px var(--glass-ring), inset 0 1px 0 var(--hi), 0 0 18px var(--glow); }
   .on svg { stroke: url(#gg); filter: drop-shadow(0 0 5px var(--glow)); }
   .on .f, .on .d { fill: url(#gg); }
-  .add { margin-top: auto; height: 46px; border-radius: 23px; font-size: 15px; font-weight: 700; color: #1a150d;
+  .it span { flex: 1; }
+  kbd { font: 600 11px/1 inherit; font-family: inherit; color: var(--tab-muted); opacity: 0; padding: 4px 6px; border-radius: 6px; background: var(--fill); transition: opacity .2s; }
+  .it:hover kbd { opacity: .8; }
+  .keys { margin-top: auto; display: flex; flex-direction: column; gap: 7px; padding: 0 14px 14px; font-size: 12px; color: var(--tab-muted); }
+  .keys kbd { opacity: .9; margin-right: 6px; }
+  .add { height: 46px; border-radius: 23px; font-size: 15px; font-weight: 700; color: #1a150d;
     background: linear-gradient(180deg, #F6E3A1, #D9B24C); box-shadow: 0 6px 20px -6px rgba(232, 194, 119, .6), inset 0 1px 0 rgba(255, 255, 255, .6); }
   @media (prefers-color-scheme: light) {
     .on { color: #8A6414; }

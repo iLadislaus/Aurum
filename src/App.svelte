@@ -34,9 +34,12 @@
   import LogoPick from './lib/LogoPick.svelte';
   import NotifySheet from './lib/NotifySheet.svelte';
   import AppsSheet from './lib/AppsSheet.svelte';
+  import ImportSheet from './lib/ImportSheet.svelte';
+  import CatPick from './lib/CatPick.svelte';
   import { cal } from './lib/opsfilter.svelte.js';
   import { prefetchAll } from './lib/prefetch.js';
   import { startUpdateWatch } from './lib/update.svelte.js';
+  import { startHotkeys } from './lib/hotkeys.js';
   import { onMount, untrack } from 'svelte';
   import { auth, startAuth } from './lib/auth.svelte.js';
   import Login from './pages/Login.svelte';
@@ -47,6 +50,7 @@
   import More from './pages/More.svelte';
 
   onMount(() => { startUpdateWatch(); startAuth(); });
+  onMount(startHotkeys);
 
   // после входа и при возвращении в приложение подтягиваем данные всех экранов
   // untrack обязателен: prefetchAll читает кэш и сам же его перезаписывает — без него эффект запускал бы себя без остановки
@@ -83,7 +87,7 @@
   {/if}
 </main>
 <UpdateBanner />
-{#if auth.session}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet /><CatSheet /><PlanSheet /><DistSheet /><AnalyticsSheet /><RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><AppsSheet /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
+{#if auth.session}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet /><CatSheet /><PlanSheet /><DistSheet /><AnalyticsSheet /><RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><AppsSheet /><ImportSheet /><CatPick /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
 {#if auth.session}{#if view.desktop}<SideBar />{:else}<TabBar />{/if}{/if}
 
 <style>

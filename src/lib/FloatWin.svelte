@@ -1,6 +1,8 @@
 <script>
   // Окно, которое выезжает из карточки баланса: отдельная плашка под ней, фон затемняется, закрывается тапом мимо
+  import { layer } from './desktop.svelte.js';
   let { open = false, onclose, title = '', top = 150, z = 56, children } = $props();
+  $effect(() => { if (open && onclose) return layer(z, () => onclose()); });
 </script>
 
 <div class="fw" class:open style:z-index={z} aria-hidden={!open}>
