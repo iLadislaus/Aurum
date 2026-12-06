@@ -2,6 +2,7 @@
   // Боковое меню десктопа: то же золотое стекло, что у нижнего меню телефона
   import { nav } from './nav.svelte.js';
   import { go } from './hotkeys.js';
+  import { inst, install, safariMac } from './install.svelte.js';
   import { openNewOp } from './newop.svelte.js';
 
   const items = [
@@ -40,6 +41,11 @@
       <span>{it.label}</span><kbd>{i + 1}</kbd>
     </button>
   {/each}
+  {#if !inst.done && inst.prompt}
+    <button class="inst" onclick={install}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg><span>Установить приложение</span></button>
+  {:else if !inst.done && safariMac()}
+    <div class="inst tip">Установить: в Safari меню «Файл» → «Добавить в Dock»</div>
+  {/if}
   <div class="keys"><span><kbd>N</kbd> новая операция</span><span><kbd>/</kbd> поиск</span><span><kbd>Esc</kbd> закрыть окно</span></div>
   <button class="add" onclick={() => openNewOp()} title="N">+ Операция</button>
 </nav>
@@ -61,6 +67,10 @@
   .it span { flex: 1; }
   kbd { font: 600 11px/1 inherit; font-family: inherit; color: var(--tab-muted); opacity: 0; padding: 4px 6px; border-radius: 6px; background: var(--fill); transition: opacity .2s; }
   .it:hover kbd { opacity: .8; }
+  .inst { margin-top: auto; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 20px; font-size: 13.5px; font-weight: 600; color: var(--gold); background: var(--gold-soft); text-align: left; }
+  .inst svg { width: 18px; height: 18px; }
+  .inst.tip { height: auto; padding: 10px 14px; font-weight: 500; font-size: 12.5px; line-height: 1.35; }
+  .inst + .keys { margin-top: 14px; }
   .keys { margin-top: auto; display: flex; flex-direction: column; gap: 7px; padding: 0 14px 14px; font-size: 12px; color: var(--tab-muted); }
   .keys kbd { opacity: .9; margin-right: 6px; }
   .add { height: 46px; border-radius: 23px; font-size: 15px; font-weight: 700; color: #1a150d;

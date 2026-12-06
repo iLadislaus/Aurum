@@ -11,6 +11,9 @@ const FULL_EVERY = 3 * 86400000;
 // чаще раза в минуту базу не спрашиваем, если приложение само не меняло операции
 const FRESH = 60000;
 
+// ошибка из-за отсутствия связи, а не из-за данных
+export const offline = (e) => (typeof navigator !== 'undefined' && navigator.onLine === false) || /failed to fetch|networkerror|load failed|network request failed|fetch failed/i.test(e?.message || String(e));
+
 export function createOpsSync({ sb, store, columns, now = Date.now, changes = () => 0 }) {
   const cols = columns + ',updated_at';
   let running = null, again = false, started = false, generation = 0;
@@ -63,12 +66,18 @@ export function createOpsSync({ sb, store, columns, now = Date.now, changes = ()
       return { mode: 'fresh', count: Object.keys(old.rows).length, rows: old.rows };
     }
     const usable = old && old.format === FORMAT && old.cursor && now() - old.fullAt < FULL_EVERY;
-    let next = usable ? await delta(old) : await full();
+    let next;
+    try { next = usable ? await delta(old) : await full(); }
+    catch (e) {
+      // нет сети: работаем с сохранённой копией, сверимся, когда связь вернётся
+      if (old?.rows && offline(e)) { memory = old; return { mode: 'offline', count: Object.keys(old.rows).length, rows: old.rows }; }
+      throw e;
+    }
     let mode = usable ? 'delta' : 'full';
     if (usable) {
       // дешёвая проверка: число операций должно совпадать с базой, иначе грузим всё заново
       const c = await sb.from('transactions').select('id', { count: 'exact', head: true });
-      if (c.error) throw c.error;
+      if (c.error) { if (offline(c.error)) return { mode: 'offline', count: Object.keys(old.rows).length, rows: old.rows }; throw c.error; }
       if (c.count !== Object.keys(next.rows).length) { next = await full(); mode = 'repair'; }
     }
     if (gen !== generation) return null; // пока грузили, вышли из аккаунта

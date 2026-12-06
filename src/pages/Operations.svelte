@@ -540,7 +540,7 @@
   .selbar .btn { color: #F4EEDD; background: rgba(255, 255, 255, .08); }
   .selbar .btn.red { color: #FF8A7E; }
   .tb { margin-top: 14px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
-  .row { display: grid; grid-template-columns: 46px minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(130px, .9fr); align-items: center; gap: 12px; padding: 0 20px 0 6px; }
+  .row { display: grid; grid-template-columns: 46px minmax(0, 2fr) minmax(160px, 1.3fr) minmax(0, 1.1fr) minmax(120px, .9fr); align-items: center; gap: 12px; padding: 0 20px 0 6px; }
   .row > * { min-width: 0; }
   .th { height: 42px; position: sticky; top: 0; z-index: 3; background: var(--card); box-shadow: 0 .5px 0 var(--line); }
   .so { display: inline-flex; align-items: center; gap: 4px; height: 42px; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); text-align: left; }
