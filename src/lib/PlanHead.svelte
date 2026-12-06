@@ -22,7 +22,7 @@
           {#each r.arcs as a, i (i)}<circle class="arc" cx="60" cy="60" r="45" fill="none" pathLength="100" stroke-width="11" stroke-linecap="round" stroke={a.c} stroke-dasharray={a.da} stroke-dashoffset={a.off} />{/each}
         </g>
       </svg>
-      <div class="ct"><b class={r.tone}>{r.pct}<small>%</small></b><span>расходы<br />от дохода</span></div>
+      <div class="ct"><b class={r.tone} class:lg={r.pct >= 100}>{r.pct}<small>%</small></b><span>от дохода</span></div>
     </div>
     <div class="kv">
       <div class="cap"><span class="dot"></span>{label}</div>
@@ -53,10 +53,11 @@
   svg { position: relative; width: 100%; height: 100%; }
   .arc { transition: stroke-dasharray .7s cubic-bezier(.2, .8, .2, 1), stroke-dashoffset .7s cubic-bezier(.2, .8, .2, 1); }
   .ct { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
-  .ct b { font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; color: #F6E3A1; font-variant-numeric: tabular-nums; }
-  .wide .ct b { font-size: 30px; }
+  .ct b { font-size: 21px; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; color: #F6E3A1; font-variant-numeric: tabular-nums; }
+  .ct b.lg { font-size: 17px; }
+  .wide .ct b { font-size: 30px; } .wide .ct b.lg { font-size: 26px; }
   .ct b small { font-size: .5em; color: #E8C277; } .ct b.warn { color: #F6C979; } .ct b.bad { color: #FF8A7E; }
-  .ct span { font-size: 10px; line-height: 1.25; color: #a99366; margin-top: 2px; }
+  .ct span { white-space: nowrap; font-size: 10px; line-height: 1.25; color: #a99366; margin-top: 2px; }
   .kv { flex: 1; min-width: 0; }
   .cap { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #a99366; margin-bottom: 2px; }
   .dot { position: relative; width: 6px; height: 6px; border-radius: 50%; background: #E8C277; }
