@@ -4,15 +4,32 @@
   import { go } from './hotkeys.js';
   import { inst, install, safariMac } from './install.svelte.js';
   import { openNewOp } from './newop.svelte.js';
+  import Icon from './Icon.svelte';
+  import { openRules } from './rules.svelte.js';
+  import { openLogos } from './logoswin.svelte.js';
+  import { openNotify } from './notifywin.svelte.js';
+  import { openMono } from './monowin.svelte.js';
+  import { openApps } from './appswin.svelte.js';
+  import { peek, refresh } from './cache.svelte.js';
+  import { loadRules } from './data.js';
 
   const items = [
     { id: 'home', label: 'Главная' },
     { id: 'ops', label: 'Операции' },
     { id: 'accounts', label: 'Счета' },
     { id: 'budget', label: 'Бюджет' },
-    { id: 'analytics', label: 'Аналитика' },
-    { id: 'more', label: 'Ещё' }
+    { id: 'analytics', label: 'Аналитика' }
   ];
+  // бывшая страница «Ещё»: на компьютере эти окна открываются прямо из меню
+  const tools = [
+    { id: 'rules', label: 'Правила', icon: 'sliders', open: openRules },
+    { id: 'logos', label: 'Логотипы', icon: 'tag', open: openLogos },
+    { id: 'notify', label: 'Уведомления', icon: 'bell', open: openNotify },
+    { id: 'mono', label: 'Monobank', icon: 'bank', open: openMono },
+    { id: 'apps', label: 'Приложения', icon: 'car', open: openApps }
+  ];
+  $effect(() => { refresh('rules', loadRules).catch(() => {}); });
+  const ruleCount = $derived(peek('rules')?.list.length ?? null);
 
   const isOn = (id) => nav.tab === id;
   const pick = go;
@@ -36,9 +53,16 @@
         {:else if it.id === 'accounts'}<path class="f" d="M4.5 6.5h13A2.5 2.5 0 0 1 20 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3 18.5V8a1.5 1.5 0 0 1 1.5-1.5z" /><path d="M6 6.5l9-2.8a1.4 1.4 0 0 1 1.8 1.3v1.5" />
         {:else if it.id === 'budget'}<path class="f" d="M11 3.6A8.6 8.6 0 1 0 20.4 13H11z" /><path class="f" d="M13.6 3.2a8.6 8.6 0 0 1 7.2 7.2h-7.2z" />
         {:else if it.id === 'analytics'}<path d="M4 20V11M10 20V5M16 20v-7M21.5 20h-19" />
-        {:else}<g class="d"><circle cx="5.5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="18.5" cy="12" r="1.7" /></g>{/if}
+        {/if}
       </svg>
       <span>{it.label}</span><kbd>{i + 1}</kbd>
+    </button>
+  {/each}
+  <div class="sep">Настройки</div>
+  {#each tools as t (t.id)}
+    <button class="it tl" onclick={t.open}>
+      <Icon name={t.icon} size={18} /><span>{t.label}</span>
+      {#if t.id === 'rules' && ruleCount}<i class="pill">{ruleCount}</i>{/if}
     </button>
   {/each}
   {#if !inst.done && inst.prompt}
@@ -64,7 +88,11 @@
   .on { color: var(--gold); font-weight: 600; background: var(--glass-sel); box-shadow: inset 0 0 0 .5px var(--glass-ring), inset 0 1px 0 var(--hi), 0 0 18px var(--glow); }
   .on svg { stroke: url(#gg); filter: drop-shadow(0 0 5px var(--glow)); }
   .on .f, .on .d { fill: url(#gg); }
-  .it span { flex: 1; }
+  .it span { flex: 1; white-space: nowrap; }
+  .sep { margin: 14px 14px 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--tab-muted); opacity: .8; }
+  .tl { height: 38px; font-size: 14px; gap: 14px; padding: 0 16px; }
+  .tl :global(svg) { width: 18px; height: 18px; }
+  .pill { font-style: normal; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--gold-soft); color: var(--gold); }
   kbd { font: 600 11px/1 inherit; font-family: inherit; color: var(--tab-muted); opacity: 0; padding: 4px 6px; border-radius: 6px; background: var(--fill); transition: opacity .2s; }
   .it:hover kbd { opacity: .8; }
   .inst { margin-top: auto; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 20px; font-size: 13.5px; font-weight: 600; color: var(--gold); background: var(--gold-soft); text-align: left; }
@@ -75,6 +103,8 @@
   .keys kbd { opacity: .9; margin-right: 6px; }
   .add { height: 46px; border-radius: 23px; font-size: 15px; font-weight: 700; color: #1a150d;
     background: linear-gradient(180deg, #F6E3A1, #D9B24C); box-shadow: 0 6px 20px -6px rgba(232, 194, 119, .6), inset 0 1px 0 rgba(255, 255, 255, .6); }
+  /* невысокое окно: подсказки по клавишам прячем, чтобы влезли все пункты */
+  @media (max-height: 820px) { .keys { display: none; } .add { margin-top: auto; } .inst ~ .add { margin-top: 10px; } }
   @media (prefers-color-scheme: light) and (max-width: 1023px) {
     .on { color: #8A6414; }
     .on svg { stroke: url(#ggd); }

@@ -9,13 +9,13 @@
   import { osv, dds, pivot, monthsOf, PIVOT_ROWS, PIVOT_WHAT } from '../lib/books.js';
   import { booksFile, booksName } from '../lib/booksXlsx.js';
   import { giveFile } from '../lib/download.js';
-  import { openAnalytics } from '../lib/analytics.svelte.js';
+  import { openAnalytics, anGo } from '../lib/analytics.svelte.js';
   import { oc } from '../lib/opcard.svelte.js';
   import { keys } from '../lib/desktop.svelte.js';
   import { fmt } from '../lib/format.js';
 
   const TABS = [['osv', 'ОСВ'], ['dds', 'ДДС'], ['pivot', 'Сводная'], ['plan', 'План-факт']];
-  const KINDS = [['m', 'Месяц'], ['q', 'Квартал'], ['y', 'Год']];
+  const KINDS = [['m', 'Месяц'], ['q', 'Квартал'], ['y', 'Год'], ['r', 'Свой']];
   const COL = ['#F2D27F', '#D9A542', '#B8862C', '#8F6A22', '#E9A07A', '#7FC29B', '#6E6A5E'];
   const today = dayKey(new Date());
   const nowYm = ymOf(today);
@@ -23,6 +23,8 @@
   let raw = $state.raw(null), err = $state('');
   let tab = $state('osv'), kind = $state('m');
   let pick = $state({ m: nowYm, q: Math.floor(nowYm / 12) * 4 + Math.floor((nowYm % 12) / 3), y: Math.floor(nowYm / 12) });
+  let from = $state(today.slice(0, 8) + '01'), to = $state(today);
+  let avg = $state(true); // план-факт за несколько месяцев: суммы или в среднем за месяц
   let what = $state('exp'), by = $state('cat'), heat = $state(true);
   let drill = $state(null), xl = $state('');
 
@@ -31,6 +33,8 @@
     try { raw = await loadReportData(); } catch (e) { if (!raw) err = e.message || 'Не удалось загрузить'; }
   }
   onMount(load);
+  // пришли из «Бюджета» по «Свой период»: сразу план-факт с выбором дат
+  $effect(() => { if (anGo.plan) untrack(() => { tab = 'plan'; kind = 'r'; anGo.plan = false; }); });
   // после правки операции или импорта считаем заново
   let wasCard = false;
   $effect(() => { const o = oc.open; untrack(() => { if (wasCard && !o) setTimeout(load, 600); wasCard = o && oc.key === 'books.ops'; }); });
@@ -45,13 +49,35 @@
     if (kind === 'y') for (let v = Math.floor(nowYm / 12); v >= Math.floor(firstYm / 12); v--) l.push([v, `${v} год`]);
     return l;
   });
-  const period = $derived(periodOf(kind, pick[kind]));
+  const period = $derived(periodOf(kind, pick[kind], from || today, to || today));
   const months = $derived(monthsOf(period));
   const O = $derived(raw ? osv(raw, period, today) : null);
   const D = $derived(raw ? dds(raw, months, today) : null);
   const P = $derived(raw ? pivot(raw, months, what, by, 14) : null);
   const R = $derived(raw && tab === 'plan' ? buildReport(raw, period) : null);
   const plan = $derived(R?.plan);
+  // план-факт: делитель для «в среднем за месяц» (по месяцам, где у категории был план)
+  const many = $derived(!!plan && plan.span > 1);
+  // месяцы периода, за которые уже есть данные: на них делим факт в режиме «в среднем»
+  const act = $derived(Math.max(1, Math.min(ymOf(period.to), nowYm) - Math.max(ymOf(period.from), firstYm) + 1));
+  // план-факт для показа: суммы за период или средний месяц
+  // средний план = план ÷ месяцы, где он задан; средний факт = все траты категории ÷ месяцы с данными
+  const pv = $derived.by(() => {
+    if (!plan) return null;
+    const on = avg && many;
+    const rows = plan.rows.map((x) => {
+      const pl = on ? (x.plan ? Math.round(x.plan / Math.max(1, x.months)) : 0) : x.plan;
+      const fa = on ? Math.round((x.fact + (x.plan ? x.extra : 0)) / act) : x.fact;
+      return { ...x, plan: pl, fact: fa, left: pl - fa, used: pl > 0 ? Math.round((fa / pl) * 100) : 0, extra: on ? 0 : x.extra };
+    });
+    const pr = rows.filter((x) => x.plan > 0);
+    const total = pr.reduce((t, x) => t + x.plan, 0), fact = pr.reduce((t, x) => t + x.fact, 0);
+    return { on, rows, total, fact,
+      saved: pr.reduce((t, x) => t + Math.max(0, x.left), 0), over: pr.reduce((t, x) => t + Math.max(0, -x.left), 0),
+      off: rows.filter((x) => !x.plan).reduce((t, x) => t + x.fact, 0) + (on ? 0 : pr.reduce((t, x) => t + x.extra, 0)) };
+  });
+  const pivotOps = (e) => e.ops.flat();
+  const span = $derived(months.length > 1 ? `${months[0].label} – ${months.at(-1).label}` : months[0]?.label ?? period.label);
   const step = (d) => { const i = choices.findIndex((c) => c[0] === pick[kind]); const n = choices[i - d]; if (n) pick[kind] = n[0]; };
 
   const money = (v, d = 0) => (v < 0 ? '−' : '') + fmt(Math.abs(v), d);
@@ -103,11 +129,15 @@
     </div>
     <div class="per">
       <div class="kinds">{#each KINDS as [k, t] (k)}<button class:on={kind === k} onclick={() => (kind = k)}>{t}</button>{/each}</div>
+      {#if kind === 'r'}
+        <div class="rg"><input type="date" bind:value={from} max={today} aria-label="С даты" /><span>—</span><input type="date" bind:value={to} max={today} aria-label="По дату" /></div>
+      {:else}
       <button class="ar" aria-label="Раньше" disabled={choices.findIndex((c) => c[0] === pick[kind]) >= choices.length - 1} onclick={() => step(-1)}><Icon name="chevron" size={16} /></button>
       <select value={pick[kind]} onchange={(e) => (pick[kind] = Number(e.currentTarget.value))} aria-label="Период">
         {#each choices as [v, t] (v)}<option value={v}>{t}</option>{/each}
       </select>
       <button class="ar nx" aria-label="Позже" disabled={choices.findIndex((c) => c[0] === pick[kind]) <= 0} onclick={() => step(1)}><Icon name="chevron" size={16} /></button>
+      {/if}
     </div>
   </div>
 
@@ -185,18 +215,18 @@
       <label class="ck"><input type="checkbox" bind:checked={heat} /> Тепловая карта</label>
     </div>
     <div class="tb">
-      <div class="tt"><h2>{PIVOT_WHAT.find((x) => x[0] === what)[1]}: {PIVOT_ROWS.find((x) => x[0] === by)[1].toLowerCase()} × месяц, ₴</h2><span>клик по ячейке покажет операции</span></div>
+      <div class="tt"><h2>{PIVOT_WHAT.find((x) => x[0] === what)[1]}: {PIVOT_ROWS.find((x) => x[0] === by)[1].toLowerCase()} × месяц, ₴</h2><span>клик по сумме или строке покажет операции, а в них можно править</span></div>
       <div class="g pv th" style:--n={months.length}><span>{PIVOT_ROWS.find((x) => x[0] === by)[1]}</span>{#each months as m (m.ym)}<span>{m.label}</span>{/each}<span>Итого</span><span>Доля</span></div>
       {#each P.rows as e (e.key)}
         <div class="g pv rw" style:--n={months.length}>
-          <span class="nm"><i class="ic"><Icon name={e.icon} size={14} /></i>{e.name}</span>
+          <button class="nm" title="Все операции: {e.name}" onclick={() => open(`${e.name} · ${span}`, pivotOps(e))}><i class="ic"><Icon name={e.icon} size={14} /></i>{e.name}</button>
           {#each e.values as v, i (i)}<button class="cell" style:background={heatBg(v)} disabled={!v} onclick={() => open(`${e.name} · ${months[i].label}`, e.ops[i])}>{v ? fmt(v, 0) : '–'}</button>{/each}
-          <b>{fmt(e.total, 0)}</b><span class="mu">{e.share}%</span>
+          <button class="tl" disabled={!e.total} onclick={() => open(`${e.name} · ${span}`, pivotOps(e))}>{fmt(e.total, 0)}</button><span class="mu">{e.share}%</span>
         </div>
       {:else}
         <p class="msg">За эти месяцы {what === 'exp' ? 'расходов' : 'доходов'} нет</p>
       {/each}
-      <div class="g pv tot" style:--n={months.length}><span>Итого</span>{#each P.totals as v, i (i)}<span>{fmt(v, 0)}</span>{/each}<b>{fmt(P.grand, 0)}</b><span>100%</span></div>
+      <div class="g pv tot" style:--n={months.length}><span>Итого</span>{#each P.totals as v, i (i)}<button disabled={!v} onclick={() => open(`${PIVOT_WHAT.find((x) => x[0] === what)[1]} · ${months[i].label}`, P.rows.flatMap((e) => e.ops[i]))}>{fmt(v, 0)}</button>{/each}<b>{fmt(P.grand, 0)}</b><span>100%</span></div>
     </div>
     {#if P.rows.length}
       <div class="card lux">
@@ -213,18 +243,22 @@
     {#if !plan?.rows.length}
       <p class="msg">За {period.label.toLowerCase()} нет ни плана, ни расходов</p>
     {:else}
+      {#if many}
+        <div class="pm"><span>{plan.span} мес. в периоде · показывать</span><div class="kinds"><button class:on={avg} onclick={() => (avg = true)}>В среднем за месяц</button><button class:on={!avg} onclick={() => (avg = false)}>Сумма за период</button></div></div>
+      {/if}
       <div class="kpi five">
-        <div class="k lux"><span>План</span><b>{fmt(plan.total, 0)} ₴</b></div>
-        <div class="k lux"><span>Факт по плану</span><b>{fmt(plan.fact, 0)} ₴</b></div>
-        <div class="k lux"><span>Сэкономлено</span><b class="pos">{fmt(plan.saved, 0)} ₴</b></div>
-        <div class="k lux"><span>Перерасход</span><b class:neg={plan.over > 0}>{fmt(plan.over, 0)} ₴</b></div>
-        <div class="k hero"><span>Исполнение</span><b class="gtx">{plan.total ? Math.round((plan.fact / plan.total) * 100) : 0}%</b><small>вне плана {fmt(plan.off, 0)} ₴</small></div>
+        <div class="k lux"><span>План{pv.on ? ' в месяц' : ''}</span><b>{fmt(pv.total, 0)} ₴</b></div>
+        <div class="k lux"><span>Факт{pv.on ? ' в месяц' : ' по плану'}</span><b>{fmt(pv.fact, 0)} ₴</b></div>
+        <div class="k lux"><span>Сэкономлено{pv.on ? ' в мес.' : ''}</span><b class="pos">{fmt(pv.saved, 0)} ₴</b></div>
+        <div class="k lux"><span>Перерасход{pv.on ? ' в мес.' : ''}</span><b class:neg={pv.over > 0}>{fmt(pv.over, 0)} ₴</b></div>
+        <div class="k hero"><span>Исполнение</span><b class="gtx">{pv.total ? Math.round((pv.fact / pv.total) * 100) : 0}%</b><small>вне плана {fmt(pv.off, 0)} ₴{pv.on ? ' в мес.' : ''}</small></div>
       </div>
       <div class="tb">
         <div class="tt"><h2>План и факт по категориям расходов</h2><span>{period.label}</span></div>
-        {#if plan.planMonths && plan.planMonths < plan.span}<p class="pn">План задан на {plan.planMonths} из {plan.span} мес. Факт сравнивается только с этими месяцами, а траты месяцев без плана показаны как «вне плана».</p>{/if}
-        <div class="g pf th"><span>Категория</span><span>План</span><span>Факт</span><span>Остаток</span><span>Исполнение</span></div>
-        {#each plan.rows as x (x.id)}
+        {#if pv.on}<p class="pn">Средний месяц: план делится на месяцы, где он задан, а факт — все траты категории за {act} мес. с данными.</p>
+        {:else if plan.planMonths && plan.planMonths < plan.span}<p class="pn">План задан на {plan.planMonths} из {plan.span} мес. Факт сравнивается только с этими месяцами, а траты месяцев без плана показаны как «вне плана».</p>{/if}
+        <div class="g pf th"><span>Категория</span><span>{pv.on ? 'План в мес.' : 'План'}</span><span>{pv.on ? 'Факт в мес.' : 'Факт'}</span><span>Остаток</span><span>Исполнение</span></div>
+        {#each pv.rows as x (x.id)}
           {@const cat = R.cats.find((c) => c.id === x.id)}
           <div class="g pf rw">
             <span class="nm">{x.name}{#if !x.plan}<em>вне плана</em>{:else if x.extra}<em title="траты в месяцах, где план не задан">+{fmt(x.extra, 0)} вне плана</em>{/if}</span>
@@ -257,6 +291,10 @@
   .tabs button { padding: 0 22px; }
   .tabs button.on, .kinds button.on { color: #1a150d; background: linear-gradient(180deg, #F6E3A1, #D9B24C); box-shadow: 0 4px 14px -6px rgba(232, 194, 119, .7); }
   .per { display: flex; align-items: center; gap: 6px; }
+  .rg { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .rg input { height: 34px; padding: 0 10px; border-radius: 17px; border: 0; font: inherit; font-size: 14px; font-weight: 600; color: var(--text); background: var(--fill); color-scheme: dark; }
+  .rg input:focus { outline: none; box-shadow: inset 0 0 0 1px rgba(214, 164, 62, .7); }
+  .pm { display: flex; align-items: center; justify-content: flex-end; gap: 12px; font-size: 13px; color: var(--muted); }
   .ar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--gold); transform: rotate(90deg); }
   .ar.nx { transform: rotate(-90deg); }
   .ar:disabled { opacity: .35; }
@@ -308,6 +346,11 @@
   .nm em { margin-left: 8px; padding: 1px 8px; border-radius: 99px; font-size: 11px; font-style: normal; color: #E8C277; background: rgba(232, 194, 119, .14); }
   .ic { width: 24px; height: 24px; flex: none; border-radius: 8px; display: grid; place-items: center; color: #F0CB82; background: rgba(240, 203, 130, .14); }
   .cell { width: 100%; margin-right: 0 !important; }
+  .rw button.nm { width: 100%; margin: 0 0 0 -8px; text-align: left; }
+  .rw button.nm span, .rw button.nm { overflow: hidden; text-overflow: ellipsis; }
+  .rw button.tl { font-weight: 700; }
+  .tot button { height: 32px; padding: 0 8px; margin-right: -8px; border-radius: 8px; color: inherit; font: inherit; text-align: right; transition: box-shadow .15s; }
+  .tot button:not(:disabled):hover { box-shadow: inset 0 0 0 1px rgba(232, 194, 119, .55); color: #F6E3A1; cursor: pointer; }
   .ex { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
   .pb { flex: 1; max-width: 140px; height: 7px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
   .pb i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #F4DDA6, #D9A93F); }
@@ -346,6 +389,9 @@
     .g { gap: 4px; padding: 0 14px; font-size: 12.5px; }
     .mx { grid-template-columns: minmax(124px, 1.3fr) repeat(var(--n), minmax(64px, 1fr)) minmax(76px, 1fr); min-width: calc(220px + var(--n) * 68px); }
     .pv { grid-template-columns: minmax(130px, 1.4fr) repeat(var(--n), minmax(64px, 1fr)) minmax(76px, 1fr) 44px; min-width: calc(270px + var(--n) * 68px); }
+    .pf { grid-template-columns: minmax(150px, 1.5fr) repeat(3, minmax(72px, 1fr)) minmax(130px, 1.2fr); }
+    .pf .pb { max-width: 90px; }
+    .pm { flex-wrap: wrap; }
     .th { font-size: 10.5px; letter-spacing: .02em; }
   }
   .pn { margin: -4px 20px 10px; font-size: 12.5px; color: #a99366; }

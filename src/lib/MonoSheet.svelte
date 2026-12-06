@@ -1,4 +1,5 @@
 <script>
+  import { view } from './desktop.svelte.js';
   // Окно «Monobank»: подключения, карты с собственными средствами, синхронизация. Размер как у «Аналитики»
   import { untrack } from 'svelte';
   import { mw, closeMono } from './monowin.svelte.js';
@@ -67,7 +68,7 @@
   }
 </script>
 
-<Sheet open={mw.open} onclose={closeMono} title="Monobank" sub={data?.polling === false ? 'автообновление выключено' : 'операции приходят сами'} z={50}>
+<Sheet open={mw.open} onclose={closeMono} title="Monobank" sub={data?.polling === false ? 'автообновление выключено' : 'операции приходят сами'} z={50} fit={view.desktop}>
   {#snippet lead()}
     <button class="add" aria-label="Подключить Monobank" onpointerdown={(e) => e.stopPropagation()} onclick={() => (mw.connect = true)}><Icon name="plus" size={20} /></button>
   {/snippet}

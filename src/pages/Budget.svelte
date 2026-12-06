@@ -1,4 +1,6 @@
 <script>
+  import { anGo } from '../lib/analytics.svelte.js';
+  import { go } from '../lib/hotkeys.js';
   import { untrack } from 'svelte';
   import Screen from '../lib/Screen.svelte';
   import Skeleton from '../lib/Skeleton.svelte';
@@ -85,7 +87,7 @@
       </div>
     {/if}
     <button class="mp" class:o={pick} onclick={() => (pick = !pick)}>{MON[ym % 12]} {Math.floor(ym / 12)}<Icon name="chevron" size={14} /></button>
-    <div class="pop" class:o={pick}>{#each months as m (m)}<button class:on={m === ym} onclick={() => { bg.ym = m; pick = false; }}>{MON[m % 12]} {Math.floor(m / 12)}{#if m === cur}<small>сейчас</small>{/if}</button>{/each}</div>
+    <div class="pop" class:o={pick}>{#each months as m (m)}<button class:on={m === ym} onclick={() => { bg.ym = m; pick = false; }}>{MON[m % 12]} {Math.floor(m / 12)}{#if m === cur}<small>сейчас</small>{/if}</button>{/each}<button class="own" onclick={() => { pick = false; anGo.plan = true; go('analytics'); }}>Свой период<small>в аналитике</small></button></div>
   </div>
 
   {#snippet group(h, l)}
@@ -202,6 +204,7 @@
   .mp { display: flex; align-items: center; gap: 5px; height: 34px; padding: 0 13px; border-radius: 99px; background: var(--card); box-shadow: var(--shadow), inset 0 0 0 .5px var(--line); font-size: 14px; font-weight: 600; color: var(--gold); }
   .mp :global(svg) { transition: transform .25s; } .mp.o :global(svg) { transform: rotate(180deg); }
   .pop { position: absolute; right: 0; top: 42px; z-index: 20; min-width: 190px; border-radius: 16px; background: var(--glass); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 12px 36px rgba(0, 0, 0, .28), inset 0 0 0 .5px var(--rim); padding: 6px; opacity: 0; transform: scale(.9) translateY(-6px); transform-origin: top right; pointer-events: none; transition: .22s cubic-bezier(.2, .9, .3, 1.2); }
+  .pop .own { gap: 14px; align-items: baseline; white-space: nowrap; margin-top: 4px; border-top: .5px solid var(--sep, rgba(128,128,128,.25)); border-radius: 0 0 11px 11px; color: var(--gold); }
   .pop.o { opacity: 1; transform: none; pointer-events: auto; }
   .pop button { display: flex; justify-content: space-between; width: 100%; padding: 11px 12px; border-radius: 11px; font-size: 15px; } .pop button.on { background: var(--gold-soft); color: var(--gold); font-weight: 600; } .pop small { color: var(--muted); font-size: 12px; }
   .cd { position: relative; border-radius: 26px; overflow: hidden; color: #F4EEDD; padding: 16px 18px; background: radial-gradient(120% 140% at 85% 0%, #2b2310, #101010 62%); box-shadow: 0 0 0 .5px rgba(232, 194, 119, .45), 0 14px 30px -16px rgba(232, 194, 119, .35), inset 0 1px 0 rgba(255, 232, 160, .35); }

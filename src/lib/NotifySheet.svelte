@@ -1,4 +1,5 @@
 <script>
+  import { view as desk } from './desktop.svelte.js';
   // Окно «Уведомления»: включить на этом устройстве, проверить пробным сообщением, выключить
   import { untrack } from 'svelte';
   import { nw, closeNotify } from './notifywin.svelte.js';
@@ -56,7 +57,7 @@
   const test = () => run(() => sendTest(sub), () => say('Отправлено, должно прийти через несколько секунд'));
 </script>
 
-<Sheet open={nw.open} onclose={closeNotify} title="Уведомления" sub={label} z={50}>
+<Sheet open={nw.open} onclose={closeNotify} title="Уведомления" sub={label} z={50} fit={desk.desktop}>
   {#if view === 'none'}
     <p class="note">{ios ? 'Откройте Aurum значком с экрана «Домой»: в обычной вкладке Safari уведомления не работают.' : 'Этот браузер не умеет получать уведомления.'}</p>
   {:else if view === 'denied'}

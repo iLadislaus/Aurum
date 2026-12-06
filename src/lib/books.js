@@ -9,9 +9,11 @@ const isCorr = (name) => /balanc|corect|correct|корректир/i.test(name |
 export function monthsOf(period) {
   let a = ymOf(period.from); const z = ymOf(period.to);
   if (period.kind === 'm') a = z - 5;
-  a = Math.max(a, z - 11);
+  a = Math.max(a, z - (period.kind === 'r' ? 23 : 11)); // свой период — до двух лет помесячно
   const out = [];
-  for (let v = a; v <= z; v++) out.push({ ym: v, label: `${MON[v % 12]} ${String(Math.floor(v / 12)).slice(2)}`, from: ymStart(v), to: ymEnd(v) });
+  // свой период режем по его границам: первый и последний месяц могут быть неполными
+  const cut = period.kind === 'r';
+  for (let v = a; v <= z; v++) out.push({ ym: v, label: `${MON[v % 12]} ${String(Math.floor(v / 12)).slice(2)}`, from: cut && ymStart(v) < period.from ? period.from : ymStart(v), to: cut && ymEnd(v) > period.to ? period.to : ymEnd(v) });
   return out;
 }
 
