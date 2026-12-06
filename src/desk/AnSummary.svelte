@@ -3,6 +3,7 @@
   // Итог периода, здоровье, прогноз, месяцы, норма сбережений, траты по дням и категориям, деньги, платежи, выводы, магазины
   import { daysIn, ymOf, ymStart, ymEnd, spanLabel, MON, GEN, ruDate } from '../lib/report.js';
   import { fmt } from '../lib/format.js';
+  import OpAvatar from '../lib/OpAvatar.svelte';
 
   let { r, open } = $props();
 
@@ -313,13 +314,13 @@
   <section class="lux c4 col rise" style:--d="440ms">
     <div class="tt"><h2>Платежи на 30 дней</h2>{#if pays.length}<span class="sm mu">{f(payTotal)} ₴</span>{/if}</div>
     {#each pays as p (p.name + p.date)}
-      <div class="pay"><div class="dt"><b>{p.d}</b><small>{p.m}</small></div><span>{p.name}<em>{inDays(p.in)}</em></span><b>{f(p.amount)} ₴</b></div>
+      <div class="pay"><div class="dt"><b>{p.d}</b><small>{p.m}</small></div><OpAvatar name={p.name} icon="sync" size={28} lazy /><span>{p.name}<em>{inDays(p.in)}</em></span><b>{f(p.amount)} ₴</b></div>
     {:else}<p class="mu sm em">Регулярных платежей в ближайшие 30 дней нет</p>{/each}
   </section>
   <section class="lux c4 col rise" style:--d="520ms">
     <div class="tt"><h2>Топ магазинов</h2><span class="sm mu">по сумме</span></div>
     {#each shops as m (m.name)}
-      <div class="mr"><span class="av">{m.name.slice(0, 1).toUpperCase()}</span><div class="m"><div><span>{m.name} <small>· {m.count} оп.</small></span><b>{f(m.value)} ₴</b></div><div class="bar"><i style:width="{(m.value / shops[0].value) * 100}%"></i></div></div></div>
+      <div class="mr"><OpAvatar name={m.name} icon="cart" size={32} lazy /><div class="m"><div><span>{m.name} <small>· {m.count} оп.</small></span><b>{f(m.value)} ₴</b></div><div class="bar"><i style:width="{(m.value / shops[0].value) * 100}%"></i></div></div></div>
     {:else}<p class="mu sm em">Магазинов в операциях нет</p>{/each}
   </section>
   <section class="lux c4 col l3 rise" style:--d="560ms">
@@ -485,7 +486,6 @@
   
 
   .mr { display: flex; align-items: center; gap: 12px; padding: 7px 0; font-size: 13.5px; white-space: nowrap; }
-  .av { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #1a150d; background: linear-gradient(160deg, #F6E3A1, #B8862C); }
   .m { flex: 1; min-width: 0; }
   .m > div:first-child { display: flex; justify-content: space-between; gap: 8px; }
   .m > div:first-child span { overflow: hidden; text-overflow: ellipsis; }
