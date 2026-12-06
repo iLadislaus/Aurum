@@ -3,7 +3,6 @@
   import { nav } from './nav.svelte.js';
   import { go } from './hotkeys.js';
   import { inst, install, safariMac } from './install.svelte.js';
-  import { openNewOp } from './newop.svelte.js';
   import Icon from './Icon.svelte';
   import { openRules } from './rules.svelte.js';
   import { openLogos } from './logoswin.svelte.js';
@@ -71,7 +70,22 @@
     <div class="inst tip">Установить: в Safari меню «Файл» → «Добавить в Dock»</div>
   {/if}
   <div class="keys"><span><kbd>N</kbd> новая операция</span><span><kbd>/</kbd> поиск</span><span><kbd>Esc</kbd> закрыть окно</span></div>
-  <button class="add" onclick={() => openNewOp()} title="N">+ Операция</button>
+  <!-- знак приложения внизу меню: столбики растут, по орбите бежит огонёк, по золоту проходит блик -->
+  <div class="mark" aria-hidden="true">
+    <svg viewBox="0 0 120 96">
+      <defs>
+        <linearGradient id="mkB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF6D6" /><stop offset=".45" stop-color="#E8C277" /><stop offset="1" stop-color="#8A6212" /></linearGradient>
+        <linearGradient id="mkO" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8A6212" stop-opacity=".2" /><stop offset=".5" stop-color="#F6E3A1" /><stop offset="1" stop-color="#B8862C" stop-opacity=".5" /></linearGradient>
+        <linearGradient id="mkS" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0" /><stop offset=".5" stop-color="#fff" stop-opacity=".75" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></linearGradient>
+        <clipPath id="mkC"><rect x="34" y="50" width="14" height="30" rx="3" /><rect x="53" y="38" width="14" height="42" rx="3" /><rect x="72" y="24" width="14" height="56" rx="3" /></clipPath>
+      </defs>
+      <ellipse class="glow" cx="60" cy="62" rx="40" ry="20" />
+      <g class="bars"><rect class="b1" x="34" y="50" width="14" height="30" rx="3" /><rect class="b2" x="53" y="38" width="14" height="42" rx="3" /><rect class="b3" x="72" y="24" width="14" height="56" rx="3" /></g>
+      <g clip-path="url(#mkC)"><rect class="shine" x="-30" y="10" width="22" height="80" fill="url(#mkS)" transform="skewX(-18)" /></g>
+      <path id="mkP" class="orb" d="M14 74 C 30 92, 92 86, 110 52 C 116 40, 100 40, 88 46" />
+      <circle class="spark" r="2.6"><animateMotion dur="3.6s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear"><mpath href="#mkP" /></animateMotion></circle>
+    </svg>
+  </div>
 </nav>
 
 <style>
@@ -101,10 +115,22 @@
   .inst + .keys { margin-top: 14px; }
   .keys { margin-top: auto; display: flex; flex-direction: column; gap: 7px; padding: 0 14px 14px; font-size: 12px; color: var(--tab-muted); }
   .keys kbd { opacity: .9; margin-right: 6px; }
-  .add { height: 46px; border-radius: 23px; font-size: 15px; font-weight: 700; color: #1a150d;
-    background: linear-gradient(180deg, #F6E3A1, #D9B24C); box-shadow: 0 6px 20px -6px rgba(232, 194, 119, .6), inset 0 1px 0 rgba(255, 255, 255, .6); }
+  .mark { display: grid; place-items: center; padding: 4px 0 2px; }
+  .mark svg { width: 132px; height: 106px; stroke: none; fill: none; overflow: visible; filter: drop-shadow(0 6px 18px rgba(232, 194, 119, .28)); }
+  .mark .glow { fill: rgba(244, 190, 90, .16); filter: blur(10px); animation: mkGlow 4s ease-in-out infinite; transform-origin: 60px 62px; }
+  .mark .bars rect { fill: url(#mkB); transform-box: fill-box; transform-origin: bottom; animation: mkGrow 1s cubic-bezier(.2, .9, .3, 1.2) both; }
+  .mark .b2 { animation-delay: .12s; } .mark .b3 { animation-delay: .24s; }
+  .mark .shine { animation: mkShine 5s ease-in-out 1.2s infinite; }
+  .mark .orb { stroke: url(#mkO); stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: 200; animation: mkDraw 1.4s cubic-bezier(.3, .8, .2, 1) .3s both; }
+  .mark .spark { fill: #FFF6D6; filter: drop-shadow(0 0 4px #F6E3A1) drop-shadow(0 0 8px rgba(246, 227, 161, .7)); }
+  @keyframes mkGrow { from { transform: scaleY(0); } }
+  @keyframes mkDraw { from { stroke-dashoffset: 200; } }
+  @keyframes mkShine { 0% { transform: skewX(-18deg) translateX(0); } 40%, 100% { transform: skewX(-18deg) translateX(170px); } }
+  @keyframes mkGlow { 50% { transform: scale(1.12); opacity: .6; } }
+  @media (prefers-reduced-motion: reduce) { .mark * { animation: none !important; } .mark .spark { display: none; } }
   /* невысокое окно: подсказки по клавишам прячем, чтобы влезли все пункты */
-  @media (max-height: 820px) { .keys { display: none; } .add { margin-top: auto; } .inst ~ .add { margin-top: 10px; } }
+  @media (max-height: 820px) { .keys { display: none; } .mark { margin-top: auto; } .inst ~ .mark { margin-top: 10px; } }
+  @media (max-height: 700px) { .mark { display: none; } }
   @media (prefers-color-scheme: light) and (max-width: 1023px) {
     .on { color: #8A6414; }
     .on svg { stroke: url(#ggd); }
