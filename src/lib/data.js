@@ -3,6 +3,7 @@ import { loadMonthSpend } from './spend.js';
 import { linkReturns, returnChoices, dayKey } from './report.js';
 import { OP_COLS } from './opcols.js';
 import { offline } from './sync.js';
+import { netDown } from './net.svelte.js';
 import { opsRows, opsFreshSince } from './opsstore.js';
 
 const first = (y, m) => new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
@@ -258,6 +259,7 @@ async function fetchRefs() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(REFS) || 'null'); } catch { /* пусто */ }
     if (!saved || !offline(e)) throw e;
+    netDown();
     d = saved;
   }
   const cats = { data: d.cats }, accs = { data: d.accs }, spl = { data: d.spl };

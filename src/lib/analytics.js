@@ -3,6 +3,7 @@ import { sb } from './supabase.js';
 import { loadOpsRange } from './data.js';
 import { loadRates } from './rate.js';
 import { offline } from './sync.js';
+import { netDown } from './net.svelte.js';
 
 const clean = (s) => (s || '').replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
 
@@ -28,6 +29,7 @@ export async function loadReportData() {
   } catch (e) {
     try { refs = JSON.parse(localStorage.getItem(SAVED) || 'null'); } catch { refs = null; }
     if (!refs || !offline(e)) throw e;
+    netDown();
   }
   return { ops, ...refs };
 }

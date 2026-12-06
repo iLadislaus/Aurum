@@ -2,16 +2,23 @@
   // Плашка «нет интернета»: экраны показывают последние сохранённые данные, записывать пока нельзя
   import { onMount } from 'svelte';
   import { prefetchAll } from './prefetch.js';
-  let off = $state(typeof navigator !== 'undefined' && navigator.onLine === false);
+  import { net, netDown, netUp } from './net.svelte.js';
+  // браузер сообщает только об отключённом Wi‑Fi; «Wi‑Fi есть, интернета нет» замечают сами запросы к базе (net.down)
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) netDown();
   onMount(() => {
-    const down = () => (off = true);
-    const up = () => { off = false; prefetchAll(true); };
-    addEventListener('offline', down); addEventListener('online', up);
-    return () => { removeEventListener('offline', down); removeEventListener('online', up); };
+    const up = () => { netUp(); prefetchAll(true); };
+    addEventListener('offline', netDown); addEventListener('online', up);
+    return () => { removeEventListener('offline', netDown); removeEventListener('online', up); };
+  });
+  // пока связи нет, раз в 20 секунд пробуем снова: удачная сверка уберёт плашку
+  $effect(() => {
+    if (!net.down) return;
+    const t = setInterval(() => prefetchAll(true), 20000);
+    return () => clearInterval(t);
   });
 </script>
 
-{#if off}
+{#if net.down}
   <div class="ob" role="status"><i></i><span><b>Нет интернета.</b> Показаны сохранённые данные, изменения пока не сохраняются</span></div>
 {/if}
 
