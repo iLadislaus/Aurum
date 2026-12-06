@@ -1,4 +1,5 @@
 <script>
+  import { view } from './desktop.svelte.js';
   import Icon from './Icon.svelte';
   import { hb, meta, toggle, move, closeBlocks, endLesson } from './homeblocks.svelte.js';
 
@@ -58,9 +59,9 @@
 <div class="hb" class:open={hb.open}>
   <button class="ov" aria-label="Закрыть" style:opacity={hb.open ? Math.max(0, Math.min(1, 1 - (pos - half) / (H - half))) : 0} onclick={closeBlocks}></button>
   <div class="sh" class:dragging={sdrag} bind:this={shEl} role="dialog" aria-modal="true" aria-label="Блоки главной" style:transform={hb.open ? `translateY(${pos}px)` : undefined}>
-    <div class="top" onpointerdown={sdown} onpointermove={smove} onpointerup={sup} onpointercancel={sup}>
+    <div class="top" onpointerdown={(e) => { if (!view.desktop) sdown(e); }} onpointermove={smove} onpointerup={sup} onpointercancel={sup}>
       <div class="gr"></div>
-      <div class="tt"><b>Блоки главной</b></div>
+      <div class="tt"><b>Блоки главной</b><button class="x" aria-label="Закрыть" onclick={closeBlocks}>✕</button></div>
     </div>
     <div class="ls" style:height="{hb.list.length * RH}px">
       {#each hb.list as b, i (b.id)}
@@ -121,6 +122,18 @@
   .fill { flex: 1; touch-action: none; }
   .note { margin: 16px 30px 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); text-align: center; }
 
+  .x { display: none; }
+  /* Десктоп: окно по центру, закрывается крестиком или кликом мимо */
+  @media (min-width: 1024px) {
+    .ov { background: rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    .sh { left: 50%; right: auto; top: 50%; bottom: auto; width: min(520px, calc(100% - 80px)); max-height: 86%; padding-bottom: 20px; border-radius: 30px;
+      transform: translate(-50%, -46%) scale(.96) !important; opacity: 0; transition: transform .45s cubic-bezier(.3, 1.3, .5, 1), opacity .25s; }
+    .hb.open .sh { transform: translate(-50%, -50%) !important; opacity: 1; }
+    .top { touch-action: auto; }
+    .gr { display: none; }
+    .tt { padding-top: 18px; }
+    .x { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--fill); color: var(--muted); font-size: 14px; }
+  }
   .les { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, .88); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 18px; text-align: center; animation: fi .4s both; }
   @keyframes fi { from { opacity: 0; } }
   .lt { color: #F4DDA6; font-size: 16px; font-weight: 700; max-width: 240px; }

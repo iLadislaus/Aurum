@@ -10,6 +10,7 @@
   import { openNotify } from '../lib/notifywin.svelte.js';
   import { openApps } from '../lib/appswin.svelte.js';
   import { peek } from '../lib/cache.svelte.js';
+  import { view } from '../lib/desktop.svelte.js';
 
   let rules = $state(null), mono = $state(''), apps = $state(0);
 
@@ -31,11 +32,12 @@
 
 <Screen title="Ещё">
   <div class="grp rise" style="--i:1">
-    <button class="it" onclick={() => openAnalytics(bg.ym)}>
+    <!-- на десктопе «Аналитика» есть в боковом меню -->
+    {#if !view.desktop}<button class="it" onclick={() => openAnalytics(bg.ym)}>
       <span class="ic"><Icon name="chart" size={17} /></span>
       <span class="m"><b>Аналитика</b><small>финансовый отчёт и выгрузка в Excel</small></span>
       <span class="ch"><Icon name="chevron" size={14} /></span>
-    </button>
+    </button>{/if}
     <button class="it" onclick={openRules}>
       <span class="ic"><Icon name="sliders" size={17} /></span>
       <span class="m"><b>Правила</b><small>автокатегории для операций</small></span>
