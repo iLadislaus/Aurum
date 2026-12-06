@@ -74,3 +74,39 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   main.desk > section { max-width: 1240px; margin: 0 auto; padding: 28px 32px 48px !important; }
   main.desk .large-title { font-size: 34px; letter-spacing: -.02em; }
 }
+
+/* Страницы бюджета на компьютере (План, Разложить, Категории): общий каркас и элементы */
+.dp { display: flex; flex-direction: column; gap: 18px; padding: 16px 16px 48px; color: #F4EEDD; }
+.dp .dh { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 6px 4px 0; }
+.dp .dh .t { flex: 1 1 320px; min-width: 0; }
+.dp .bk { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #E8C277; padding: 0; margin-bottom: 2px; }
+.dp .bk:hover { color: #F6E3A1; }
+.dp .bk .ch { font-size: 18px; line-height: 1; margin-top: -2px; }
+.dp h1 { margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -.02em; }
+.dp .sb { font-size: 13px; color: #9A917B; margin-top: 2px; }
+.dp .dg { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+.dp .lux { position: relative; border-radius: 26px; padding: 18px 20px; overflow: hidden; background: linear-gradient(170deg, #16130B 0%, #0B0B0C 58%, #070708 100%); box-shadow: inset 0 0 0 .5px rgba(232, 194, 119, .24), 0 18px 40px rgba(184, 134, 44, .07); }
+.dp .lux h2, .dp .tt h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.dp .tt { display: flex; align-items: baseline; gap: 10px; }
+.dp .tt h2 { flex: 1; }
+.dp .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: 19px; font-size: 14px; font-weight: 600; white-space: nowrap; color: #F4EEDD; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 .5px rgba(232, 194, 119, .25); transition: box-shadow .2s; }
+.dp .btn:hover { box-shadow: inset 0 0 0 1px rgba(214, 164, 62, .6); }
+.dp .btn.gold { color: #1a150d; font-weight: 700; background: linear-gradient(180deg, #F6E3A1, #D9B24C); box-shadow: 0 6px 20px -6px rgba(232, 194, 119, .6), inset 0 1px 0 rgba(255, 255, 255, .6); }
+.dp .btn:disabled { opacity: .5; cursor: default; }
+.dp .sg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 99px; background: rgba(118, 118, 128, .24); }
+.dp .sg button { height: 32px; padding: 0 14px; border-radius: 99px; font-size: 13.5px; font-weight: 600; white-space: nowrap; color: #9A917B; transition: color .2s, background .2s; }
+.dp .sg button:hover { color: #F4EEDD; }
+.dp .sg button.on { color: #1a150d; background: linear-gradient(180deg, #F6E3A1, #D9B24C); }
+.dp .am { width: 130px; height: 36px; padding: 0 12px; border-radius: 12px; border: 0; background: rgba(118, 118, 128, .24); color: #F6E3A1; font: inherit; font-weight: 700; text-align: right; outline: none; font-variant-numeric: tabular-nums; }
+.dp .am:focus { box-shadow: 0 0 0 1.5px #E8C277; }
+.dp .tag { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 10px; border-radius: 99px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 .5px rgba(232, 194, 119, .18); }
+.dp .mu { color: #9A917B; } .dp .gd { color: #E8C277; } .dp .pos { color: #7ED08A; } .dp .neg { color: #FF8A7E; }
+.dp .ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; background: rgba(240, 203, 130, .16); color: #F0CB82; }
+.dp .bar { height: 7px; border-radius: 99px; background: rgba(232, 194, 119, .14); overflow: hidden; }
+.dp .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #F4DDA6, #D9A93F); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+.dp .bar i.ok { background: linear-gradient(90deg, #9BE3A6, #4DB86A); }
+.dp .msg { padding: 40px; text-align: center; color: #9A917B; }
+.dp .er { color: #FF8A7E; font-size: 13px; }
+.dp .rise { animation: dpRise .5s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes dpRise { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .dp .rise { animation: none; } }

@@ -10,6 +10,9 @@
   import { loadBudgetMonth, monthKey } from '../lib/budget.js';
   import { fmt } from '../lib/format.js';
   import { view } from '../lib/desktop.svelte.js';
+  import PlanPage from '../desk/PlanPage.svelte';
+  import DistPage from '../desk/DistPage.svelte';
+  import CatsPage from '../desk/CatsPage.svelte';
 
   const MON = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
   const now = new Date();
@@ -77,6 +80,10 @@
   const incGroups = $derived(['Аванс', 'Зарплата', 'Другое'].map((g, i) => { const l = inc.filter((c) => c.grp === g); return { g, l, plan: sum(l, 'plan'), got: sum(l, 'fact'), free: d?.free[i] ?? 0 }; }).filter((x) => x.l.length));
 </script>
 
+{#if view.desktop && bg.plan}<PlanPage />
+{:else if view.desktop && bg.dist}<DistPage />
+{:else if view.desktop && bg.cats}<CatsPage />
+{:else}
 <Screen title="Бюджет">
   <div class="hd">
     {#if view.desktop && d}
@@ -197,6 +204,7 @@
       </button>{/each}</div>
   {/if}
 </Screen>
+{/if}
 
 <style>
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }

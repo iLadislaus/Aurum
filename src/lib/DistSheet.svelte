@@ -37,9 +37,11 @@
   const idx = (c) => (c.grp === 'Аванс' ? 0 : c.grp === 'Зарплата' ? 1 : 2);
   const gotT = $derived([0, 1, 2].map((k) => (d?.cats ?? []).filter((c) => c.income && !isCorr(c.name) && idx(c) === k).reduce((s, c) => s + (got[c.id] || 0), 0) + (k === 2 ? xfer : 0)));
   const freeT = $derived([0, 1, 2].map((k) => Math.max(0, gotT[k] - (dist?.done[k] ?? 0))));
-  const rowsAll = $derived((d?.cats ?? []).filter((c) => !c.income && envOf(c.env)).map((c) => ({ c, need: Math.max(0, (plan[c.id] || 0) - Math.max(0, envOf(c.env).balance)) })));
+  // разложено этой кнопкой в текущем месяце (все источники); накопления в конверте план не закрывают
+  const doneOf = (id) => (dist?.rows[id] || [0, 0, 0]).reduce((s, v) => s + v, 0);
+  const rowsAll = $derived((d?.cats ?? []).filter((c) => !c.income && envOf(c.env) && (plan[c.id] || 0) > 0).map((c) => ({ c, plan: plan[c.id] || 0, done: doneOf(c.id), need: Math.max(0, (plan[c.id] || 0) - doneOf(c.id)) })));
   const R = $derived(rowsAll.filter((r) => r.need > 0));
-  const COV = $derived(rowsAll.filter((r) => r.need <= 0 && (plan[r.c.id] || 0) > 0));
+  const COV = $derived(rowsAll.filter((r) => r.need <= 0));
   const a = (id, k) => A[id]?.[k] || 0;
   const tot = (id) => (A[id] || [0, 0, 0]).reduce((s, v) => s + v, 0);
   const used = (k) => R.reduce((s, r) => s + a(r.c.id, k), 0);
@@ -97,13 +99,13 @@
             <circle cx="60" cy="60" r="44" class="track" />
             <g transform="rotate(-90 60 60)">{#each parts as p (p.id)}<circle cx="60" cy="60" r="44" pathLength="100" class="sg" style:stroke={p.col} style:stroke-dasharray="{Math.max(0.01, p.len - (parts.length > 1 ? 1.8 : 0))} {100 - Math.max(0.01, p.len - (parts.length > 1 ? 1.8 : 0))}" style:stroke-dashoffset={-p.off} />{/each}</g>
           </svg>
-          <div class="mid"><small>{rem < 0 ? 'лишнее' : isOk ? 'распределено' : 'осталось'}</small><b>{rem < 0 ? '−' : ''}{fmt(Math.abs(rem))}<em>₴</em></b></div>
+          <div class="mid"><small>{rem < 0 ? 'лишнее' : isOk ? 'распределено' : 'свободно'}</small><b>{rem < 0 ? '−' : ''}{fmt(Math.abs(rem))}<em>₴</em></b></div>
         </div>
         <div class="rg">
-          <div class="ln"><i style="background:#E8C277"></i><span>Получено</span><b>{fmt(gotT[t])} ₴</b></div>
-          <div class="ln"><i style="background:#F6E3A1"></i><span>Разложено</span><b>{fmt(used(t))} ₴</b></div>
-          <div class="ln"><i style="background:rgba(232,194,119,.25)"></i><span>Нужно по плану</span><b>{fmt(needAll)} ₴</b></div>
-          <div class="stt">{freeT[t] <= 0 ? `${TABS[t]}: пока нечего раскладывать` : rem < 0 ? `Не хватает ${fmt(-rem)} ₴, уменьши суммы` : rem === 0 ? `${TABS[t]}: всё ушло в конверты` : `${TABS[t]}: разложено ${fmt(used(t))} из ${fmt(freeT[t])} ₴`}</div>
+          <div class="ln"><i style="background:#E8C277"></i><span>Пришло на Cash</span><b>{fmt(gotT[t])} ₴</b></div>
+          <div class="ln"><i style="background:#F6E3A1"></i><span>Разложено</span><b>{fmt((dist?.done[t] ?? 0) + used(t))} ₴</b></div>
+          <div class="ln"><i style="background:rgba(232,194,119,.25)"></i><span>Ещё по плану</span><b>{fmt(needAll)} ₴</b></div>
+          <div class="stt">{freeT[t] <= 0 ? `${TABS[t]}: пока нечего раскладывать` : rem < 0 ? `Не хватает ${fmt(-rem)} ₴, уменьши суммы` : rem === 0 ? `${TABS[t]}: всё ушло в конверты` : `${TABS[t]}: свободно для раскладки ${fmt(rem)} ₴`}</div>
         </div>
       </div>
       <div class="seg" style:--i={t}><i class="th"></i>{#each TABS as n, k (n)}<button class:on={k === t} onclick={() => (t = k)}>{n}<small>{fmt(freeT[k])} ₴</small></button>{/each}</div>
@@ -118,20 +120,21 @@
               {@const lf = r.need - tot(r.c.id)}
               <div class="row">
                 <div class="ic"><Icon name={r.c.icon} size={17} /></div>
-                <div class="m"><b>{r.c.name}</b><small><Icon name="mail" size={13} /><span>Конверт {envOf(r.c.env).name} <span class="nw">· нужно {fmt(r.need)} ₴</span></span></small>
-                  <div class="bar"><i class:d={lf <= 0} style:width="{Math.min(100, tot(r.c.id) / r.need * 100)}%"></i></div></div>
+                <div class="m"><b>{r.c.name}</b><small class="pp">план {fmt(r.plan)} · разложено {fmt(r.done + tot(r.c.id))}</small>
+                  <div class="bar"><i class:d={lf <= 0} style:width="{Math.min(100, (r.done + tot(r.c.id)) / r.plan * 100)}%"></i></div>
+                  <small class="env"><Icon name="mail" size={12} /><span>{envOf(r.c.env).name} · в конверте {fmt(envOf(r.c.env).balance)} ₴</span></small></div>
                 <div class="rt"><input class="am" inputmode="numeric" placeholder="0" value={shown(r.c.id)} oninput={(e) => ed(r.c.id, e.currentTarget.value)} onfocus={(e) => e.currentTarget.select()} onblur={() => blur(r.c.id)} />
-                  <span class="nd" class:ok={lf <= 0}>{lf <= 0 ? (lf < 0 ? 'с запасом ✓' : 'хватает ✓') : 'ещё ' + fmt(lf)}</span></div>
+                  <span class="nd" class:ok={lf <= 0}>{lf <= 0 ? 'готово ✓' : 'ещё ' + fmt(lf)}</span></div>
               </div>{/each}</div>
           {/if}
         {/each}
         {#if COV.length}
           <div class="grp more-g">
-            <button class="more" class:o={covO} onclick={() => (covO = !covO)}><span>Денег в конверте хватает · {COV.length}</span><Icon name="chevron" size={16} /></button>
-            <div class="cov" class:o={covO}><div>{#each COV as r (r.c.id)}<div class="row c"><div class="ic"><Icon name={r.c.icon} size={17} /></div><div class="m"><b>{r.c.name}</b><small><Icon name="mail" size={13} />Конверт {envOf(r.c.env).name}</small></div><span class="nd ok">хватает ✓</span></div>{/each}</div></div>
+            <button class="more" class:o={covO} onclick={() => (covO = !covO)}><span>Уже разложено по плану · {COV.length}</span><Icon name="chevron" size={16} /></button>
+            <div class="cov" class:o={covO}><div>{#each COV as r (r.c.id)}<div class="row c"><div class="ic"><Icon name={r.c.icon} size={17} /></div><div class="m"><b>{r.c.name}</b><small><Icon name="mail" size={13} />{envOf(r.c.env).name} · разложено {fmt(r.done)} ₴</small></div><span class="nd ok">готово ✓</span></div>{/each}</div></div>
           </div>
         {/if}
-        <p class="hint">Раскладываются только деньги на Cash: доходы, пришедшие на Cash, и переводы на Cash с карт. Деньги идут из Cash в конверт отдельными переводами. Категории без конверта платятся из Cash напрямую, их раскладывать не нужно.</p>
+        <p class="hint">Считается только то, что разложено этой кнопкой в текущем месяце: накопления в конверте план не закрывают, они показаны серым под категорией. Раскладываются деньги на Cash отдельными переводами в конверты; категории без конверта платятся из Cash напрямую.</p>
       {/if}
       {#if err && view === 1}<p class="er">{err}</p>{/if}
     </div>
@@ -171,8 +174,8 @@
   .cd { position: relative; border-radius: 22px; overflow: hidden; color: #F4EEDD; background: radial-gradient(120% 140% at 85% 0%, #2b2310, #101010 62%); box-shadow: 0 0 0 .5px rgba(232, 194, 119, .45), 0 12px 26px -16px rgba(232, 194, 119, .4), inset 0 1px 0 rgba(255, 232, 160, .35); }
   .au { position: absolute; right: -40px; top: -60px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, rgba(244, 190, 90, .26), rgba(244, 190, 90, 0) 66%); animation: br 6s ease-in-out infinite; pointer-events: none; }
   @keyframes br { 50% { transform: scale(1.2); opacity: .6; } }
-  .hz { display: flex; align-items: center; gap: 16px; padding: 16px 16px 16px 14px; }
-  .dn { position: relative; width: 132px; height: 132px; flex: none; display: grid; place-items: center; }
+  .hz { display: flex; align-items: center; gap: 12px; padding: 16px 16px 16px 12px; }
+  .dn { position: relative; width: 112px; height: 112px; flex: none; display: grid; place-items: center; }
   .dn svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .halo { position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(circle, rgba(244, 190, 90, .32), rgba(244, 190, 90, 0) 68%); animation: hl 3.4s ease-in-out infinite; transition: background .5s; }
   @keyframes hl { 50% { transform: scale(1.14); opacity: .55; } }
@@ -184,11 +187,11 @@
   .sat { fill: #F6E3A1; filter: drop-shadow(0 0 4px #F6E3A1); }
   .orb { transform-origin: 60px 60px; animation: spin 14s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
   .mid { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.15; max-width: 78px; }
-  .mid small { font-size: 10.5px; color: #a99366; } .mid b { font-size: 19px; font-weight: 700; letter-spacing: -.02em; transition: color .3s; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .mid small { font-size: 10.5px; color: #a99366; } .mid b { font-size: 17px; font-weight: 700; letter-spacing: -.02em; transition: color .3s; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .mid b em { font-style: normal; font-size: .55em; color: #E8C277; margin-left: 2px; }
   .dn.ok .mid b { color: #DDF3E4; } .dn.bad .mid b { color: #FF8A7E; }
   .rg { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; font-size: 12px; color: #a99366; }
-  .ln { display: flex; align-items: center; gap: 7px; } .ln i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .ln { display: flex; align-items: center; gap: 7px; white-space: nowrap; } .ln i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .ln span { flex: 1; min-width: 0; } .ln b { color: #F4EEDD; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .stt { margin-top: 2px; padding-top: 8px; border-top: .5px solid rgba(232, 194, 119, .2); font-size: 11.5px; line-height: 1.3; }
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--fill); border-radius: 12px; padding: 2px; margin: 12px 0 0; position: relative; }
@@ -202,6 +205,9 @@
   .ic { width: 34px; height: 34px; border-radius: 50%; background: var(--gold-soft); color: var(--gold); display: grid; place-items: center; flex: none; }
   .m { flex: 1; min-width: 0; } .m b { display: block; font-weight: 500; } .m small { display: flex; align-items: flex-start; gap: 4px; font-size: 11.5px; line-height: 1.3; color: var(--muted); margin-top: 1px; white-space: normal; overflow-wrap: anywhere; } .m small :global(svg) { flex: none; color: var(--gold); margin-top: 1px; }
   .nw { white-space: nowrap; }
+  .m small.pp { color: var(--text); opacity: .8; }
+  .m small.env { margin-top: 5px; opacity: .75; }
+  .m small.env :global(svg) { color: var(--muted); }
   .bar { height: 4px; border-radius: 2px; background: rgba(118, 118, 128, .2); margin-top: 6px; overflow: hidden; } .bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #9C7420, #E8C277); transition: width .6s cubic-bezier(.2, .8, .2, 1); } .bar i.d { background: linear-gradient(90deg, #248A3D, #4CD470); }
   .rt { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; width: 104px; }
   .am { width: 104px; height: 34px; border-radius: 11px; background: var(--fill); border: 0; text-align: right; padding: 0 11px; font: inherit; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); outline: none; transition: box-shadow .2s, background .2s; }

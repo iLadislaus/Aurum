@@ -6,6 +6,7 @@
   import { refresh, peek } from './cache.svelte.js';
   import { fmt } from './format.js';
   import { onMount } from 'svelte';
+  import CatsHead from './CatsHead.svelte';
 
   const ICONS = ['cart', 'eat', 'home', 'car', 'health', 'care', 'cloth', 'digital', 'film', 'family', 'gift', 'sofa', 'sport', 'study', 'bank', 'card', 'cash', 'wallet', 'coin', 'basket', 'chart', 'swap', 'pen', 'tag'];
   let d = $derived(peek('bcats'));
@@ -17,12 +18,13 @@
   let view = $state(1);            // 1 список, 2 форма, 3 выбор конверта, 4 удаление
   let draft = $state(null), isNew = $state(false), busy = $state(false), err = $state('');
   let delTo = $state(null), delCount = $state(0);
+  let only = $state('');           // фильтр по плиткам шапки
 
   // у каждого вида свой верх: при переходе список листается с начала
   $effect(() => { view; const sc = vp?.closest('.sc'); if (sc) sc.scrollTop = 0; });
   const load = () => refresh('bcats', loadBudgetCats, true).catch(() => {});
   onMount(() => { if (!d) load(); });
-  $effect(() => { if (bg.cats) { view = 1; err = ''; load(); } });
+  $effect(() => { if (bg.cats) { view = 1; err = ''; only = ''; load(); } });
 
   const envOf = (id) => d?.envs.find((e) => e.id === id);
   const exp = $derived((d?.cats ?? []).filter((c) => !c.income));
@@ -94,11 +96,11 @@
       {/if}
       {#if d}
         {#if tab === 0}
-          <div class="sum"><div style="--k:0"><small>С конвертом</small><b>{withE.length}</b></div><div style="--k:1"><small>Платятся из Cash</small><b>{noE.length}</b></div></div>
-          <h2>С конвертом<span>{withE.length}</span></h2>
-          <div class="grp">{#each withE as c, k (c.id)}{@render row(c, k)}{/each}</div>
-          <h2>Без конверта · из Cash<span>{noE.length}</span></h2>
-          <div class="grp">{#each noE as c, k (c.id)}{@render row(c, k + withE.length)}{/each}</div>
+          <CatsHead nEnv={withE.length} nCash={noE.length} bind:only />
+          {#if only !== 'cash'}<h2>С конвертом<span>{withE.length}</span></h2>
+          <div class="grp">{#each withE as c, k (c.id)}{@render row(c, k)}{/each}</div>{/if}
+          {#if only !== 'env'}<h2>Без конверта · из Cash<span>{noE.length}</span></h2>
+          <div class="grp">{#each noE as c, k (c.id)}{@render row(c, k + withE.length)}{/each}</div>{/if}
         {:else}
           <h2>Доходы<span>{inc.length}</span></h2>
           <div class="grp">{#each inc as c, k (c.id)}{@render row(c, k)}{/each}</div>
@@ -174,7 +176,6 @@
   .vs.act { position: relative; }
   .vs.off { pointer-events: none; opacity: .4; }
   .bar { display: flex; align-items: center; gap: 10px; margin: 0 2px 12px; } .bar .seg { flex: 1; } .bar .seg button { padding: 7px 4px; text-align: center; }
-  .sum { display: flex; gap: 8px; margin-bottom: 8px; } .sum div { flex: 1; background: var(--card); border-radius: 14px; padding: 8px 12px; box-shadow: var(--shadow); animation: up .5s calc(var(--k) * 60ms) both; } .sum small { display: block; font-size: 11px; color: var(--muted); } .sum b { font-size: 17px; }
   @keyframes up { from { opacity: 0; transform: translateY(10px); } }
   .r { animation: up .45s calc(var(--k, 0) * 30ms + .1s) both; }
   .bdg { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--gold); background: var(--gold-soft); border-radius: 99px; padding: 3px 8px; margin-right: 6px; }
