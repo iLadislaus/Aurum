@@ -14,7 +14,8 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
   --nav-h: 64px; --nav-b: max(12px, calc(var(--safe-b) - 12px));
 }
-@media (prefers-color-scheme: dark) {
+/* Тёмная тема: на телефоне по настройке системы, на компьютере всегда — как в утверждённых макетах */
+@media (prefers-color-scheme: dark), (min-width: 1024px) {
   :root {
     --bg: #000000; --card: #1C1C1E; --text: #ffffff; --muted: #98989F; --line: rgba(84,84,88,.55);
     --gold: #F0CB82; --gold-soft: rgba(240,203,130,.22);
@@ -26,6 +27,7 @@
     --tab-muted: rgba(235,225,205,.55);
   }
 }
+@media (min-width: 1024px) { :root { color-scheme: dark; } }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea { -webkit-user-select: text; user-select: text; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -67,6 +69,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* Десктоп (окно шире 1024 px): страницы в широкой колонке рядом с боковым меню */
 @media (min-width: 1024px) {
+  /* фон как в макетах: чёрный с мягким золотым свечением */
+  main.desk { background: radial-gradient(900px 500px at 85% -10%, rgba(184,137,43,.16), transparent 60%), radial-gradient(700px 500px at 0% 110%, rgba(184,137,43,.08), transparent 60%), #000; }
   main.desk > section { max-width: 1240px; margin: 0 auto; padding: 28px 32px 48px !important; }
   main.desk .large-title { font-size: 34px; letter-spacing: -.02em; }
 }

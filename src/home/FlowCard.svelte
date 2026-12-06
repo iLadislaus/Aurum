@@ -1,8 +1,12 @@
 <script>
   import { money, signed } from '../lib/format.js';
-  let { months, shown } = $props();
+  let { months, shown, wide = false } = $props();
 
-  const W = 330, H = 168, TOP = 26, PLOT = 96, PAD = 24;
+  // на телефоне график масштабируется под ширину; на компьютере (wide) рисуется в настоящих пикселях карточки,
+  // чтобы подписи не раздувало и график заполнял карточку по высоте
+  let cw = $state(0), ch = $state(0);
+  const W = $derived(wide && cw ? cw : 330), H = $derived(wide && ch ? Math.max(150, ch) : 168);
+  const TOP = 26, PAD = $derived(wide ? 36 : 24), PLOT = $derived(H - 72);
   let sel = $state(months.length - 1);
   let cur = $derived(months[sel]);
   let nets = $derived(months.map((m) => m.income - m.expense));
@@ -40,12 +44,13 @@
   });
 </script>
 
-<div class="grp">
+<div class="grp" class:wide>
   <div class="top">
     <div class="l">{cap(cur.name)} · накоплено</div>
     <div class="big" class:neg={net < 0} class:in={go}>{signed(net)}</div>
     <div class="sub">{sub}</div>
   </div>
+  <div class="cv" bind:clientWidth={cw} bind:clientHeight={ch}>
   <svg viewBox="0 0 {W} {H}" role="img" aria-label="Накопление по месяцам">
     <defs>
       <linearGradient id="fcN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E5584A" stop-opacity=".1" /><stop offset="1" stop-color="#E5584A" stop-opacity=".62" /></linearGradient>
@@ -74,6 +79,7 @@
       <rect x={geo.pts[i][0] - Math.max(geo.step / 2, 16)} y="0" width={Math.max(geo.step, 32)} height={H} class="hit" role="button" tabindex="0" aria-label={cap(m.name)} onclick={() => (sel = i)} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (sel = i))} />
     {/each}
   </svg>
+  </div>
   <div class="tri" class:in={go}>
     <div><div class="a">Доходы</div><div class="b pos">{signed(cur.income, 0)}&nbsp;₴</div></div>
     <div><div class="a">Расходы</div><div class="b neg">{money(cur.expense)}</div></div>
@@ -113,4 +119,10 @@
   .b { font-size: 14px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; transform: translateY(8px); transition: opacity .7s, transform .7s; }
   .tri.in .b { opacity: 1; transform: none; }
   .pos { color: #7ED08A; } .neg { color: #FF8A7E; }
+  .wide { height: 100%; display: flex; flex-direction: column; }
+  .wide .top { padding: 18px 20px 0; }
+  .wide .cv { position: relative; flex: 1; min-height: 190px; }
+  .wide svg { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+  .wide .tri > div { padding: 11px 20px; }
+  .wide .v { font-size: 12px; } .wide .v.on { font-size: 13px; } .wide .m { font-size: 12.5px; }
 </style>

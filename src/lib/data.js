@@ -107,9 +107,20 @@ export async function loadHome() {
   const un = list.filter((t) => t.action !== 'TRANSFER' && (t.category_id == null || unIds.includes(t.category_id)));
   const uncat = { n: un.length, first: un[0] ? mapOp(un[0], catMap, am, new Map()) : null };
 
+  // для компьютера: крупнейшие траты месяца по категориям и средние траты по дням недели за 12 недель
+  const byCat = [...spend].map(([id, v]) => ({ name: clean(catMap.get(id)?.name) || 'Без категории', v })).filter((x) => x.v > 0).sort((p, q) => q.v - p.v);
+  const top = byCat.length > 5 ? [...byCat.slice(0, 4), { name: 'Другое', v: byCat.slice(4).reduce((s, x) => s + x.v, 0) }] : byCat;
+  const since = Date.now() - 84 * 86400000, wd = Array(7).fill(0);
+  for (const t of list) {
+    if (Date.parse(t.date) < since) break;
+    if (t.action !== 'EXPENSE' || kind.get(t.account_id)?.is_foreign) continue;
+    wd[(new Date(ymd(new Date(t.date))).getUTCDay() + 6) % 7] += Number(t.amount);
+  }
+  const week = wd.map((v) => Math.round(v / 12));
+
   return {
     at: asOf(now.getTime()),
-    total, delta, pct, cardsCash, envs, today,
+    total, delta, pct, cardsCash, envs, today, top, week,
     budget: planTotals(plans.data, catMap, spend),
     months, horizon, recent, uncat
   };

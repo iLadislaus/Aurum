@@ -7,6 +7,7 @@
   import { peek } from '../lib/cache.svelte.js';
   import { loadBudgetMonth, monthKey } from '../lib/budget.js';
   import { fmt } from '../lib/format.js';
+  import { view } from '../lib/desktop.svelte.js';
 
   const MON = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
   const now = new Date();
@@ -63,17 +64,105 @@
   const spent = $derived(sum([...mand, ...opt], 'fact'));
   const perDay = $derived(left ? Math.max(0, planned - spent) / left : 0);
   const badge = $derived(ym === cur ? Math.round((d?.free ?? []).reduce((s, v) => s + v, 0)) : 0);
+  // для компьютера: исполнение плана по группам и график «план и факт»
+  const pctOf = (f, p) => (p > 0 ? Math.round((f / p) * 100) : 0);
+  const worst = $derived([...mand, ...opt].filter((c) => c.fact > c.plan).sort((a, b) => (b.fact - b.plan) - (a.fact - a.plan))[0]);
+  const pf = $derived.by(() => {
+    const l = [...mand, ...opt].sort((a, b) => b.plan - a.plan).slice(0, 10);
+    const top = Math.max(1, ...l.map((c) => Math.max(c.plan, c.fact)));
+    return l.map((c) => ({ c, p: (c.plan / top) * 100, f: Math.max(1.5, (c.fact / top) * 100), over: c.fact > c.plan }));
+  });
   const incGroups = $derived(['Аванс', 'Зарплата', 'Другое'].map((g, i) => { const l = inc.filter((c) => c.grp === g); return { g, l, plan: sum(l, 'plan'), got: sum(l, 'fact'), free: d?.free[i] ?? 0 }; }).filter((x) => x.l.length));
 </script>
 
 <Screen title="Бюджет">
   <div class="hd">
+    {#if view.desktop && d}
+      <div class="dk">
+        <button class="btn gold" onclick={openPlan}><Icon name="chart" size={16} />План</button>
+        <button class="btn" onclick={openCats}><Icon name="tag" size={16} />Категории</button>
+        <button class="btn" onclick={openDist}><Icon name="swap" size={16} />Разложить{#if badge > 0}<span class="bd2">{fmt(badge)}</span>{/if}</button>
+      </div>
+    {/if}
     <button class="mp" class:o={pick} onclick={() => (pick = !pick)}>{MON[ym % 12]} {Math.floor(ym / 12)}<Icon name="chevron" size={14} /></button>
     <div class="pop" class:o={pick}>{#each months as m (m)}<button class:on={m === ym} onclick={() => { bg.ym = m; pick = false; }}>{MON[m % 12]} {Math.floor(m / 12)}{#if m === cur}<small>сейчас</small>{/if}</button>{/each}</div>
   </div>
 
+  {#snippet group(h, l)}
+    {#if l.length}
+      <h2>{h}<span><b>{fmt(sum(l, 'fact'))}</b> из {fmt(sum(l, 'plan'))} ₴</span></h2>
+      <div class="grp">{#each l as c (c.id)}{@const x = info(c)}
+        <button class="r" onclick={() => openCatOps(c, ym)}>
+          <div class="ic"><Icon name={c.icon} size={17} /></div>
+          <div class="m"><b>{c.name}</b>{#if x.cap}<small class={x.tone}>{x.cap}</small>{/if}
+            <div class="bar"><i class={x.tone === 'o' ? 'o' : x.tone === 'w' ? 'w' : ''} style:width="{x.w}%"></i>{#each x.ticks as t}<s class:f={t.f} style:left="{t.at}%"></s>{/each}</div></div>
+          <div class="rt" class:o={x.tone === 'o'}>{x.tone === 'o' ? '−' + fmt(c.fact - c.plan) : fmt(Math.max(0, c.plan - c.fact))} ₴<small>из {fmt(c.plan)}</small></div>
+        </button>{/each}</div>
+    {/if}
+  {/snippet}
+
   {#if !d}
     {#if err}<p class="er">{err}</p>{:else}<Skeleton count={10} />{/if}
+  {:else if view.desktop}
+    <!-- компьютер: сетка по утверждённому макету -->
+    <div class="dg">
+      <div class="cd c7 rise">
+        <i class="au"></i>
+        <div class="cap"><span class="dot"></span>Бюджет · потрачено</div>
+        <div class="big"><div class="v">{fmt(spent)}<small>₴</small></div><div class="of">{#if spent > planned}<b>перерасход {fmt(spent - planned)} ₴</b>{/if}из {fmt(planned)} ₴</div></div>
+        <div class="trk"><i class:ov={spent > planned} style:width="{planned ? Math.min(100, spent / planned * 100) : 0}%"></i><s style:left="{T * 100}%"></s></div>
+        <div class="nt">Черта — сегодня: прошло {Math.round(T * 100)}% месяца, потрачено {pctOf(spent, planned)}% плана</div>
+        <div class="kp"><span>Можно в день<b>{left && ym >= cur ? '≈ ' + fmt(perDay) + ' ₴' : '—'}</b></span><span>Осталось<b>{left} дн.</b></span><span>Вне плана<b class:neg={sum(out, 'fact') > 0}>{fmt(sum(out, 'fact'))} ₴</b></span></div>
+      </div>
+      <div class="lux c5 ex rise">
+        <div class="lt"><h3>Исполнение плана</h3><b class="gt">{pctOf(spent, planned)}%</b></div>
+        {#each [['Обязательные', mand, '#E8C277'], ['Необязательные', opt, '#F6C979']] as [n, l, col] (n)}
+          {@const f = sum(l, 'fact')}{@const p = sum(l, 'plan')}
+          <div class="eg">
+            <div class="er2"><i style:background={col}></i><span class="en">{n}</span><span class="es">{fmt(f)} из {fmt(p)} ₴</span><b class:neg={f > p}>{pctOf(f, p)}%</b></div>
+            <div class="eb"><i class:o={f > p} class:w={f <= p && pctOf(f, p) > 85} style:width="{p ? Math.min(100, f / p * 100) : 0}%"></i><s style:left="{T * 100}%"></s></div>
+          </div>
+        {/each}
+        {#if worst}
+          <button class="al" onclick={() => openCatOps(worst, ym)}><b class="neg">!</b><span>{worst.name}: перерасход</span><b class="neg">{fmt(worst.fact - worst.plan)} ₴</b></button>
+        {:else}
+          <div class="al ok"><b>✓</b><span>Перерасхода по категориям нет</span></div>
+        {/if}
+      </div>
+      {#if pf.length}
+        <div class="lux c12 rise">
+          <div class="lt"><h3>План и факт по категориям</h3><span class="lg"><i class="pl"></i>план <i class="fa"></i>факт</span></div>
+          <div class="pfc">
+            {#each pf as x (x.c.id)}
+              <button class="pb" onclick={() => openCatOps(x.c, ym)} title="{x.c.name}: {fmt(x.c.fact)} из {fmt(x.c.plan)} ₴">
+                <div class="pbars"><i class="pl" style:height="{x.p}%"></i><i class="fa" class:o={x.over} style:height="{x.f}%"></i></div>
+                <span>{x.c.name.length > 12 ? x.c.name.split(' ')[0] : x.c.name}</span>
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/if}
+      <div class="c6">{@render group('Обязательные', mand)}</div>
+      <div class="c6">{@render group('Необязательные', opt)}</div>
+      {#if out.length}
+        <div class="c12">
+          <h2>Вне плана<span><b>{fmt(sum(out, 'fact'))}</b> ₴</span></h2>
+          <div class="grp" class:cols={out.length > 1}>{#each out as c (c.id)}<button class="r" onclick={() => openCatOps(c, ym)}><div class="ic re"><Icon name={c.icon} size={17} /></div><div class="m"><b>{c.name}</b><small>{c.debt ? 'погашение долга' : 'без плана'}</small></div><div class="rt o">−{fmt(c.fact)} ₴</div></button>{/each}</div>
+        </div>
+      {/if}
+      <div class="c12">
+        <h2>Доходы<span><b>{fmt(sum(inc, 'fact'))}</b> из {fmt(sum(inc, 'plan'))} ₴</span></h2>
+        <div class="inc" style:grid-template-columns="repeat({incGroups.length || 1}, minmax(0, 1fr))">
+          {#each incGroups as x (x.g)}
+            <button class="lux ic2" class:hl={ym === cur && x.free > 0} onclick={openDist}>
+              <span class="il">{x.g}</span>
+              {#if x.got > 0 && x.got >= x.plan}<b class="iv pos">✓ {fmt(x.got)} ₴</b>{:else if x.got > 0}<b class="iv">{fmt(x.got)} ₴ <small>из {fmt(x.plan)}</small></b>{:else}<b class="iv mu">{fmt(x.plan)} ₴ <small>ожидается</small></b>{/if}
+              <span class="is" class:gd={ym === cur && x.free > 0}>{ym === cur && x.free > 0 ? 'не распределено ' + fmt(x.free) + ' ₴ →' : x.l.map((c) => c.name).slice(0, 3).join(', ')}</span>
+            </button>
+          {/each}
+        </div>
+      </div>
+    </div>
   {:else}
     <div class="cd">
       <i class="au"></i>
@@ -89,18 +178,6 @@
       <button class="ab" onclick={openDist}><Icon name="swap" size={17} />Разложить{#if badge > 0}<span class="bd">{fmt(badge)}</span>{/if}</button>
     </div>
 
-    {#snippet group(h, l)}
-      {#if l.length}
-        <h2>{h}<span><b>{fmt(sum(l, 'fact'))}</b> из {fmt(sum(l, 'plan'))} ₴</span></h2>
-        <div class="grp">{#each l as c (c.id)}{@const x = info(c)}
-          <button class="r" onclick={() => openCatOps(c, ym)}>
-            <div class="ic"><Icon name={c.icon} size={17} /></div>
-            <div class="m"><b>{c.name}</b>{#if x.cap}<small class={x.tone}>{x.cap}</small>{/if}
-              <div class="bar"><i class={x.tone === 'o' ? 'o' : x.tone === 'w' ? 'w' : ''} style:width="{x.w}%"></i>{#each x.ticks as t}<s class:f={t.f} style:left="{t.at}%"></s>{/each}</div></div>
-            <div class="rt" class:o={x.tone === 'o'}>{x.tone === 'o' ? '−' + fmt(c.fact - c.plan) : fmt(Math.max(0, c.plan - c.fact))} ₴<small>из {fmt(c.plan)}</small></div>
-          </button>{/each}</div>
-      {/if}
-    {/snippet}
     {@render group('Обязательные', mand)}
     {@render group('Необязательные', opt)}
 
@@ -159,4 +236,57 @@
   .rt { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; } .rt small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); }
   .rt.o { color: var(--neg); } .ok { color: var(--pos); } .mu { color: var(--muted); font-weight: 400; }
   .er { text-align: center; color: var(--neg); }
+  /* компьютер */
+  .dk { display: flex; gap: 10px; margin-right: 10px; }
+  .btn { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 15px; border-radius: 17px; font-size: 14px; font-weight: 500;
+    background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.25); color: #F4EEDD; white-space: nowrap; }
+  .btn :global(svg) { color: #E8C277; }
+  .btn.gold { background: linear-gradient(180deg, #F6E3A1, #D9B24C); color: #1a150d; font-weight: 700; box-shadow: 0 6px 20px -6px rgba(232,194,119,.6), inset 0 1px 0 rgba(255,255,255,.6); }
+  .btn.gold :global(svg) { color: #1a150d; }
+  .bd2 { padding: 1px 8px; border-radius: 10px; background: #FF8A7E; color: #1a0d0b; font-size: 12px; font-weight: 700; }
+  .dg { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+  .c5 { grid-column: span 5; } .c6 { grid-column: span 6; min-width: 0; } .c7 { grid-column: span 7; } .c12 { grid-column: 1 / -1; min-width: 0; }
+  .dg .cd { padding: 18px 20px; display: flex; flex-direction: column; }
+  .dg .v { font-size: 42px; }
+  .dg .trk { height: 12px; margin-top: 6px; } .dg .trk s { top: -5px; bottom: -5px; }
+  .nt { position: relative; margin-top: 10px; font-size: 12.5px; color: #a99366; }
+  .dg .kp { margin-top: auto; padding-top: 12px; } .dg .cd .kp { margin-top: 18px; }
+  .neg { color: #FF8A7E !important; } .pos { color: #7ED08A; } .gd { color: #E8C277 !important; }
+  .lux { position: relative; border-radius: 26px; padding: 18px 20px; color: #F4EEDD; background: linear-gradient(170deg, #16130B 0%, #0B0B0C 58%, #070708 100%); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.24), 0 18px 40px rgba(184,134,44,.07); }
+  .lt { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+  .lt h3 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; }
+  .gt { font-size: 28px; font-weight: 700; background: linear-gradient(100deg, #B8892B 0%, #F6E3A1 45%, #FFF6D6 60%, #E8C277 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .ex { display: flex; flex-direction: column; gap: 16px; } .ex .lt { margin: 0; }
+  .er2 { display: flex; align-items: baseline; gap: 8px; font-size: 14px; white-space: nowrap; }
+  .er2 i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .en { flex: 1; color: #cfc8b3; } .es { font-size: 12.5px; color: #9A917B; } .er2 b { width: 44px; text-align: right; }
+  .eb { position: relative; height: 10px; margin-top: 8px; border-radius: 99px; background: rgba(232,194,119,.14); }
+  .eb i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #F4DDA6, #D9A93F); transition: width .8s; }
+  .eb i.w { background: linear-gradient(90deg, #F6C979, #E0913A); } .eb i.o { background: linear-gradient(90deg, #E27D6E, #B4574A); }
+  .eb s { position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 2px; background: rgba(244,238,221,.7); }
+  .al { margin-top: auto; display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 14px; background: rgba(255,138,126,.1); box-shadow: inset 0 0 0 .5px rgba(255,138,126,.35); font-size: 13px; white-space: nowrap; text-align: left; }
+  .al span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #F4EEDD; }
+  .al.ok { background: rgba(126,208,138,.1); box-shadow: inset 0 0 0 .5px rgba(126,208,138,.35); } .al.ok b { color: #7ED08A; }
+  .lg { font-size: 12.5px; color: #9A917B; display: flex; align-items: center; gap: 6px; }
+  .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; } .lg i + i, .lg i.fa { margin-left: 8px; }
+  i.pl { background: rgba(232,194,119,.25); } i.fa { background: linear-gradient(180deg, #F6E3A1, #B8892B); } i.fa.o { background: linear-gradient(180deg, #FF8A7E, #B4574A); }
+  .pfc { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; height: 190px; }
+  .pb { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+  .pbars { flex: 1; width: 100%; display: flex; gap: 4px; align-items: flex-end; justify-content: center; }
+  .pbars i { width: 40%; max-width: 34px; border-radius: 6px 6px 3px 3px; }
+  .pb span { max-width: 100%; font-size: 12.5px; color: #9A917B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pb:hover span { color: #F4EEDD; }
+  .dg h2 { margin: 4px 6px 8px; }
+  .dg .grp { margin-bottom: 0; }
+  .grp.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grp.cols .r:nth-child(2)::before { display: none; }
+  .inc { display: grid; gap: 14px; }
+  .ic2 { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+  .ic2.hl { box-shadow: inset 0 0 0 1px rgba(232,194,119,.55), 0 18px 40px rgba(184,134,44,.07); }
+  .il { font-size: 13px; color: #9A917B; } .iv { font-size: 20px; font-weight: 700; } .iv small { font-size: 13px; font-weight: 400; color: #9A917B; } .is { font-size: 12.5px; color: #9A917B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 1279px) {
+    .c5, .c7, .c6 { grid-column: 1 / -1; }
+    .dk { gap: 8px; } .dk .btn { padding: 0 13px; } .dk .btn :global(svg) { display: none; }
+    .pb:nth-child(n + 7) { display: none; }
+  }
 </style>
