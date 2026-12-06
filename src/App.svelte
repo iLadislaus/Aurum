@@ -51,6 +51,7 @@
   import Budget from './pages/Budget.svelte';
   import More from './pages/More.svelte';
   import Analytics from './pages/Analytics.svelte';
+  import Drill from './desk/Drill.svelte';
 
   onMount(() => { startUpdateWatch(); startAuth(); });
   onMount(startHotkeys);
@@ -100,7 +101,7 @@
 </main>
 <UpdateBanner />
 <OfflineBar />
-{#if auth.session}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet />{#if !view.desktop}<CatSheet /><PlanSheet /><DistSheet />{/if}<AnalyticsSheet /><RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><AppsSheet /><ImportSheet /><CatPick /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
+{#if auth.session}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet />{#if !view.desktop}<CatSheet /><PlanSheet /><DistSheet />{/if}<AnalyticsSheet />{#if view.desktop}<Drill />{/if}<RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><AppsSheet /><ImportSheet /><CatPick /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
 {#if auth.session}{#if view.desktop}<SideBar />{:else}<TabBar />{/if}{/if}
 
 <style>

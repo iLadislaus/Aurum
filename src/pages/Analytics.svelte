@@ -3,14 +3,14 @@
   // Любая сумма кликабельна: показывает операции, из которых сложилась. Всё выгружается в Excel одним файлом
   import { onMount, untrack } from 'svelte';
   import Icon from '../lib/Icon.svelte';
-  import Drill from '../desk/Drill.svelte';
+  import { dr } from '../desk/drill.svelte.js';
   import AnSummary from '../desk/AnSummary.svelte';
   import { loadReportData } from '../lib/analytics.js';
   import { buildReport, periodOf, dayKey, ymOf, FULL, ruDate, daysIn } from '../lib/report.js';
   import { osv, dds, pivot, monthsOf, PIVOT_ROWS, PIVOT_WHAT } from '../lib/books.js';
   import { booksFile, booksName } from '../lib/booksXlsx.js';
   import { giveFile } from '../lib/download.js';
-  import { openAnalytics, anGo } from '../lib/analytics.svelte.js';
+  import { anGo } from '../lib/analytics.svelte.js';
   import { oc } from '../lib/opcard.svelte.js';
   import { keys } from '../lib/desktop.svelte.js';
   import { fmt } from '../lib/format.js';
@@ -27,7 +27,7 @@
   let from = $state(today.slice(0, 8) + '01'), to = $state(today);
   let avg = $state(true); // план-факт за несколько месяцев: суммы или в среднем за месяц
   let what = $state('exp'), by = $state('cat'), heat = $state(true);
-  let drill = $state(null), xl = $state('');
+  let xl = $state('');
 
   async function load() {
     err = '';
@@ -87,7 +87,7 @@
   const money = (v, d = 0) => (v < 0 ? '−' : '') + fmt(Math.abs(v), d);
   const signed = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), 0);
   const cur = (c) => ({ UAH: '₴', USD: '$', EUR: '€' })[c] ?? c;
-  const open = (title, ops, signedList = false) => { if (ops?.length) drill = { title, ops, signed: signedList }; };
+  const open = (title, ops, signedList = false) => { if (ops?.length) dr.drill = { title, ops, signed: signedList }; };
 
   // тепловая карта: чем больше сумма в ячейке, тем ярче золото
   const heatBg = (v) => (heat && P?.max > 0 && v > 0 ? `rgba(226, 178, 80, ${(0.07 + 0.5 * (v / P.max)).toFixed(3)})` : 'transparent');
@@ -163,7 +163,6 @@
       {/if}
     </div>
     <div class="db">
-      <button class="btn" onclick={() => openAnalytics(kind === 'm' ? pick.m : nowYm)}><Icon name="chart" size={16} />Подробный отчёт</button>
       <button class="btn gold" disabled={!raw} onclick={excel}>{xl === 'busy' ? 'Собираю…' : xl === 'done' ? 'Готово' : xl === 'fail' ? 'Не получилось' : 'Экспорт в Excel'}</button>
     </div>
   </div>
@@ -354,7 +353,6 @@
   {/if}
 </section>
 
-<Drill bind:drill />
 
 <style>
   section { padding: 0 16px 48px; display: flex; flex-direction: column; gap: 16px; }

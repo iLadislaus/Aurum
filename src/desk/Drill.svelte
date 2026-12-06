@@ -7,7 +7,8 @@
   import { cash } from '../lib/format.js';
   import { dayKey, ruDate } from '../lib/report.js';
 
-  let { drill = $bindable(null) } = $props();
+  import { dr } from './drill.svelte.js';
+  const drill = $derived(dr.drill);
   const KEY = 'books.ops';
   let list = $derived(drill ? [...drill.ops].sort((a, b) => (a.date < b.date ? 1 : -1)) : []);
   let total = $derived(list.reduce((s, o) => s + Math.abs(o.part ?? o.amount), 0));
@@ -17,7 +18,7 @@
   }
 </script>
 
-<Sheet open={!!drill} onclose={() => (drill = null)} title={drill?.title ?? ''} sub={drill ? `${list.length} ${list.length % 10 === 1 && list.length % 100 !== 11 ? 'операция' : [2, 3, 4].includes(list.length % 10) && ![12, 13, 14].includes(list.length % 100) ? 'операции' : 'операций'} · ${cash(total, 0)}` : ''} z={57} fit>
+<Sheet open={!!drill} onclose={() => (dr.drill = null)} title={drill?.title ?? ''} sub={drill ? `${list.length} ${list.length % 10 === 1 && list.length % 100 !== 11 ? 'операция' : [2, 3, 4].includes(list.length % 10) && ![12, 13, 14].includes(list.length % 100) ? 'операции' : 'операций'} · ${cash(total, 0)}` : ''} z={57} fit>
   <div class="cd">
     {#each list as o, i (o.id + ':' + i)}
       <button class="op" class:top={i > 0} onclick={() => show(o)}>
