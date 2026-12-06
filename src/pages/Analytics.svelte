@@ -222,11 +222,12 @@
       </div>
       <div class="tb">
         <div class="tt"><h2>План и факт по категориям расходов</h2><span>{period.label}</span></div>
+        {#if plan.planMonths && plan.planMonths < plan.span}<p class="pn">План задан на {plan.planMonths} из {plan.span} мес. Факт сравнивается только с этими месяцами, а траты месяцев без плана показаны как «вне плана».</p>{/if}
         <div class="g pf th"><span>Категория</span><span>План</span><span>Факт</span><span>Остаток</span><span>Исполнение</span></div>
         {#each plan.rows as x (x.id)}
           {@const cat = R.cats.find((c) => c.id === x.id)}
           <div class="g pf rw">
-            <span class="nm">{x.name}{#if !x.plan}<em>вне плана</em>{/if}</span>
+            <span class="nm">{x.name}{#if !x.plan}<em>вне плана</em>{:else if x.extra}<em title="траты в месяцах, где план не задан">+{fmt(x.extra, 0)} вне плана</em>{/if}</span>
             <span class="mu">{x.plan ? fmt(x.plan, 0) : '–'}</span>
             <button disabled={!cat} onclick={() => open(`${x.name} · ${period.label}`, cat?.ops)}>{fmt(x.fact, 0)}</button>
             <span class:pos={x.left > 0} class:neg={x.left < 0}>{x.plan ? signed(x.left) : '–'}</span>
@@ -347,4 +348,5 @@
     .pv { grid-template-columns: minmax(130px, 1.4fr) repeat(var(--n), minmax(64px, 1fr)) minmax(76px, 1fr) 44px; min-width: calc(270px + var(--n) * 68px); }
     .th { font-size: 10.5px; letter-spacing: .02em; }
   }
+  .pn { margin: -4px 20px 10px; font-size: 12.5px; color: #a99366; }
 </style>
