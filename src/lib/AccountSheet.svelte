@@ -47,7 +47,7 @@
   // свежий остаток из списка счетов: после изменения операции он меняется прямо в открытом окне
   let balance = $derived.by(() => {
     const d = peek('accounts');
-    const all = d ? [...d.cards, ...d.cashes, ...d.envs, ...d.debts, ...d.foreign.flatMap((f) => f.list)] : [];
+    const all = d ? [...d.cards, ...d.cashes, ...d.envs, ...d.debts, ...(d.credits ?? []), ...d.foreign.flatMap((f) => f.list)] : [];
     return all.find((a) => a.id === acct.id)?.balance ?? acct.balance;
   });
   let avail = $derived(balance + acct.limit);

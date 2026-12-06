@@ -172,7 +172,9 @@ export async function loadAccounts() {
     envs, envsTotal: sumOf(envs),
     foreign: [...fx.values()],
     // долговые счета: баланс отрицательный, сумма долга — по модулю
-    debts: rows.filter((x) => x.debt).map((x) => ({ id: x.id, icon: x.icon, name: x.name, currency: x.currency, amount: Math.max(0, -x.balance), balance: x.balance }))
+    debts: rows.filter((x) => x.debt && x.balance <= 0).map((x) => ({ id: x.id, icon: x.icon, name: x.name, currency: x.currency, amount: Math.max(0, -x.balance), balance: x.balance })),
+    // «Мне должны»: тот же долговой счёт, но баланс положительный; в долги, отчёты и операции по долгам не попадает
+    credits: rows.filter((x) => x.debt && x.balance > 0).map((x) => ({ id: x.id, icon: x.icon, name: x.name, currency: x.currency, amount: x.balance, balance: x.balance }))
   };
 }
 

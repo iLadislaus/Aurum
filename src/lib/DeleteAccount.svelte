@@ -18,7 +18,7 @@
     const d = peek('accounts');
     if (!d) return [];
     let l;
-    if (acc.kind === 'debt') l = d.debts.filter((x) => x.currency === acc.currency);
+    if (acc.kind === 'debt') l = (acc.balance > 0 ? d.credits ?? [] : d.debts).filter((x) => x.currency === acc.currency);
     else if (acc.kind === 'fx') l = d.foreign.find((f) => f.currency === acc.currency)?.list ?? [];
     else l = [...d.cashes, ...d.envs];
     return l.filter((x) => x.id !== acc.id);

@@ -67,6 +67,17 @@
   });
   // долги в гривнах по курсу; без курса учитываем только гривневые
   let debtSum = $derived(debts.reduce((t, x) => t + (x.uah ?? 0), 0));
+  // «Мне должны»: так же в валюте долга, зелёным со знаком плюс; под ним для валютного примерно в гривнах
+  let credits = $derived.by(() => {
+    if (!d) return [];
+    return (d.credits ?? []).map((x) => {
+      const rate = x.currency === 'UAH' ? 1 : rates?.[x.currency];
+      const own = '+' + fmt(x.amount, x.amount % 1 ? 2 : 0) + ' ' + (CUR[x.currency] ?? '₴');
+      return { ...x, uah: rate ? x.amount * rate : null, amount: own, small: x.currency !== 'UAH' && rate ? '≈ ' + fmt(x.amount * rate, 0) + ' ₴' : '' };
+    });
+  });
+  let creditSum = $derived(credits.reduce((t, x) => t + (x.uah ?? 0), 0));
+  const menuCredit = (el, a) => openCtx(el, [edit(a, 'debt'), rm(a, 'debt')]);
   const date = new Date().toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
 </script>
 
@@ -110,6 +121,15 @@
       <div class="cd rise" style="--i:3">
         {#each debts as x, i (x.id)}
           <SwipeRow id={'ac' + x.id} rlabel="Операция" rconfirm={false} dlabel="Перевод" dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: x.id })} ondelete={() => openNewOp(null, { acc: x.id, type: 'TRANSFER' })}><AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} neg top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Долг', balance: x.balance })} onlong={(el) => menuDebt(el, x)} /></SwipeRow>
+        {/each}
+      </div>
+    {/if}
+
+    {#if credits.length}
+      <div class="sh rise" style="--i:3"><h2>Мне должны</h2><span>{cash(creditSum, 0)}</span></div>
+      <div class="cd rise" style="--i:3">
+        {#each credits as x, i (x.id)}
+          <AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} pos top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Мне должны', balance: x.balance })} onlong={(el) => menuCredit(el, x)} />
         {/each}
       </div>
     {/if}

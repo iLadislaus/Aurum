@@ -14,7 +14,7 @@ export function prefetchAll(force = false) {
   rows.catch((e) => console.warn('Синхронизация операций не удалась', e));
   refresh('home', loadHome, force).catch(() => {});
   refresh('accounts', loadAccounts, force).then((d) => {
-    const ids = [...d.cards, ...d.cashes, ...d.envs, ...d.debts, ...d.foreign.flatMap((f) => f.list)].map((a) => a.id);
+    const ids = [...d.cards, ...d.cashes, ...d.envs, ...d.debts, ...(d.credits ?? []), ...d.foreign.flatMap((f) => f.list)].map((a) => a.id);
     return loadOpsForAll(ids, rows).then((m) => m.forEach((v, id) => put('ops.' + id, v)));
   }).catch(() => {});
   { const n = new Date(); refresh(`ops.m.${n.getFullYear()}-${n.getMonth()}`, () => loadMonthOps(n.getFullYear(), n.getMonth()), force).catch(() => {}); }
