@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte';
   import OpAvatar from './OpAvatar.svelte';
   import ReportBars from './ReportBars.svelte';
-  import { an, closeAnalytics } from './analytics.svelte.js';
+  import { an, anGo, closeAnalytics } from './analytics.svelte.js';
   import { loadReportData } from './analytics.js';
   import { buildReport, periodOf, dayKey, ymOf, ruDate, FULL } from './report.js';
   import { reportFile, reportName } from './reportXlsx.js';
@@ -12,7 +12,7 @@
   import { oc, openOp } from './opcard.svelte.js';
   import { fmt, cash } from './format.js';
 
-  const KINDS = [['m', 'Месяц'], ['q', 'Квартал'], ['y', 'Год'], ['r', 'Период']];
+  const KINDS = [['m', 'Месяц'], ['q', 'Квартал'], ['y', 'Год'], ['r', 'Свой']];
   const TABS = ['Сводка', 'Расходы', 'Доходы', 'Динамика', 'План и факт', 'Счета'];
   const COL = ['#E3B85C', '#F7DC9A', '#A87C2D', '#FF8A65', '#4FCF8A', '#8E8E93'];
   const OPS_KEY = 'rep.ops';
@@ -35,7 +35,7 @@
     if (!an.open) return;
     untrack(() => {
       const v = Math.min(an.ym, nowYm);
-      kind = 'm'; tab = 0; openCat = null; savOpen = false; xl = '';
+      kind = anGo.plan ? 'r' : 'm'; tab = anGo.plan ? 4 : 0; anGo.plan = false; openCat = null; savOpen = false; xl = '';
       pick = { m: v, q: Math.floor(v / 12) * 4 + Math.floor((v % 12) / 3), y: Math.floor(v / 12) };
       load();
     });

@@ -1,4 +1,5 @@
 <script>
+  import { view } from './desktop.svelte.js';
   // Окно «Подключённые приложения»: код для подключения Garage, список связей, отключение
   import { untrack } from 'svelte';
   import { aw, closeApps } from './appswin.svelte.js';
@@ -65,7 +66,7 @@
   const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 </script>
 
-<Sheet open={aw.open} onclose={closeApps} title="Подключённые приложения" sub={active.length ? `${active.length} подключено` : ''} z={50}>
+<Sheet open={aw.open} onclose={closeApps} title="Подключённые приложения" sub={active.length ? `${active.length} подключено` : ''} z={50} fit={view.desktop}>
   {#if active.length}
     <div class="grp">
       {#each active as l (l.id)}

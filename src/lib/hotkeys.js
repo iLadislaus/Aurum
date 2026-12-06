@@ -1,5 +1,5 @@
 // Горячие клавиши на компьютере. Пока курсор в поле ввода, работают только Esc и ⌘/Ctrl+F.
-// 1–6 — разделы бокового меню, N — новая операция, / или ⌘/Ctrl+F — поиск по операциям, Esc — закрыть верхнее окно.
+// 1–5 — разделы бокового меню, N — новая операция, / или ⌘/Ctrl+F — поиск по операциям, Esc — закрыть верхнее окно.
 // На странице «Операции» ещё: ⌘/Ctrl+A — выбрать все, Delete — удалить выбранные (там свой обработчик).
 import { view, closeTop, anyLayer, keys } from './desktop.svelte.js';
 import { nav } from './nav.svelte.js';
@@ -8,7 +8,7 @@ import { bg } from './budget.svelte.js';
 import { openNewOp } from './newop.svelte.js';
 import { auth } from './auth.svelte.js';
 
-const TABS = ['home', 'ops', 'accounts', 'budget', 'analytics', 'more'];
+const TABS = ['home', 'ops', 'accounts', 'budget', 'analytics'];
 
 // на компьютере «Аналитика» — отдельная страница с учётными отчётами; на телефоне — окно отчёта
 export function go(id) {
