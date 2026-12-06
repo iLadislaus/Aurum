@@ -48,6 +48,7 @@
   import Operations from './pages/Operations.svelte';
   import Budget from './pages/Budget.svelte';
   import More from './pages/More.svelte';
+  import Analytics from './pages/Analytics.svelte';
 
   onMount(() => { startUpdateWatch(); startAuth(); });
   onMount(startHotkeys);
@@ -62,6 +63,9 @@
     document.addEventListener('visibilitychange', vis);
     return () => document.removeEventListener('visibilitychange', vis);
   });
+
+  // узкое окно: страницы «Аналитика» нет (на телефоне это окно отчёта), возвращаемся на «Ещё»
+  $effect(() => { if (!view.desktop && nav.tab === 'analytics') nav.tab = 'more'; });
 
   let scroller;
   // При переходе между вкладками показываем верх страницы
@@ -82,6 +86,7 @@
     {:else if nav.tab === 'accounts'}<Accounts />
     {:else if nav.tab === 'ops'}<Operations />
     {:else if nav.tab === 'budget'}<Budget />
+    {:else if nav.tab === 'analytics' && view.desktop}<Analytics />
     {:else}<More />{/if}
   {/key}
   {/if}

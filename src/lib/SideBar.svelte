@@ -1,7 +1,6 @@
 <script>
   // Боковое меню десктопа: то же золотое стекло, что у нижнего меню телефона
   import { nav } from './nav.svelte.js';
-  import { an } from './analytics.svelte.js';
   import { go } from './hotkeys.js';
   import { openNewOp } from './newop.svelte.js';
 
@@ -14,7 +13,7 @@
     { id: 'more', label: 'Ещё' }
   ];
 
-  const isOn = (id) => (id === 'analytics' ? an.open : nav.tab === id && !an.open);
+  const isOn = (id) => nav.tab === id;
   const pick = go;
 </script>
 

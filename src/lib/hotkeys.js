@@ -10,8 +10,9 @@ import { auth } from './auth.svelte.js';
 
 const TABS = ['home', 'ops', 'accounts', 'budget', 'analytics', 'more'];
 
+// на компьютере «Аналитика» — отдельная страница с учётными отчётами; на телефоне — окно отчёта
 export function go(id) {
-  if (id === 'analytics') { openAnalytics(bg.ym); return; }
+  if (id === 'analytics' && !view.desktop) { openAnalytics(bg.ym); return; }
   an.open = false;
   if (nav.tab !== id) nav.tab = id;
 }

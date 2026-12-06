@@ -109,7 +109,7 @@ export function spanLabel(a, b, today) {
 }
 
 // Строки учёта: по одной на категорию (разделённые операции раскладываются на части)
-function ledger(raw) {
+export function ledger(raw) {
   const cm = new Map(raw.cats.map((c) => [c.id, c]));
   const am = new Map(raw.accounts.map((a) => [a.id, a]));
   const parts = new Map();
