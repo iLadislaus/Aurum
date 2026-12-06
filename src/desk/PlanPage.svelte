@@ -67,7 +67,7 @@
     if (!hist || hist.none) return null;
     const vals = hist.fact.get(c.id) ?? hist.months.map(() => 0);
     const live = vals.slice(12 - hist.live);
-    return { pp: hist.plans.get(pv)?.get(c.id) ?? 0, pf: vals[11] ?? 0, avg: live.reduce((s, v) => s + v, 0) / live.length, six: vals.slice(6) };
+    return { pp: hist.plans.get(pv)?.get(c.id) ?? 0, pf: vals[11] ?? 0, avg: live.reduce((s, v) => s + v, 0) / live.length };
   };
   const round50 = (v) => Math.round(v / 50) * 50;
   const FILLS = [['pp', `Как план ${GEN[pv % 12]}`], ['pf', `По факту ${GEN[pv % 12]}`], ['avg', 'По среднему за год']];
@@ -75,10 +75,6 @@
     for (const c of d?.cats ?? []) { const i = info(c); if (i) txt[c.id] = i[k] ? fmt(k === 'avg' ? round50(i[k]) : Math.round(i[k])) : ''; }
     mode = k;
   }
-  const spark = (six) => {
-    const mx = Math.max(...six), mn = Math.min(...six), k = Math.max(1, mx - mn);
-    return six.map((x, i) => `${(6 + i * 19.6).toFixed(1)},${(26 - ((x - mn) / k) * 20).toFixed(1)}`);
-  };
   const hint = (c, i) => {
     const v = pl(c);
     if (!v) return ['нет плана', 'mu'];
@@ -137,23 +133,21 @@
 
   {#if d}
     <div class="lux tb">
-      <div class="pt th"><span>Категория</span><span><i class="lg">План {GEN[pv % 12]}</i><i class="sh">План {MON[pv % 12].toLowerCase()}.</i></span><span><i class="lg">Факт {GEN[pv % 12]}</i><i class="sh">Факт {MON[pv % 12].toLowerCase()}.</i></span><span><i class="lg">Среднее в месяц</i><i class="sh">Среднее</i></span><span><i class="lg">6 месяцев</i><i class="sh">6 мес.</i></span><span><i class="lg">План {GEN[ym % 12]}</i><i class="sh">План {MON[ym % 12].toLowerCase()}.</i></span></div>
+      <div class="pt th"><span>Категория</span><span><i class="hl">План {GEN[pv % 12]}</i><i class="hs">План {MON[pv % 12].toLowerCase()}.</i></span><span><i class="hl">Факт {GEN[pv % 12]}</i><i class="hs">Факт {MON[pv % 12].toLowerCase()}.</i></span><span><i class="hl">Среднее в месяц</i><i class="hs">Среднее</i></span><span><i class="hl">План {GEN[ym % 12]}</i><i class="hs">План {MON[ym % 12].toLowerCase()}.</i></span></div>
       {#each [['Доходы', inc], ['Обязательные', mand], ['Необязательные', opt]] as [h, l] (h)}
         {#if l.length}
-          <div class="pt gh"><span>{h}</span><span>{hist && !hist.none ? fmt(tot(l, 'pp')) : ''}</span><span>{hist && !hist.none ? fmt(tot(l, 'pf')) : ''}</span><span>{hist && !hist.none ? fmt(Math.round(tot(l, 'avg'))) : ''}</span><span></span><span>{fmt(sum(l))} ₴</span></div>
+          <div class="pt gh"><span>{h}</span><span>{hist && !hist.none ? fmt(tot(l, 'pp')) : ''}</span><span>{hist && !hist.none ? fmt(tot(l, 'pf')) : ''}</span><span>{hist && !hist.none ? fmt(Math.round(tot(l, 'avg'))) : ''}</span><span>{fmt(sum(l))} ₴</span></div>
           {#each l as c (c.id)}
             {@const i = info(c)}
             {@const e = envOf(c.env)}
             {@const h2 = hint(c, i)}
             <div class="pt rw">
-              <div class="nm"><div class="ic"><Icon name={c.icon} size={16} /></div><div class="m"><b>{c.name}</b><small>{c.income ? 'доход' : e ? `✉ ${e.name} · в конверте ${fmt(e.balance)} ₴` : '₴ платится из Cash'}</small></div></div>
+              <div class="nm"><div class="ic"><Icon name={c.icon} size={16} /></div><div class="m"><b>{c.name}</b><small>{#if c.income}доход{:else if e}✉ {e.name} · <span class="hl">в конверте </span>{fmt(e.balance)} ₴{:else}₴ платится из Cash{/if}</small></div></div>
               {#if i}
                 <span><button class="pk" title="Взять в план" onclick={() => set(c, i.pp)}>{fmt(i.pp)}</button></span>
                 <span><button class="pk" title="Взять в план" onclick={() => set(c, i.pf)}>{fmt(Math.round(i.pf))}{#if !c.income && i.pp}<small class:neg={i.pf > i.pp} class:pos={i.pf <= i.pp}>{Math.round((i.pf / i.pp) * 100)}% плана</small>{/if}</button></span>
                 <span><button class="pk" title="Взять в план" onclick={() => set(c, round50(i.avg))}>{fmt(Math.round(i.avg))}</button></span>
-                {@const sp = spark(i.six)}
-                <svg class="spk" viewBox="0 0 110 30" aria-hidden="true"><polyline points={sp.join(' ')} fill="none" stroke="#E8C277" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /><circle cx="104" cy={sp[5].split(',')[1]} r="2.6" fill="#F6E3A1" /></svg>
-              {:else}<span class="mu">…</span><span class="mu">…</span><span class="mu">…</span><span></span>{/if}
+              {:else}<span class="mu">…</span><span class="mu">…</span><span class="mu">…</span>{/if}
               <span class="in"><input class="am" class:lo={h2[1] === 'gd'} inputmode="numeric" placeholder="0" bind:value={txt[c.id]} onfocus={(ev) => ev.currentTarget.select()} onblur={() => blur(c)} oninput={() => (mode = '')} aria-label="План {c.name}" /><small class={h2[1]}>{h2[0]}</small></span>
             </div>
           {/each}
@@ -180,9 +174,9 @@
   .lg .nx { margin-left: auto; color: #E8C277; }
   @keyframes grow { from { transform: scaleY(0); } }
   .fa { display: flex; align-items: center; gap: 10px; }
-  .th i { font-style: normal; } .th .sh { display: none; }
+  .th i { font-style: normal; } .th .hs { display: none; }
   .tb { padding: 6px 0 10px; }
-  .pt { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(84px, .8fr)) 112px 140px; align-items: center; gap: 10px; padding: 0 18px; min-height: 54px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .pt { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 150px) 160px; align-items: center; gap: 10px; padding: 0 18px; min-height: 54px; font-size: 14px; font-variant-numeric: tabular-nums; }
   .pt > * { min-width: 0; text-align: right; white-space: nowrap; }
   .pt > :first-child { text-align: left; }
   .th { min-height: 40px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #7D7560; }
@@ -197,7 +191,6 @@
   .pk { height: 32px; padding: 0 9px; margin-right: -9px; border-radius: 9px; text-align: right; font-variant-numeric: tabular-nums; transition: box-shadow .15s, background .15s, color .15s; }
   .pk:hover { box-shadow: inset 0 0 0 1px rgba(232, 194, 119, .55); background: rgba(232, 194, 119, .06); color: #F6E3A1; }
   .pk small { display: block; font-size: 11px; margin-top: -2px; }
-  .spk { width: 104px; height: 30px; margin-left: auto; display: block; }
   .in { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; padding: 6px 0; }
   .in .am { width: 130px; }
   .am.lo { box-shadow: 0 0 0 1.5px rgba(246, 201, 121, .6); }
@@ -205,9 +198,8 @@
   .nt { margin: 0 6px; }
   @media (max-width: 1279px) {
     .c5, .c7 { grid-column: 1 / -1; }
-    .pt { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(74px, .8fr)) 90px 130px; gap: 8px; padding: 0 14px; font-size: 13px; }
-    .spk { width: 84px; }
-    .th .lg { display: none; } .th .sh { display: inline; }
+    .pt { grid-template-columns: minmax(0, 1fr) repeat(3, 96px) 136px; gap: 8px; padding: 0 14px; font-size: 13px; }
+    .th .hl, .m .hl { display: none; } .th .hs { display: inline; }
     .in .am { width: 120px; }
   }
 </style>

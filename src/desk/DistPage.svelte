@@ -172,7 +172,7 @@
           {@const p = Math.min(100, Math.round((m / r.plan) * 100))}
           {@const e = envOf(r.c.env)}
           <div class="dt rw">
-            <div class="nm"><div class="ic"><Icon name={r.c.icon} size={16} /></div><div class="m"><b>{r.c.name}</b><small>✉ {e.name} · {fmt(e.balance)} ₴<span class="lg"> в конверте</span></small></div></div>
+            <div class="nm"><div class="ic"><Icon name={r.c.icon} size={16} /></div><div class="m"><b>{r.c.name}</b><small>✉ {e.name} · {fmt(e.balance)} ₴<span class="lg">&nbsp;в конверте</span></small></div></div>
             <span class="mu">{fmt(r.plan)}</span><span>{fmt(m)}</span><span class={left <= 0 ? 'pos' : 'gd'}>{left <= 0 ? 'готово ✓' : fmt(left)}</span>
             <span class="pr pc"><span class="bar"><i class:ok={p >= 100} style:width="{p}%"></i></span><small class="mu">{p}%</small></span>
             <span><input class="am" inputmode="numeric" placeholder="0" value={shown(r.c.id)} oninput={(ev) => ed(r.c.id, ev.currentTarget.value)} onfocus={(ev) => ev.currentTarget.select()} onblur={() => blur(r.c.id)} aria-label="Сумма {r.c.name}" /></span>
@@ -228,7 +228,7 @@
   .ok { font-size: 13px; color: #7ED08A; }
   .acts { margin-top: auto; display: flex; flex-direction: column; gap: 8px; } .acts .btn { height: 42px; }
   .tb { padding: 6px 0 10px; }
-  .dt { display: grid; grid-template-columns: minmax(220px, 1.7fr) repeat(3, minmax(90px, 1fr)) minmax(150px, 1.2fr) 150px; align-items: center; gap: 10px; padding: 0 18px; min-height: 56px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .dt { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 130px) 170px 150px; align-items: center; gap: 10px; padding: 0 18px; min-height: 56px; font-size: 14px; font-variant-numeric: tabular-nums; }
   .dt > * { min-width: 0; text-align: right; white-space: nowrap; }
   .dt > :first-child { text-align: left; }
   .th { min-height: 40px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #7D7560; }
@@ -245,7 +245,7 @@
     .dn { margin-left: -4px; } .hz { gap: 16px; }
     .now .acts { flex-direction: row; } .now .acts .btn { flex: 1; }
     .dn { width: 140px; height: 140px; }
-    .dt { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(84px, .8fr)) 124px; gap: 8px; padding: 0 14px; font-size: 13px; }
+    .dt { grid-template-columns: minmax(0, 1fr) repeat(3, 92px) 124px; gap: 8px; padding: 0 14px; font-size: 13px; }
     .pc, .lg { display: none; }
     .dt .am { width: 116px; }
   }
