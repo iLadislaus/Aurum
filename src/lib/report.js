@@ -93,7 +93,7 @@ export function returnChoices(ops, id) {
     .sort((a, b) => !!b.buy - !!a.buy || exact(b) - exact(a) || new Date(b.buy?.date ?? b.last) - new Date(a.buy?.date ?? a.last));
 }
 
-const GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+export const GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 // «за октябрь», «за 1–26 октября», «за 1 июля – 26 августа»: чтобы было видно, с чем сравниваем
 export function spanLabel(a, b, today) {
   const va = ymOf(a), vb = ymOf(b), d = (k) => Number(k.slice(8, 10));
