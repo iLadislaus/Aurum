@@ -9,7 +9,7 @@
     { k: 'cash', t: 'Наличные', s: 'Кошелёк, касса, заначка', icon: 'wallet' },
     { k: 'env', t: 'Конверт', s: 'Деньги под цель или категорию', icon: 'mail' },
     { k: 'fx', t: 'Валютный счёт', s: 'USD, EUR, вне общего баланса', icon: 'dollar' },
-    { k: 'debt', t: 'Долг', s: 'Кому вы должны', icon: 'user' }
+    { k: 'debt', t: 'Долг', s: 'Вы должны или должны вам', icon: 'user' }
   ];
   const PICK = ['wallet', 'cash', 'coin', 'bank', 'gift', 'car', 'home', 'health', 'study', 'sofa', 'family', 'sport', 'film', 'digital', 'cart', 'basket', 'care', 'cloth', 'card'];
   const CURS = [{ c: 'USD', s: '$' }, { c: 'EUR', s: '€' }];
@@ -19,9 +19,11 @@
   let type = $state(null);
   let name = $state(''), icon = $state('wallet'), bal = $state(''), cur = $state('USD'), src = $state(false);
   let busy = $state(false), err = $state('');
+  // направление долга: 'owe' — я должен (баланс уходит в минус), 'owed' — должны мне (баланс в плюс)
+  let dir = $state('owe');
 
   $effect(() => {
-    if (na.open) { type = null; name = ''; icon = 'wallet'; bal = ''; cur = 'USD'; src = false; busy = false; err = ''; }
+    if (na.open) { type = null; name = ''; icon = 'wallet'; bal = ''; cur = 'USD'; src = false; busy = false; err = ''; dir = 'owe'; }
   });
 
   const sym = $derived(type === 'fx' ? CURS.find((x) => x.c === cur).s : type === 'debt' ? DCURS.find((x) => x.c === cur).s : '₴');
@@ -31,11 +33,11 @@
 
   async function create() {
     if (busy) return;
-    if (!name.trim()) { err = type === 'debt' ? 'Укажите, кому вы должны' : 'Введите название'; return; }
+    if (!name.trim()) { err = type === 'debt' ? (dir === 'owed' ? 'Укажите, кто вам должен' : 'Укажите, кому вы должны') : 'Введите название'; return; }
     if (type === 'debt' && !amount) { err = 'Введите сумму долга'; return; }
     busy = true; err = '';
     try {
-      await createAccount({ type, name: name.trim(), icon: type === 'debt' ? 'user' : icon, currency: type === 'fx' || type === 'debt' ? cur : 'UAH', budgetSource: type !== 'fx' && type !== 'debt' && src, balance: type === 'debt' ? -Math.abs(amount) : amount });
+      await createAccount({ type, name: name.trim(), icon: type === 'debt' ? 'user' : icon, currency: type === 'fx' || type === 'debt' ? cur : 'UAH', budgetSource: type !== 'fx' && type !== 'debt' && src, balance: type === 'debt' ? (dir === 'owed' ? Math.abs(amount) : -Math.abs(amount)) : amount });
       await refresh('accounts', loadAccounts);
       closeNew();
     } catch (e) { err = e.message || 'Не удалось создать счёт'; busy = false; }
@@ -58,10 +60,16 @@
     <div class="s2" class:in={type}>
       <div class="pv">
         <span class="ci"><Icon name={icon} size={20} /></span>
-        <span class="pm"><b>{name.trim() || 'Новый счёт'}</b><small>{type ? KIND[type] : ''}</small></span>
-        <em>{type === 'debt' && amount ? '−' : ''}{amount ? Math.abs(amount).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0,00'} {sym}</em>
+        <span class="pm"><b>{name.trim() || 'Новый счёт'}</b><small>{type === 'debt' && dir === 'owed' ? 'Мне должны' : type ? KIND[type] : ''}</small></span>
+        <em class:pos={type === 'debt' && dir === 'owed' && amount}>{type === 'debt' && amount ? (dir === 'owed' ? '+' : '−') : ''}{amount ? Math.abs(amount).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0,00'} {sym}</em>
       </div>
-      <div class="lb">{type === 'debt' ? 'Кому должны' : 'Название'}</div>
+      {#if type === 'debt'}
+        <div class="dir">
+          <button class:s={dir === 'owe'} onclick={() => (dir = 'owe')}>Я должен</button>
+          <button class:s={dir === 'owed'} onclick={() => (dir = 'owed')}>Мне должны</button>
+        </div>
+      {/if}
+      <div class="lb">{type === 'debt' ? (dir === 'owed' ? 'Кто должен' : 'Кому должны') : 'Название'}</div>
       <input class="in" placeholder={type === 'debt' ? 'Например, Nana' : 'Например, Заначка'} maxlength="24" bind:value={name} oninput={() => (err = '')} />
       {#if type !== 'debt'}
         <div class="lb">Значок</div>
@@ -114,6 +122,10 @@
   .pm { flex: 1; min-width: 0; }
   .pm b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pv em { font-style: normal; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pv em.pos { color: var(--pos); }
+  .dir { display: flex; gap: 8px; margin-top: 14px; }
+  .dir button { flex: 1; padding: 9px 0; border-radius: 12px; background: var(--fill); color: var(--muted); font-size: 14px; font-weight: 500; }
+  .dir button.s { background: var(--gold-soft); color: var(--gold); }
   .lb { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 4px 6px; }
   .in { width: 100%; box-sizing: border-box; border: 0; outline: 0; border-radius: 13px; padding: 11px 13px; background: var(--fill); color: var(--text); font-size: 16px; -webkit-user-select: text; user-select: text; }
   .in.big { font-size: 24px; font-weight: 600; text-align: center; letter-spacing: -.02em; }

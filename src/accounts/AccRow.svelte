@@ -2,7 +2,7 @@
   import Icon from '../lib/Icon.svelte';
   import { longpress } from '../lib/longpress.js';
   // Строка счёта: при нажатии двигается только значок
-  let { icon = 'card', name, sub = '', amount, small = '', neg = false, dim = false, top = true, indent = false, onclick, onlong, children } = $props();
+  let { icon = 'card', name, sub = '', amount, small = '', neg = false, pos = false, dim = false, top = true, indent = false, onclick, onlong, children } = $props();
   const tap = () => onclick?.();
 </script>
 
@@ -12,7 +12,7 @@
     <span class="t">{name}{@render children?.()}</span>
     {#if sub}<span class="s">{sub}</span>{/if}
   </span>
-  <span class="a" class:neg class:dim>{amount}{#if small}<small>{small}</small>{/if}</span>
+  <span class="a" class:neg class:pos class:dim>{amount}{#if small}<small>{small}</small>{/if}</span>
 </button>
 
 <style>
@@ -29,5 +29,6 @@
   .a { flex: none; text-align: right; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .a small { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); }
   .a.neg { color: var(--neg); }
+  .a.pos { color: var(--pos); }
   .a.dim { color: var(--muted); font-weight: 500; }
 </style>
