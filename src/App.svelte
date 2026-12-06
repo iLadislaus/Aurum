@@ -1,5 +1,6 @@
 <script>
   import { nav } from './lib/nav.svelte.js';
+  import { bg } from './lib/budget.svelte.js';
   import TabBar from './lib/TabBar.svelte';
   import SideBar from './lib/SideBar.svelte';
   import { view } from './lib/desktop.svelte.js';
@@ -69,6 +70,9 @@
   $effect(() => { if (!view.desktop && nav.tab === 'analytics') nav.tab = 'more'; });
   // компьютер: страницы «Ещё» нет, её окна открываются из бокового меню
   $effect(() => { if (view.desktop && nav.tab === 'more') nav.tab = 'home'; });
+  // на компьютере «План», «Разложить» и «Категории» — страницы раздела «Бюджет», откуда бы их ни открыли
+  $effect(() => { if (view.desktop && (bg.plan || bg.dist || bg.cats)) untrack(() => { if (nav.tab !== 'budget') nav.tab = 'budget'; }); });
+  $effect(() => { if (nav.tab !== 'budget' && view.desktop) untrack(() => { bg.plan = false; bg.dist = false; bg.cats = false; }); });
 
   let scroller;
   // При переходе между вкладками показываем верх страницы
@@ -96,7 +100,7 @@
 </main>
 <UpdateBanner />
 <OfflineBar />
-{#if auth.session}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet /><CatSheet /><PlanSheet /><DistSheet /><AnalyticsSheet /><RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><AppsSheet /><ImportSheet /><CatPick /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
+{#if auth.session}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet />{#if !view.desktop}<CatSheet /><PlanSheet /><DistSheet />{/if}<AnalyticsSheet /><RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><AppsSheet /><ImportSheet /><CatPick /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
 {#if auth.session}{#if view.desktop}<SideBar />{:else}<TabBar />{/if}{/if}
 
 <style>
