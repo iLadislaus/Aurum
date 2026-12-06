@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { oc, closeOp } from './opcard.svelte.js';
   import { peek, refresh, put } from './cache.svelte.js';
-  import { loadCategories, setOpCategory, setOpType, loadSplits, saveSplits, clearSplits, rememberRule, countUncat, applyUncat, deleteOp, repeatOp, findBankPair, mergeBankPair, loadReturnPick, setReturnShop, opsLoader } from './data.js';
+  import { loadCategories, setOpCategory, setOpType, loadSplits, saveSplits, clearSplits, rememberRule, countUncat, applyUncat, deleteOp, repeatOp, findBankPair, mergeBankPair, setTransferEnd, loadAccList, loadReturnPick, setReturnShop, opsLoader } from './data.js';
   import { prefetchAll } from './prefetch.js';
   import { openNewOp } from './newop.svelte.js';
   import { fmt } from './format.js';
@@ -16,6 +16,24 @@
 
   let split = $state(false), parts = $state([]), typePick = $state(false), pick = $state(false), remember = $state(true), armed = $state(false), busy = $state(false), err = $state(''), more = $state(0), timer, sparts = $state([]), showParts = $state(false);
   let pair = $state(null), mergeOpen = $state(false);
+  // банковский перевод: небанковскую сторону («Откуда» / «Куда») можно заменить на другой счёт
+  let endPick = $state(null), accAll = $state([]);
+  const endOf = (side) => accAll.find((a) => a.id === (side === 'from' ? o?.from_account_id : o?.to_account_id));
+  const canEnd = (side) => !!o?.mono && tr && !o.paired && o.from_account_id !== o.to_account_id && !!endOf(side) && !endOf(side).mono;
+  const endList = $derived(endPick && endOf(endPick) ? accAll.filter((a) => !a.mono && a.id !== endOf(endPick).id && a.id !== (endPick === 'from' ? o.to_account_id : o.from_account_id) && a.cur === endOf(endPick).cur && a.foreign === endOf(endPick).foreign) : []);
+  async function chooseEnd(a) {
+    const side = endPick; busy = true; err = '';
+    try {
+      await setTransferEnd(o, side, a.id);
+      const k = side === 'from' ? 'from_account_id' : 'to_account_id';
+      const fa = side === 'from' ? a.name : endOf('from')?.name, ta = side === 'to' ? a.name : endOf('to')?.name;
+      patch((x) => ({ ...x, [k]: a.id, acc: `${fa || '?'} → ${ta || '?'}` }));
+      endPick = null;
+      if (/^ops\.(m|y|r|all)\b/.test(oc.key ?? '')) refresh(oc.key, opsLoader(oc.key), true).catch(() => {});
+      prefetchAll(true);
+    } catch (e) { err = e.message || 'Не удалось сменить счёт'; }
+    busy = false;
+  }
   // возврат без найденной покупки: магазин можно указать вручную
   let ret = $state(null), shopOpen = $state(false), shopQ = $state('');
   const shops = $derived((ret?.shops ?? []).filter((x) => x.name.toLowerCase().includes(shopQ.trim().toLowerCase())).slice(0, 30));
@@ -51,12 +69,13 @@
 
   $effect(() => {
     if (!oc.open) return;
-    pick = false; typePick = false; split = false; parts = []; remember = true; armed = false; err = ''; more = 0; showParts = false; sparts = [];
+    endPick = null; pick = false; typePick = false; split = false; parts = []; remember = true; armed = false; err = ''; more = 0; showParts = false; sparts = [];
     refresh('cats', loadCategories).catch(() => {});
     const cur = untrack(() => o);
     untrack(() => {
       pair = null; mergeOpen = false; ret = null; shopOpen = false; shopQ = '';
       if (cur?.action === 'RETURN') loadRet(cur.id).catch(() => {});
+      if (cur?.mono && cur.action === 'TRANSFER') loadAccList().then((r) => { if (oc.open && oc.op?.id === cur.id) accAll = r.list; }).catch(() => {});
       if (cur?.mono) { findBankPair(cur).then((r) => { if (oc.open && oc.op?.id === cur.id) pair = r; }).catch(() => {}); }
     });
     const act = oc.act;
@@ -187,8 +206,12 @@
               <Icon name="chevron" size={14} />
             </button>
           {/if}
-          {#if tr}<div class="lr"><span>Откуда</span><b>{ends[0] ?? '—'}</b></div>{/if}
-          {#if tr}<div class="lr"><span>Куда</span><b>{ends[1] ?? '—'}</b></div>{/if}
+          {#if tr}
+            {#if canEnd('from')}<button class="lr cat" onclick={() => (endPick = endPick === 'from' ? null : 'from')}><span>Откуда</span><b>{ends[0] ?? '—'}</b><Icon name="chevron" size={14} /></button>
+            {:else}<div class="lr"><span>Откуда</span><b>{ends[0] ?? '—'}</b></div>{/if}
+            {#if canEnd('to')}<button class="lr cat" onclick={() => (endPick = endPick === 'to' ? null : 'to')}><span>Куда</span><b>{ends[1] ?? '—'}</b><Icon name="chevron" size={14} /></button>
+            {:else}<div class="lr"><span>Куда</span><b>{ends[1] ?? '—'}</b></div>{/if}
+          {/if}
           {#if !tr}<div class="lr"><span>{o.action === 'EXPENSE' ? 'Со счёта' : 'На счёт'}</span><b>{o.acc || '—'}</b></div>{/if}
           <div class="lr"><span>Дата</span><b>{when}</b></div>
           {#if o.net != null}
@@ -199,6 +222,16 @@
           {#if o.rate}<div class="lr"><span>Курс</span><b>{fmt(Number(o.rate), 2)}</b></div>{/if}
           {#if o.note.trim() && o.note.trim() !== o.name}<div class="lr"><span>Заметка</span><b>{o.note}</b></div>{/if}
         </div>
+
+        {#if endPick}
+          <div class="pk">
+            <div class="chips">
+              {#each endList as a (a.id)}
+                <button disabled={busy} onclick={() => chooseEnd(a)}><OpAvatar icon="wallet" size={26} /><span>{a.name}</span></button>
+              {:else}<p class="rn">Нет подходящих счетов</p>{/each}
+            </div>
+          </div>
+        {/if}
 
         {#if typePick}
           <div class="seg">
@@ -251,7 +284,7 @@
         </div>
       {/if}
 
-      {#if o.mono}<div class="pill"><Icon name="lock" size={14} />Из банка: меняется только категория</div>{/if}
+      {#if o.mono}<div class="pill"><Icon name="lock" size={14} />{tr ? (canEnd('from') || canEnd('to') ? 'Из банка: меняется только счёт без банка' : 'Из банка: перевод не меняется') : 'Из банка: меняется только категория'}</div>{/if}
 
       {#if split}
         <div class="sp">
