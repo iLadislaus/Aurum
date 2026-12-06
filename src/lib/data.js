@@ -401,6 +401,26 @@ export async function loadAccList() {
   return { list: r.data.filter((a) => !a.is_debt).map((a) => ({ id: a.id, name: clean(a.name), cur: a.currency, foreign: !!a.is_foreign, mono: !!a.is_monobank })) };
 }
 
+// Банковский перевод: меняется только небанковская сторона («Откуда» или «Куда»); банковская и объединённые пары остаются как есть
+export async function setTransferEnd(o, side, accId) {
+  const col = side === 'from' ? 'from_account_id' : 'to_account_id';
+  const chk = await sb.from('transactions').select('mono_op_id,action,from_account_id,to_account_id').eq('id', o.id).limit(1);
+  if (chk.error) throw chk.error;
+  const t = chk.data[0];
+  if (!t?.mono_op_id || t.action !== 'TRANSFER') throw new Error('Это не банковский перевод');
+  if (t.from_account_id === t.to_account_id) throw new Error('Объединённую пару менять нельзя');
+  if (await findMarker(o)) throw new Error('Перевод собран из пары: сначала разъедините');
+  const other = side === 'from' ? t.to_account_id : t.from_account_id;
+  if (accId === other) throw new Error('Счета должны быть разными');
+  const a = await sb.from('accounts').select('id,is_monobank,is_debt').in('id', [t[col], accId]);
+  if (a.error) throw a.error;
+  if (a.data.find((x) => x.id === t[col])?.is_monobank) throw new Error('Банковский счёт менять нельзя');
+  const n = a.data.find((x) => x.id === accId);
+  if (!n || n.is_monobank || n.is_debt) throw new Error('Этот счёт выбрать нельзя');
+  const r = await sb.from('transactions').update({ [col]: accId }).eq('id', o.id);
+  if (r.error) throw r.error;
+}
+
 export async function deleteOp(id) {
   // страховка: операции банка удалять нельзя никогда
   const chk = await sb.from('transactions').select('mono_op_id').eq('id', id).limit(1);
