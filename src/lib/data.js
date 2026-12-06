@@ -666,3 +666,15 @@ export async function unmergeOp(o) {
   if (!m) throw new Error('Пара не найдена');
   await splitBankPair(o, m);
 }
+
+// Импорт: много ручных операций одним запросом (порциями по 200)
+export async function importOps(list) {
+  let done = 0;
+  for (let i = 0; i < list.length; i += 200) {
+    const rows = list.slice(i, i + 200).map((f) => ({ date: f.date, action: f.action, amount: f.amount, note: f.note || null, category_id: f.category_id ?? null, account_id: f.account_id, currency: f.currency || 'UAH' }));
+    const r = await sb.from('transactions').insert(rows);
+    if (r.error) throw Object.assign(r.error, { done });
+    done += rows.length;
+  }
+  return done;
+}

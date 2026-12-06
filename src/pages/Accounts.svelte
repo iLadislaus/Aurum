@@ -99,6 +99,8 @@
   {:else}
     <div class="rise" style="--i:1"><BalanceDetail total={d.total} delta={d.delta} pct={d.pct} cardCash={d.cardCashTotal} envs={d.envsTotal} debt={debtSum} at={d.at} /></div>
 
+    <div class="cols">
+    <div class="blk">
     <div class="sh rise" style="--i:2"><h2>Карта и наличные</h2><span>{cash(d.cardCashTotal)}</span></div>
     <div class="cd rise" style="--i:2">
       {#if d.cards.length}
@@ -118,24 +120,31 @@
       {/each}
     </div>
 
+    </div>
+
     {#if debts.length}
+      <div class="blk">
       <div class="sh rise" style="--i:3"><h2>Долги</h2></div>
       <div class="cd rise" style="--i:3">
         {#each debts as x, i (x.id)}
           <SwipeRow id={'ac' + x.id} rlabel="Операция" rconfirm={false} dlabel="Перевод" dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: x.id })} ondelete={() => openNewOp(null, { acc: x.id, type: 'TRANSFER' })}><AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} neg top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Долг', balance: x.balance })} onlong={(el) => menuDebt(el, x)} /></SwipeRow>
         {/each}
       </div>
+      </div>
     {/if}
 
     {#if credits.length}
+      <div class="blk">
       <div class="sh rise" style="--i:3"><h2>Мне должны</h2><span>{cash(creditSum, 0)}</span></div>
       <div class="cd rise" style="--i:3">
         {#each credits as x, i (x.id)}
           <SwipeRow id={'ac' + x.id} rlabel="Мне вернули" rconfirm={false} nodelete full onrepeat={() => back(x.id)}><AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} pos top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Мне должны', balance: x.balance })} onlong={(el) => menuCredit(el, x)} /></SwipeRow>
         {/each}
       </div>
+      </div>
     {/if}
 
+    <div class="blk">
     <div class="sh rise" style="--i:4"><h2>Конверты</h2><span>{cash(d.envsTotal, 0)}</span></div>
     <div class="cd rise" style="--i:4">
       {#each envFull as e, i (e.id)}
@@ -156,9 +165,11 @@
         <p class="empty">Конвертов пока нет</p>
       {/if}
     </div>
+    </div>
 
     {#if d.foreign.length}
       {@const fxSum = d.foreign.reduce((t, f) => t + (rates?.[f.currency] ? f.balance * rates[f.currency] : 0), 0)}
+      <div class="blk">
       <div class="sh rise" style="--i:5"><h2>Валютные счета</h2><span>{fxSum ? '≈ ' + cash(Math.round(fxSum), 0) : ''}</span></div>
       <div class="cd rise" style="--i:5">
         {#each d.foreign as f, gi (f.currency)}
@@ -168,7 +179,9 @@
           {/each}
         {/each}
       </div>
+      </div>
     {/if}
+    </div>
   {/if}
 </section>
 
@@ -199,4 +212,10 @@
   .tc { display: inline-grid; transition: transform .35s cubic-bezier(.32, .72, 0, 1); }
   .tg.o .tc { transform: rotate(180deg); }
   @media (prefers-reduced-motion: reduce) { .ex, .exr, .tc { transition: none; } }
+  /* компьютер: разделы в две колонки, каждый раздел целиком в своей колонке */
+  @media (min-width: 1024px) {
+    .cols { columns: 2; column-gap: 24px; }
+    .blk { break-inside: avoid; padding-top: 1px; }
+    .blk .sh { margin-top: 22px; }
+  }
 </style>
