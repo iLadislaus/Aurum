@@ -35,6 +35,7 @@
   import NotifySheet from './lib/NotifySheet.svelte';
   import AppsSheet from './lib/AppsSheet.svelte';
   import ImportSheet from './lib/ImportSheet.svelte';
+  import OfflineBar from './lib/OfflineBar.svelte';
   import CatPick from './lib/CatPick.svelte';
   import { cal } from './lib/opsfilter.svelte.js';
   import { prefetchAll } from './lib/prefetch.js';
@@ -92,6 +93,7 @@
   {/if}
 </main>
 <UpdateBanner />
+<OfflineBar />
 {#if auth.session}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet /><CatSheet /><PlanSheet /><DistSheet /><AnalyticsSheet /><RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><AppsSheet /><ImportSheet /><CatPick /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
 {#if auth.session}{#if view.desktop}<SideBar />{:else}<TabBar />{/if}{/if}
 

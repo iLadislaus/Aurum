@@ -24,4 +24,4 @@ export async function signInGoogle() {
   if (error) auth.error = error.message;
 }
 
-export const signOut = async () => { dropCache(); await clearOps().catch(() => {}); await sb.auth.signOut(); };
+export const signOut = async () => { dropCache(); try { localStorage.removeItem('aurum.refs1'); localStorage.removeItem('aurum.rep1'); } catch { /* ок */ } await clearOps().catch(() => {}); await sb.auth.signOut(); };

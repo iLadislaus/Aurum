@@ -3,6 +3,7 @@
   "short_name": "Aurum",
   "description": "Личный учёт финансов",
   "lang": "ru",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

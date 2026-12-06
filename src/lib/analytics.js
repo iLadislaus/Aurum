@@ -2,6 +2,8 @@
 import { sb } from './supabase.js';
 import { loadOpsRange } from './data.js';
 import { loadRates } from './rate.js';
+import { offline } from './sync.js';
+import { netDown } from './net.svelte.js';
 
 const clean = (s) => (s || '').replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
 
@@ -16,9 +18,24 @@ async function all(query) {
   }
 }
 
+// справочники отчёта запоминаются на устройстве: без сети отчёт считается по последней копии
+const SAVED = 'aurum.rep1';
 export async function loadReportData() {
-  const [{ ops }, cats, accounts, balances, splits, budgets, recurring, rates] = await Promise.all([
-    loadOpsRange(null, null),
+  const { ops } = await loadOpsRange(null, null);
+  let refs;
+  try {
+    refs = await fetchRefs();
+    try { localStorage.setItem(SAVED, JSON.stringify(refs)); } catch { /* места нет */ }
+  } catch (e) {
+    try { refs = JSON.parse(localStorage.getItem(SAVED) || 'null'); } catch { refs = null; }
+    if (!refs || !offline(e)) throw e;
+    netDown();
+  }
+  return { ops, ...refs };
+}
+
+async function fetchRefs() {
+  const [cats, accounts, balances, splits, budgets, recurring, rates] = await Promise.all([
     all(() => sb.from('categories').select('id,name,type,icon,is_mandatory,is_debt').order('id')),
     all(() => sb.from('accounts').select('id,name,currency,block,is_foreign,is_monobank,is_debt').order('id')),
     all(() => sb.from('account_balances').select('id,balance').order('id')),
@@ -28,7 +45,7 @@ export async function loadReportData() {
     loadRates()
   ]);
   return {
-    ops, splits, budgets, balances, rates,
+    splits, budgets, balances, rates,
     cats: cats.map((c) => ({ ...c, name: clean(c.name) })),
     accounts: accounts.map((a) => ({ ...a, name: clean(a.name) })),
     recurring: recurring.map((p) => ({ ...p, name: clean(p.name).split('\n')[0] }))

@@ -2,6 +2,8 @@ import { sb } from './supabase.js';
 import { loadMonthSpend } from './spend.js';
 import { linkReturns, returnChoices, dayKey } from './report.js';
 import { OP_COLS } from './opcols.js';
+import { offline } from './sync.js';
+import { netDown } from './net.svelte.js';
 import { opsRows, opsFreshSince } from './opsstore.js';
 
 const first = (y, m) => new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
@@ -240,13 +242,27 @@ function loadRefs() {
   return refsNow;
 }
 
+// справочники запоминаются на устройстве: без сети списки операций строятся по последней копии
+const REFS = 'aurum.refs1';
 async function fetchRefs() {
-  const [cats, accs, spl] = await Promise.all([
-    sb.from('categories').select('id,name,icon,type,is_debt'),
-    sb.from('accounts').select('id,name,currency,is_foreign'),
-    sb.from('transaction_splits').select('transaction_id,category_id,amount')
-  ]);
-  for (const r of [cats, accs, spl]) if (r.error) throw r.error;
+  let d;
+  try {
+    const [cats, accs, spl] = await Promise.all([
+      sb.from('categories').select('id,name,icon,type,is_debt'),
+      sb.from('accounts').select('id,name,currency,is_foreign'),
+      sb.from('transaction_splits').select('transaction_id,category_id,amount')
+    ]);
+    for (const r of [cats, accs, spl]) if (r.error) throw r.error;
+    d = { cats: cats.data, accs: accs.data, spl: spl.data };
+    try { localStorage.setItem(REFS, JSON.stringify(d)); } catch { /* места нет — не страшно */ }
+  } catch (e) {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(REFS) || 'null'); } catch { /* пусто */ }
+    if (!saved || !offline(e)) throw e;
+    netDown();
+    d = saved;
+  }
+  const cats = { data: d.cats }, accs = { data: d.accs }, spl = { data: d.spl };
   const sc = new Map();
   const sp = new Map();
   for (const x of spl.data) { sc.set(x.transaction_id, (sc.get(x.transaction_id) ?? 0) + 1); if (!sp.has(x.transaction_id)) sp.set(x.transaction_id, []); sp.get(x.transaction_id).push({ category_id: x.category_id, amount: Number(x.amount) }); }

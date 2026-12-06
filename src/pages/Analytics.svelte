@@ -117,10 +117,10 @@
     <p class="msg">Считаю…</p>
   {:else if tab === 'osv'}
     <div class="kpi">
-      <div class="k lux"><span>Остаток на {ruDate(O.from)}</span><b>{money(O.total.start)} ₴</b></div>
-      <div class="k lux"><span>Приход</span><b class="pos">+{fmt(O.total.inc, 0)} ₴</b></div>
-      <div class="k lux"><span>Расход</span><b>−{fmt(O.total.out, 0)} ₴</b></div>
-      <div class="k hero"><span>Остаток на {ruDate(O.to)}</span><b class="gtx">{money(O.total.end)} ₴</b><small>{signed(O.total.end - O.total.start)} ₴ за период</small></div>
+      <div class="k lux"><span>Остаток на начало</span><b>{money(O.total.start)} ₴</b><small>на {ruDate(O.from)}</small></div>
+      <div class="k lux"><span>Приход</span><b class="pos">+{fmt(O.total.inc, 0)} ₴</b><small>включая переводы</small></div>
+      <div class="k lux"><span>Расход</span><b>−{fmt(O.total.out, 0)} ₴</b><small>включая переводы</small></div>
+      <div class="k hero"><span>Остаток на конец</span><b class="gtx">{money(O.total.end)} ₴</b><small>на {ruDate(O.to)}</small></div>
     </div>
     <div class="tb">
       <div class="tt"><h2>Оборотно-сальдовая ведомость по счетам</h2><span>остаток на начало + приход − расход = остаток на конец</span></div>
@@ -269,10 +269,11 @@
   .kpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
   .kpi.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .kpi.v { grid-template-columns: 1fr; }
-  .k { padding: 14px 18px; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+  .k { padding: 14px 16px; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
   .k span { font-size: 12px; color: #9c9582; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .k b { font-size: 24px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .k small { font-size: 12px; color: #a99366; }
+  .k b { font-size: clamp(17px, 1.65vw, 24px); font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .k small { font-size: 12px; color: #a99366; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .k b { overflow: hidden; text-overflow: ellipsis; }
   .pos { color: var(--pos); }
   .neg { color: var(--neg); }
   .lux .pos, .hero .pos, .k .pos { color: #30D158; }
@@ -339,4 +340,11 @@
   .lg { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 14px; font-size: 12.5px; color: #cfc8b3; }
   .lg span { display: flex; align-items: center; gap: 6px; }
   .lg i { width: 9px; height: 9px; border-radius: 3px; }
+  /* окно поуже (ноутбук 13″): таблицы по месяцам компактнее, чтобы влезали без прокрутки */
+  @media (max-width: 1279px) {
+    .g { gap: 4px; padding: 0 14px; font-size: 12.5px; }
+    .mx { grid-template-columns: minmax(124px, 1.3fr) repeat(var(--n), minmax(64px, 1fr)) minmax(76px, 1fr); min-width: calc(220px + var(--n) * 68px); }
+    .pv { grid-template-columns: minmax(130px, 1.4fr) repeat(var(--n), minmax(64px, 1fr)) minmax(76px, 1fr) 44px; min-width: calc(270px + var(--n) * 68px); }
+    .th { font-size: 10.5px; letter-spacing: .02em; }
+  }
 </style>

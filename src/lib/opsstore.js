@@ -2,6 +2,7 @@
 import { sb, opsChanges, setFreshSince } from './supabase.js';
 import { createOpsSync } from './sync.js';
 import { OP_COLS } from './opcols.js';
+import { netDown, netUp } from './net.svelte.js';
 
 const DB = 'aurum.ops', BOX = 'state', KEY = 'ops';
 
@@ -25,7 +26,7 @@ export const idbStore = {
   clear: () => run('readwrite', (s) => s.delete(KEY))
 };
 
-const ops = createOpsSync({ sb, store: idbStore, columns: OP_COLS, changes: opsChanges });
+const ops = createOpsSync({ sb, store: idbStore, columns: OP_COLS, changes: opsChanges, onNet: (ok) => (ok ? netUp() : netDown()) });
 setFreshSince(ops.freshSince);
 export const syncOps = ops.sync;
 export const opsFreshSince = ops.freshSince;
