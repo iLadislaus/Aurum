@@ -36,6 +36,7 @@
     for (const a of d.envs) add(a, 'Конверты', envIcon(a.name));
     for (const g of d.foreign ?? []) for (const a of g.list ?? []) add(a, 'Валютные', g.currency === 'EUR' ? 'euro' : 'dollar', g.currency);
     for (const x of d.debts ?? []) add(x, 'Долги', 'user', x.currency);
+    for (const x of d.credits ?? []) add(x, 'Мне должны', 'user', x.currency);
     return l;
   });
   const groups = $derived.by(() => {
@@ -70,7 +71,8 @@
   const pool = $derived.by(() => {
     const inEdit = (a) => !!no.edit && [no.edit.account_id, no.edit.from_account_id, no.edit.to_account_id].includes(a.id);
     // карты Monobank — только для возврата и перевода; в расходе и доходе их нет
-    const keep = (a) => (a.grp !== 'Долги' || inEdit(a)) && (!a.mono || type === 'RETURN' || type === 'TRANSFER' || inEdit(a));
+    // счета «Мне должны» — только в переводе: «Мне вернули» (из долга на карту) или «Дал в долг» (на счёт должника)
+    const keep = (a) => (a.grp !== 'Долги' || inEdit(a)) && (a.grp !== 'Мне должны' || type === 'TRANSFER' || inEdit(a)) && (!a.mono || type === 'RETURN' || type === 'TRANSFER' || inEdit(a));
     const base = accs.filter(keep);
     if (mode === 'repay') return base.filter((a) => a.currency === payC);
     if (mode === 'fxin') return base.filter((a) => a.grp === 'Валютные' && a.currency === fxC);
@@ -102,7 +104,7 @@
     if (rateIn == null || !(r > 0) || !(total > 0)) return;
     amt2 = fmtIn(fxFrom === 'UAH' ? total / r : total * r);
   }
-  const title = $derived(no.edit ? 'Изменить операцию' : 'Новая операция');
+  const title = $derived(no.edit ? 'Изменить операцию' : isTr && acc(fromId)?.grp === 'Мне должны' ? 'Мне вернули' : 'Новая операция');
   const localInput = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
 
   $effect(() => {
@@ -184,6 +186,8 @@
     if (type === 'TRANSFER') {
       if (!fromId || !toId) return 'Выбери оба счёта.';
       if (fromId === toId) return 'Счета перевода должны отличаться.';
+      const fa = acc(fromId);
+      if (fa?.grp === 'Мне должны' && !no.edit && fa.bal != null && total > fa.bal + 0.005) return 'Возврат больше суммы долга.';
       if (fx && !(num(amt2) > 0)) return 'Укажи, сколько зачислится.';
       return '';
     }
