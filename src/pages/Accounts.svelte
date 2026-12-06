@@ -77,7 +77,9 @@
     });
   });
   let creditSum = $derived(credits.reduce((t, x) => t + (x.uah ?? 0), 0));
-  const menuCredit = (el, a) => openCtx(el, [edit(a, 'debt'), rm(a, 'debt')]);
+  // «Мне вернули» — перевод из счёта должника на карту; сумма списывается с его долга
+  const back = (id) => openNewOp(null, { acc: id, type: 'TRANSFER' });
+  const menuCredit = (el, a) => openCtx(el, [{ t: 'Мне вернули', icon: 'swap', run: () => back(a.id) }, edit(a, 'debt'), rm(a, 'debt')]);
   const date = new Date().toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
 </script>
 
@@ -129,7 +131,7 @@
       <div class="sh rise" style="--i:3"><h2>Мне должны</h2><span>{cash(creditSum, 0)}</span></div>
       <div class="cd rise" style="--i:3">
         {#each credits as x, i (x.id)}
-          <AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} pos top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Мне должны', balance: x.balance })} onlong={(el) => menuCredit(el, x)} />
+          <SwipeRow id={'ac' + x.id} rlabel="Мне вернули" rconfirm={false} nodelete full onrepeat={() => back(x.id)}><AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} pos top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Мне должны', balance: x.balance })} onlong={(el) => menuCredit(el, x)} /></SwipeRow>
         {/each}
       </div>
     {/if}
