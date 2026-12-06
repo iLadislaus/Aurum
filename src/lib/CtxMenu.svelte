@@ -40,7 +40,7 @@
   .mi.sp { border-top: 5px solid rgba(60, 60, 67, .12); }
   .mi.dg, .mi.dg :global(svg) { color: var(--neg); }
   .mi:active { background: rgba(60, 60, 67, .12); transition-delay: 0s; }
-  @media (prefers-color-scheme: dark) {
+  @media (prefers-color-scheme: dark), (min-width: 1024px) {
     .bl { background: rgba(0, 0, 0, .5); }
     .menu { background: rgba(44, 44, 46, .78); box-shadow: 0 18px 50px rgba(0, 0, 0, .7), inset 0 0 0 .5px rgba(255, 255, 255, .14); }
     .mi { color: #fff; border-color: rgba(255, 255, 255, .12); }

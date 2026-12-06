@@ -88,4 +88,5 @@
   .am.pos { color: var(--pos); }
   .er { margin: 8px 4px 0; font-size: 13px; color: #E5584D; text-align: center; }
   .empty { padding: 18px 16px; color: var(--muted); text-align: center; }
+  @media (min-width: 1024px) { .grp { flex: 1; border-radius: 22px; } }
 </style>

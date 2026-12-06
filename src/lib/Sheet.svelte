@@ -104,7 +104,7 @@
   h3 { margin: 0; text-align: center; font-size: 16px; font-weight: 700; }
   .st { margin: 1px 0 0; text-align: center; font-size: 11.5px; color: var(--muted); }
   .sc { position: relative; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 8px calc(30px + var(--safe-b)); }
-  @media (prefers-color-scheme: dark) {
+  @media (prefers-color-scheme: dark), (min-width: 1024px) {
     .sh { box-shadow: inset 0 1px 0 rgba(255, 232, 160, .3), inset 0 0 0 .5px rgba(232, 194, 119, .26), 0 -3px 14px rgba(240, 190, 90, .09); }
     .sh::before { background: radial-gradient(70% 100% at 50% 0, rgba(240, 200, 110, .05), transparent); }
   }

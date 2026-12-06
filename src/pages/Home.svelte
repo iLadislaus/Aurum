@@ -13,9 +13,14 @@
   import { hb, isOn, openBlocks } from '../lib/homeblocks.svelte.js';
   import { openNewOp } from '../lib/newop.svelte.js';
   import { flyOpen } from '../lib/fly.js';
+  import { view } from '../lib/desktop.svelte.js';
+  import SpendDonut from '../home/SpendDonut.svelte';
+  import WeekBars from '../home/WeekBars.svelte';
+  import { fmt } from '../lib/format.js';
 
   const date = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
   const month = new Date().toLocaleDateString('ru-RU', { month: 'long' });
+  const monthOf = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }).replace(/^\d+\s*/, '');
   let d = $derived(peek('home'));
   let err = $state('');
   let shown = $state(false), settled = $state(false);
@@ -35,16 +40,44 @@
       <div class="d">{date}</div>
       <h1 class="large-title">Главная</h1>
     </div>
+    {#if view.desktop}
+      <div class="hb">
+        <button class="btn" onclick={openBlocks}><Icon name="sliders" size={16} />Блоки главной</button>
+        <button class="btn gold" onclick={() => openNewOp()}>+ Операция</button>
+      </div>
+    {:else}
     <div class="hb">
       <button class="rf" aria-label="Блоки главной" onclick={openBlocks}><Icon name="sliders" size={20} /></button>
       <button class="rf plus" aria-label="Новая операция" onclick={(e) => flyOpen(e, () => openNewOp())}><Icon name="plus" size={20} /></button>
     </div>
+    {/if}
   </div>
 
   {#if err}
     <p class="msg">{err}</p>
   {:else if !d}
     <p class="msg">Загружаю…</p>
+  {:else if view.desktop}
+  <!-- компьютер: сетка карточек по утверждённому макету -->
+  <div class="dg">
+    {#if isOn('balance')}<div class="bl c5 rise" style="--i:1"><Summary d={d} {shown} {month} onaccounts={() => (nav.tab = 'accounts')} onbudget={() => (nav.tab = 'budget')} onhorizon={openHorizon} /></div>{/if}
+    {#if isOn('flow')}<div class="bl rise" class:c7={isOn('balance')} class:c12={!isOn('balance')} style="--i:2"><FlowCard months={d.months} {shown} wide /></div>{/if}
+    {#if isOn('recent')}
+      <div class="bl c4 col rc rise" style="--i:3">
+        <div class="sh"><h2>Последние операции</h2><button class="all" onclick={() => (nav.tab = 'ops')}>Все</button></div>
+        <UncatBanner n={d.uncat?.n ?? 0} onopen={() => { if (!d.uncat?.first) return; put('ops.uncat', { ops: [d.uncat.first] }); openOp(d.uncat.first, 'ops.uncat'); }} />
+        <div class="fill"><RecentOps rows={d.recent} {shown} /></div>
+      </div>
+    {/if}
+    <div class="bl col rise" class:c4={isOn('recent')} class:c6={!isOn('recent')} style="--i:4">
+      <div class="sh"><h2>Траты {monthOf}</h2><span class="mu">{fmt((d.top ?? []).reduce((s, x) => s + x.v, 0))} ₴</span></div>
+      <div class="fill"><SpendDonut top={d.top ?? []} {shown} /></div>
+    </div>
+    <div class="bl col rise" class:c4={isOn('recent')} class:c6={!isOn('recent')} style="--i:5">
+      <div class="sh"><h2>По дням недели</h2><span class="mu" title="за последние 12 недель">в среднем</span></div>
+      <div class="fill"><WeekBars week={d.week ?? []} {shown} /></div>
+    </div>
+  </div>
   {:else}
   <div class="blocks">
     {#each hb.list as bl, i (bl.id)}
@@ -83,4 +116,23 @@
   .sh h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: .35px; }
   .all { font-size: 15px; color: var(--gold); min-height: 28px; }
   .msg { text-align: center; color: var(--muted); padding: 40px 0; }
+  /* компьютер */
+  .btn { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: 19px; font-size: 14px; font-weight: 500;
+    background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.25); color: #F4EEDD; }
+  .btn :global(svg) { color: #E8C277; }
+  .btn.gold { background: linear-gradient(180deg, #F6E3A1, #D9B24C); color: #1a150d; font-weight: 700; box-shadow: 0 6px 20px -6px rgba(232,194,119,.6), inset 0 1px 0 rgba(255,255,255,.6); }
+  .hb:has(.btn) { gap: 10px; align-self: flex-end; }
+  .dg { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+  .c4 { grid-column: span 4; } .c5 { grid-column: span 5; } .c6 { grid-column: span 6; } .c7 { grid-column: span 7; } .c12 { grid-column: 1 / -1; }
+  .bl { min-width: 0; }
+  .col { display: flex; flex-direction: column; }
+  .col .sh { margin: 4px 6px 10px; }
+  .col .sh .mu { font-size: 13px; color: var(--muted); }
+  .fill { flex: 1; display: flex; flex-direction: column; }
+  .fill > :global(*) { flex: 1; }
+  /* на 13″ три карточки в ряд слишком узкие: операции во всю ширину, графики по половине */
+  @media (max-width: 1279px) {
+    .c5, .c7 { grid-column: 1 / -1; }
+    .col.c4 { grid-column: span 6; } .rc.c4 { grid-column: 1 / -1; }
+  }
 </style>

@@ -121,7 +121,7 @@
   .on { color: var(--gold); }
   .on svg { stroke: url(#gg); animation: spr .55s cubic-bezier(.3,1.6,.5,1); filter: drop-shadow(0 0 5px var(--glow)); }
   .on .f, .on svg.dots .d { fill: url(#gg); }
-  @media (prefers-color-scheme: light) {
+  @media (prefers-color-scheme: light) and (max-width: 1023px) {
     .on { color: #8A6414; font-weight: 600; }
     .on svg { stroke: url(#ggd); }
     .on .f, .on svg.dots .d { fill: url(#ggd); }

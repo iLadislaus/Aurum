@@ -65,7 +65,7 @@
   .r span { color: var(--muted); flex: none; }
   .r input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 600; text-align: right; -webkit-user-select: text; user-select: text; }
   .r input.n { font-variant-numeric: tabular-nums; }
-  .r input.d { color-scheme: light dark; }
+  .r input.d { color-scheme: inherit; }
   .r em { font-style: normal; color: var(--muted); }
   .lb { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 12px 4px 6px; }
   .strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; }

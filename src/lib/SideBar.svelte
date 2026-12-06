@@ -75,7 +75,7 @@
   .keys kbd { opacity: .9; margin-right: 6px; }
   .add { height: 46px; border-radius: 23px; font-size: 15px; font-weight: 700; color: #1a150d;
     background: linear-gradient(180deg, #F6E3A1, #D9B24C); box-shadow: 0 6px 20px -6px rgba(232, 194, 119, .6), inset 0 1px 0 rgba(255, 255, 255, .6); }
-  @media (prefers-color-scheme: light) {
+  @media (prefers-color-scheme: light) and (max-width: 1023px) {
     .on { color: #8A6414; }
     .on svg { stroke: url(#ggd); }
     .on .f, .on .d { fill: url(#ggd); }

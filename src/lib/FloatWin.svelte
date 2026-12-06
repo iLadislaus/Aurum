@@ -24,7 +24,7 @@
   .open .win { opacity: 1; transform: none; }
   h3 { margin: 0; flex: none; padding: 14px 16px 10px; text-align: center; font-size: 16px; font-weight: 700; }
   .bd { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 0 8px 12px; }
-  @media (prefers-color-scheme: dark) { .win { box-shadow: inset 0 1px 0 rgba(255, 232, 160, .3), inset 0 0 0 .5px rgba(232, 194, 119, .26), 0 18px 50px rgba(0, 0, 0, .7); } }
+  @media (prefers-color-scheme: dark), (min-width: 1024px) { .win { box-shadow: inset 0 1px 0 rgba(255, 232, 160, .3), inset 0 0 0 .5px rgba(232, 194, 119, .26), 0 18px 50px rgba(0, 0, 0, .7); } }
   /* Десктоп: окно по центру экрана, а не под карточкой */
   @media (min-width: 1024px) {
     .ov { background: rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
