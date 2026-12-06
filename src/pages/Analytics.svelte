@@ -10,7 +10,7 @@
   import { osv, dds, pivot, monthsOf, PIVOT_ROWS, PIVOT_WHAT } from '../lib/books.js';
   import { booksFile, booksName } from '../lib/booksXlsx.js';
   import { giveFile } from '../lib/download.js';
-  import { openAnalytics, anGo } from '../lib/analytics.svelte.js';
+  import { anGo } from '../lib/analytics.svelte.js';
   import { oc } from '../lib/opcard.svelte.js';
   import { keys } from '../lib/desktop.svelte.js';
   import { fmt } from '../lib/format.js';
@@ -163,7 +163,6 @@
       {/if}
     </div>
     <div class="db">
-      <button class="btn" onclick={() => openAnalytics(kind === 'm' ? pick.m : nowYm)}><Icon name="chart" size={16} />Подробный отчёт</button>
       <button class="btn gold" disabled={!raw} onclick={excel}>{xl === 'busy' ? 'Собираю…' : xl === 'done' ? 'Готово' : xl === 'fail' ? 'Не получилось' : 'Экспорт в Excel'}</button>
     </div>
   </div>
