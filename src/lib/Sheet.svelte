@@ -1,4 +1,5 @@
 <script>
+  import { view } from './desktop.svelte.js';
   // Единое окно снизу: размер, анимация и жесты одни для всех. Открывается сразу на максимум, свайп вниз закрывает целиком.
   // fit: окно по высоте содержимого (до 88%), без половины и «на весь экран»; закрывается свайпом вниз
   let { open = false, onclose, title = '', sub = '', z = 55, fit = false, minh = '', ceil = 90, full = $bindable(false), lead, footer, children } = $props();
@@ -16,7 +17,8 @@
     if (shEl) H = shEl.offsetHeight;
   });
 
-  function down(e) { if (shEl) H = shEl.offsetHeight; y0 = e.clientY; dy = 0; vel = 0; ly = e.clientY; lt = performance.now(); }
+  // на десктопе окно стоит по центру и не тянется мышью: закрывается крестиком или кликом мимо
+  function down(e) { if (view.desktop) return; if (shEl) H = shEl.offsetHeight; y0 = e.clientY; dy = 0; vel = 0; ly = e.clientY; lt = performance.now(); }
   // положение пальца запоминаем сразу, а окно двигаем один раз за кадр: так тяжёлое содержимое не перерисовывается лишний раз
   let raf = 0, want = 0;
   function move(e) {
@@ -54,6 +56,7 @@
     };
     const te = () => { live = false; if (on) { on = false; up(); } };
     node.addEventListener('touchstart', ts, { passive: true });
+    // (на десктопе касаний нет, жест не мешает)
     node.addEventListener('touchmove', tm, { passive: false });
     node.addEventListener('touchend', te); node.addEventListener('touchcancel', te);
     return { destroy() { node.removeEventListener('touchstart', ts); node.removeEventListener('touchmove', tm); node.removeEventListener('touchend', te); node.removeEventListener('touchcancel', te); } };
@@ -62,9 +65,10 @@
 
 <div class="as" class:open style:z-index={z} aria-hidden={!open}>
   <button class="ov" aria-label="Закрыть" style:opacity={open ? Math.max(0, 1 - pos / H) : 0} onclick={() => onclose?.()}></button>
-  <div class="sh" class:dragging class:fit class:tall={fit && minh} bind:this={shEl} role="dialog" aria-modal="true" aria-label={title} style:min-height={fit && minh ? minh : undefined} style:top={fit ? undefined : `calc(env(safe-area-inset-top, 0px) + ${ceil}px)`} style:transform={open ? `translateY(${pos}px)` : undefined}>
+  <div class="sh" class:dragging class:fit class:tall={fit && minh} bind:this={shEl} role="dialog" aria-modal="true" aria-label={title} style:min-height={fit && minh ? minh : undefined} style:top={fit || view.desktop ? undefined : `calc(env(safe-area-inset-top, 0px) + ${ceil}px)`} style:transform={open && !view.desktop ? `translateY(${pos}px)` : undefined}>
     <div class="top" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
       <div class="gr"></div>
+      <button class="x" aria-label="Закрыть" onclick={() => onclose?.()}>✕</button>
       {@render lead?.()}
       <h3>{title}</h3>
       {#if sub}<p class="st">{sub}</p>{/if}
@@ -100,6 +104,23 @@
   @media (prefers-color-scheme: dark) {
     .sh { box-shadow: inset 0 1px 0 rgba(255, 232, 160, .3), inset 0 0 0 .5px rgba(232, 194, 119, .26), 0 -3px 14px rgba(240, 190, 90, .09); }
     .sh::before { background: radial-gradient(70% 100% at 50% 0, rgba(240, 200, 110, .05), transparent); }
+  }
+  .x { display: none; }
+  /* Десктоп: окно по центру экрана, как лист iOS на iPad; один способ закрыть — крестик (или клик мимо окна) */
+  @media (min-width: 1024px) {
+    .ov { background: rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
+    .sh, .sh.fit { left: 50%; right: auto; top: 50%; bottom: auto; width: min(620px, calc(100% - 80px)); height: auto; max-height: min(86%, 860px); border-radius: 30px;
+      transform: translate(-50%, -46%) scale(.96); opacity: 0; transition: transform .45s cubic-bezier(.3, 1.3, .5, 1), opacity .25s; }
+    .sh:not(.fit) { height: min(86%, 860px); }
+    .as.open .sh { transform: translate(-50%, -50%); opacity: 1; transition: transform .45s cubic-bezier(.3, 1.3, .5, 1), opacity .25s; }
+    .top { touch-action: auto; padding-top: 18px; }
+    .gr { display: none; }
+    .sh.fit .gr { display: none; }
+    .x { display: grid; place-items: center; position: absolute; top: 14px; right: 14px; z-index: 2; width: 32px; height: 32px; border-radius: 50%; background: var(--fill); color: var(--muted); font-size: 14px; }
+    .x:hover { color: var(--text); }
+    /* кнопки окна справа (например «+») сдвигаем левее крестика */
+    .top :global(.add) { right: 54px; top: 10px; }
+    .sc { padding: 4px 16px 24px; }
   }
   @media (prefers-reduced-motion: reduce) { .ov, .sh { transition: none; } }
 </style>

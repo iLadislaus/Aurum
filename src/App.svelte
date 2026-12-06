@@ -1,6 +1,8 @@
 <script>
   import { nav } from './lib/nav.svelte.js';
   import TabBar from './lib/TabBar.svelte';
+  import SideBar from './lib/SideBar.svelte';
+  import { view } from './lib/desktop.svelte.js';
   import UpdateBanner from './lib/UpdateBanner.svelte';
   import CtxMenu from './lib/CtxMenu.svelte';
   import AccountSheet from './lib/AccountSheet.svelte';
@@ -65,7 +67,7 @@
   });
 </script>
 
-<main bind:this={scroller} class:back={acct.open || na.open || hb.open || oc.open || no.open || cal.open}>
+<main bind:this={scroller} class:desk={view.desktop && auth.session} class:back={!view.desktop && (acct.open || na.open || hb.open || oc.open || no.open || cal.open)}>
   {#if !auth.ready}
     <!-- проверяем вход -->
   {:else if !auth.session}
@@ -82,7 +84,7 @@
 </main>
 <UpdateBanner />
 {#if auth.session}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet /><CatSheet /><PlanSheet /><DistSheet /><AnalyticsSheet /><RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><AppsSheet /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
-{#if auth.session}<TabBar />{/if}
+{#if auth.session}{#if view.desktop}<SideBar />{:else}<TabBar />{/if}{/if}
 
 <style>
   /* Прокручивается область приложения, а не страница; панель лежит поверх, и сквозь стекло виден контент */
@@ -90,5 +92,7 @@
     transform-origin: 50% 0; transition: transform .55s cubic-bezier(.32, .72, 0, 1), border-radius .55s cubic-bezier(.32, .72, 0, 1); }
   /* окно счёта открыто: страница позади слегка отъезжает назад */
   main.back { transform: scale(.94) translateY(8px); border-radius: 26px; }
+  /* десктоп: слева место под боковое меню, контент по центру широкой колонки */
+  main.desk { left: 260px; }
   @media (prefers-reduced-motion: reduce) { main { transition: none; } }
 </style>
