@@ -24,6 +24,7 @@
   import UncatBanner from '../lib/UncatBanner.svelte';
   import OpsPeriod from '../lib/OpsPeriod.svelte';
   import OpsFilters from '../lib/OpsFilters.svelte';
+  import OpsChips from '../desk/OpsChips.svelte';
   import { per, fl, perKey, perWord, resetPeriod, customLabel, applyFilters, activeCount, toggle, TYPES, SUMR, SRC, FLAGS } from '../lib/opsfilter.svelte.js';
 
   const PAGE = 50;
@@ -52,6 +53,8 @@
   // данные за выбранный период: Все, месяц, год или свой период
   const MS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
   let periodText = $derived(per.mode === 'all' ? 'Всё время' : per.mode === 'year' ? `${per.yr} год` : per.mode === 'custom' ? customLabel() : `${MS[per.m]} ${per.y}`);
+  const MF = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  let periodFull = $derived(per.mode === 'month' ? `${MF[per.m]} ${per.y}` : periodText);
   let key = $derived(perKey());
   let data = $derived(peek(key));
   let base = $derived(data?.ops ?? []);
@@ -117,6 +120,32 @@
   function chosen(x) { toggle(x.k, x.v); q = ''; inputEl?.focus(); }
 
   // капсулы выбранного: свой период и все фильтры; крестик снимает, период возвращается на текущий месяц
+  // компьютер: накопленные доходы и расходы по дням периода для мини-графиков в карточках
+  let spark = $derived.by(() => {
+    if (!view.desktop) return null;
+    const by = new Map();
+    for (const t of found) {
+      if (t.foreign || t.action === 'TRANSFER' || t.action === 'RETURN') continue;
+      const k = dayKey(t.date), o = by.get(k) ?? { i: 0, e: 0 };
+      if (t.action === 'EXPENSE') o.e += Math.abs(t.ev ?? t.v); else o.i += t.amount;
+      by.set(k, o);
+    }
+    let days = [...by].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    if (days.length > 62) { const m = new Map(); for (const [k, o] of days) { const mk = k.slice(0, 7), x = m.get(mk) ?? { i: 0, e: 0 }; x.i += o.i; x.e += o.e; m.set(mk, x); } days = [...m]; }
+    let ci = 0, ce = 0;
+    const pts = days.map(([, o]) => { ci += o.i; ce += o.e; return [ci, ce]; });
+    const line = (j) => {
+      if (pts.length < 2) return '';
+      const hi = Math.max(1, ...pts.map((p) => p[j]));
+      return pts.map((p, i) => `${i ? 'L' : 'M'}${((i / (pts.length - 1)) * 200).toFixed(1)} ${(36 - (p[j] / hi) * 32).toFixed(1)}`).join('');
+    };
+    return { inc: line(0), exp: line(1) };
+  });
+  // на компьютере счета, категории, сумму и вид показывают кнопки фильтров, поэтому их ярлыки не дублируем
+  const shownCaps = $derived(view.desktop ? caps.filter((c) => /^[mrf]/.test(c.id) || (c.id[0] === 't' && !typeSeg)) : caps);
+  const typeSeg = $derived(!fl.types.length ? 'all' : fl.types.length === 1 && fl.types[0] === 'EXPENSE' ? 'exp' : fl.types.length === 1 && fl.types[0] === 'INCOME' ? 'inc' : '');
+  const setType = (k) => { fl.types = k === 'exp' ? ['EXPENSE'] : k === 'inc' ? ['INCOME'] : []; };
+
   let caps = $derived.by(() => {
     const o = [];
     if (per.mode === 'custom') o.push({ id: 'per', label: customLabel(), icon: 'calendar', off: resetPeriod });
@@ -304,11 +333,12 @@
 
 <section>
   <div class="head rise">
-    <div>{#if view.desktop}<div class="sub">{periodText} · {found.length} {found.length % 10 === 1 && found.length % 100 !== 11 ? 'операция' : [2, 3, 4].includes(found.length % 10) && ![12, 13, 14].includes(found.length % 100) ? 'операции' : 'операций'}</div>{/if}<h1 class="large-title">Операции</h1></div>
+    <div>{#if view.desktop}<div class="sub">{periodFull} · {found.length} {found.length % 10 === 1 && found.length % 100 !== 11 ? 'операция' : [2, 3, 4].includes(found.length % 10) && ![12, 13, 14].includes(found.length % 100) ? 'операции' : 'операций'}</div>{/if}<h1 class="large-title">Операции</h1></div>
     {#if view.desktop}
       <div class="db">
-        <button class="btn" onclick={openImport} title="Загрузить операции из Excel или CSV"><Icon name="down" size={16} />Импорт</button>
-        <button class="btn" disabled={!found.length} onclick={(e) => exportMenu(e.currentTarget, found, periodText)}><Icon name="upload" size={16} />Экспорт</button>
+        <div class="tseg">{#each [['all', 'Все'], ['exp', 'Расходы'], ['inc', 'Доходы']] as [k, t] (k)}<button class:on={typeSeg === k} onclick={() => setType(k)}>{t}</button>{/each}</div>
+        <button class="btn" onclick={openImport} title="Загрузить операции из Excel или CSV">Импорт</button>
+        <button class="btn" disabled={!found.length} onclick={(e) => exportMenu(e.currentTarget, found, periodText)} title="Выгрузить в Excel или CSV">Excel</button>
         <button class="btn gold" onclick={() => openNewOp()} title="N">+ Операция</button>
       </div>
     {:else}
@@ -319,6 +349,17 @@
     {/if}
   </div>
 
+  {#if view.desktop && data}
+    <div class="kpi rise">
+      <div class="kc"><span class="kl">Доходы</span><b class="kv pos">+{fmt(tot.inc, 0)}<small>₴</small></b>{#if spark?.inc}<svg viewBox="0 0 200 40" preserveAspectRatio="none"><path d={spark.inc} stroke="#7ED08A" /></svg>{/if}</div>
+      <div class="kc"><span class="kl">Расходы</span><b class="kv">{tot.exp ? '−' : ''}{fmt(tot.exp, 0)}<small>₴</small></b>{#if spark?.exp}<svg viewBox="0 0 200 40" preserveAspectRatio="none"><path d={spark.exp} stroke="#FF8A7E" /></svg>{/if}</div>
+      <div class="kc hero"><i class="au"></i><span class="kl"><span class="dot"></span>Накоплено</span><b class="kv gt" class:ng={tot.net < 0}>{tot.net >= 0 ? '+' : '−'}{fmt(Math.abs(tot.net), 0)}<small>₴</small></b>
+        <div class="kb"><i style:width="{tot.inc > 0 ? Math.max(0, Math.min(100, (tot.net / tot.inc) * 100)) : 0}%"></i></div>
+        <span class="ks">{tot.inc > 0 ? (tot.net >= 0 ? Math.round((tot.net / tot.inc) * 100) + '% дохода' : 'расходы больше доходов') : 'доходов за период нет'}</span></div>
+    </div>
+  {/if}
+
+  <div class:srow={view.desktop}>
   {#if searching}
     <div class="sg">
       <label><Icon name="search" size={16} /><input id="opq" type="search" placeholder="Название, место, счёт или сумма" autocomplete="off" bind:this={inputEl} bind:value={q} onfocus={() => { focused = true; fpOpen = false; }} /></label>
@@ -334,26 +375,28 @@
       {/if}
     </div>
   {/if}
+  {#if view.desktop}<OpsChips {accs} {cats} />{/if}
+  </div>
 
-  {#if searching || caps.length}
+  {#if (searching && !view.desktop) || shownCaps.length}
     <div class="frow">
-      {#if searching}
+      {#if searching && !view.desktop}
         <button class="addf" class:on={fpOpen} onclick={togglePanel}><Icon name="sliders" size={15} />{caps.length ? 'Фильтры' : 'Добавить фильтры'}<span class="cv" class:up={fpOpen}><Icon name="chevron" size={14} /></span></button>
       {/if}
-      {#each caps as c (c.id)}
+      {#each shownCaps as c (c.id)}
         {@const pic = c.shop && logoFor(c.shop)}
         <span class="cap" class:pic>{#if pic}<OpAvatar icon={c.icon} size={24} name={c.shop} />{:else}<Icon name={c.icon} size={14} />{/if}{c.label}<button aria-label="Убрать" onclick={c.off}><Icon name="close" size={14} /></button></span>
       {/each}
     </div>
   {/if}
 
-  {#if searching && fpOpen}
+  {#if searching && fpOpen && !view.desktop}
     <div class="fpwrap"><OpsFilters ops={base} {accs} {cats} /></div>
   {/if}
 
   <!-- пока открыты подсказки поиска, переключатель периода убран: они занимают первый экран -->
-  <div hidden={sugg.length > 0}><OpsPeriod /></div>
-  {#if data}
+  {#if !view.desktop}<div hidden={sugg.length > 0}><OpsPeriod /></div>{/if}
+  {#if data && !view.desktop}
     <div class="sm" bind:this={card}>
       <div class="r"><div><span>Расходы</span><b>{tot.exp ? '−' : ''}{cash(tot.exp, 0)}</b></div><div><span>Доходы</span><b class:pos={tot.inc > 0}>{tot.inc > 0 ? '+' : ''}{cash(tot.inc, 0)}</b></div></div>
       <div class="pb"><i class="e" style:flex={Math.max(tot.exp, 1)}></i><i class="g" style:flex={Math.max(tot.inc, 1)}></i></div>
@@ -524,9 +567,45 @@
   .dlg button + button { border-left: .5px solid var(--line); }
   .dlg button.x { color: #E5484D; font-weight: 600; }
 
-  /* ---------- компьютер: таблица операций */
-  .sub { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
-  .db { display: flex; gap: 8px; padding-bottom: 4px; }
+  /* ---------- компьютер: по утверждённому макету */
+  .sub { font-size: 13px; color: #9A917B; margin-bottom: 2px; }
+  .db { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; }
+  .tseg { display: inline-flex; padding: 3px; border-radius: 12px; background: rgba(118,118,128,.24); margin-right: 4px; }
+  .tseg button { padding: 7px 16px; border-radius: 9px; font-size: 14px; color: #F4EEDD; }
+  .tseg button.on { background: #636366; font-weight: 600; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  .kpi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 4px 0 18px; }
+  .kc { position: relative; overflow: hidden; display: flex; flex-direction: column; padding: 16px 18px; border-radius: 26px; color: #F4EEDD;
+    background: linear-gradient(170deg, #16130B 0%, #0B0B0C 58%, #070708 100%); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.24), 0 18px 40px rgba(184,134,44,.07); }
+  .kc.hero { background: radial-gradient(120% 140% at 85% 0%, #2b2310, #101010 62%); box-shadow: 0 0 0 .5px rgba(232,194,119,.45), 0 14px 30px -16px rgba(232,194,119,.35), inset 0 1px 0 rgba(255,232,160,.35); }
+  .kc .au { position: absolute; right: -40px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(244,190,90,.3), rgba(244,190,90,0) 66%); pointer-events: none; }
+  .kl { position: relative; display: flex; align-items: center; gap: 7px; font-size: 13px; color: #9A917B; }
+  .kc.hero .kl { color: #a99366; font-size: 12px; }
+  .kl .dot { width: 6px; height: 6px; border-radius: 50%; background: #E8C277; }
+  .kv { position: relative; font-size: 28px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; margin-top: 2px; }
+  .kv small { font-size: .5em; color: #E8C277; margin-left: .08em; }
+  .kv.pos { color: #7ED08A; }
+  .kv.gt { background: linear-gradient(100deg, #B8892B 0%, #F6E3A1 45%, #FFF6D6 60%, #E8C277 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .kv.gt small { -webkit-text-fill-color: #E8C277; }
+  .kv.ng { background: none; color: #FF8A7E; }
+  .kc svg { width: 100%; height: 40px; margin-top: auto; padding-top: 6px; display: block; overflow: visible; }
+  .kc svg path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .kb { position: relative; height: 8px; margin-top: auto; border-radius: 99px; background: rgba(232,194,119,.14); overflow: hidden; }
+  .kc.hero .kb { margin-top: 14px; }
+  .kb i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #F4DDA6, #D9A93F); transition: width .8s; }
+  .ks { position: relative; margin-top: 6px; font-size: 12.5px; color: #a99366; }
+  .srow { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 4px; }
+  .srow { margin-bottom: 12px; flex-wrap: wrap; } .srow .sg { flex: 1 1 320px; min-width: 0; margin-bottom: 0; }
+  .srow .sg label { height: 38px; border-radius: 12px; background: rgba(118,118,128,.24); }
+  .srow .sg input { font-size: 14px; }
+  @media (min-width: 1024px) {
+    .row.day { text-transform: none; letter-spacing: 0; font-size: 12.5px; color: #a99366; }
+    .tb { background: #1C1C1E; }
+  }
+  @media (max-width: 1279px) {
+    .tseg button { padding: 7px 11px; }
+    .db .btn { padding: 0 13px; }
+    .kv { font-size: 24px; }
+  }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: 19px; font-size: 14px; font-weight: 600; color: var(--text); background: var(--fill); white-space: nowrap; transition: background .2s, box-shadow .2s; }
   .btn:hover { box-shadow: inset 0 0 0 1px rgba(214, 164, 62, .55); }
   .btn:disabled { opacity: .5; }

@@ -238,23 +238,34 @@ export function buildReport(raw, period, now = new Date()) {
 
   // план и факт: планы всех месяцев, которые задевает период
   const a = ymOf(period.from), z = ymOf(period.to);
-  const plans = new Map();
+  // факт сравнивается с планом только за те месяцы, где план категории задан: иначе год давал бы план за 1–2 месяца против факта за 12.
+  // траты в месяцах без плана идут во «вне плана»
+  const plans = new Map(), pm = new Map(), planMonths = new Set();
   for (const b of raw.budgets) {
-    const v = ymOf(b.month), c = cm.get(b.category_id);
-    if (v < a || v > z || !c || c.is_debt || c.type !== 'EXPENSE') continue;
-    plans.set(b.category_id, r2((plans.get(b.category_id) ?? 0) + Number(b.amount)));
+    const v = ymOf(b.month), c = cm.get(b.category_id), amt = Number(b.amount);
+    if (v < a || v > z || !c || c.is_debt || c.type !== 'EXPENSE' || !(amt > 0)) continue;
+    plans.set(b.category_id, r2((plans.get(b.category_id) ?? 0) + amt));
+    if (!pm.has(b.category_id)) pm.set(b.category_id, new Set());
+    pm.get(b.category_id).add(v); planMonths.add(v);
+  }
+  const inPlan = new Map(), outPlan = new Map();
+  for (const x of exp) {
+    const t = pm.get(x.cat)?.has(ymOf(x.day)) ? inPlan : outPlan;
+    t.set(x.cat, (t.get(x.cat) ?? 0) + x.amount);
   }
   const planRows = [...new Set([...plans.keys(), ...cats.map((c) => c.id)])].map((id) => {
-    const plan = plans.get(id) ?? 0, fact = Math.max(0, byCat.get(id) ?? 0);
-    return { id, name: catName(id), plan, fact, left: r2(plan - fact), used: pctOf(fact, plan) };
-  }).filter((p) => p.plan > 0 || p.fact > 0).sort((x, y) => y.plan - x.plan || y.fact - x.fact);
+    const plan = plans.get(id) ?? 0, fact = r2(Math.max(0, plan ? inPlan.get(id) ?? 0 : byCat.get(id) ?? 0));
+    const extra = plan ? r2(Math.max(0, outPlan.get(id) ?? 0)) : 0;
+    return { id, name: catName(id), plan, fact, extra, months: pm.get(id)?.size ?? 0, left: r2(plan - fact), used: pctOf(fact, plan) };
+  }).filter((p) => p.plan > 0 || p.fact > 0 || p.extra > 0).sort((x, y) => y.plan - x.plan || y.fact - x.fact);
   const planned = planRows.filter((p) => p.plan > 0);
   const plan = {
     rows: planRows, any: planned.length > 0,
     total: sum(planned, (p) => p.plan), fact: sum(planned, (p) => p.fact),
     saved: sum(planned.filter((p) => p.left > 0), (p) => p.left),
     over: sum(planned.filter((p) => p.left < 0), (p) => -p.left),
-    off: sum(planRows.filter((p) => !p.plan), (p) => p.fact)
+    off: r2(sum(planRows.filter((p) => !p.plan), (p) => p.fact) + sum(planned, (p) => p.extra)),
+    planMonths: planMonths.size, span: z - a + 1
   };
 
   // счета: остатки на сегодня
