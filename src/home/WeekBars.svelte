@@ -1,7 +1,7 @@
 <script>
   // Средние траты по дням недели за последние 12 недель (только на компьютере)
   import { fmt } from '../lib/format.js';
-  let { week = [], shown } = $props();
+  let { week = [], shown, compact = false } = $props();
   const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
   const FULL = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
   const max = $derived(Math.max(1, ...week));
@@ -9,7 +9,7 @@
   const k = (v) => (v >= 1000 ? (v / 1000).toFixed(1).replace('.', ',').replace(',0', '') + 'k' : String(v));
 </script>
 
-<div class="cd" class:in={shown}>
+<div class="cd" class:in={shown} class:cp={compact}>
   <div class="bars">
     {#each week as v, i}
       <div class="b" title="{DAYS[i]}: {fmt(v)} ₴ в среднем">
@@ -19,7 +19,7 @@
       </div>
     {/each}
   </div>
-  {#if max > 1}<p class="nt">Самый дорогой день — {FULL[peak]}: {fmt(week[peak])} ₴ в среднем</p>{/if}
+  {#if max > 1 && !compact}<p class="nt">Самый дорогой день — {FULL[peak]}: {fmt(week[peak])} ₴ в среднем</p>{/if}
 </div>
 
 <style>
@@ -35,4 +35,10 @@
   .v { font-size: 12px; color: #a99366; font-variant-numeric: tabular-nums; white-space: nowrap; } .v.on { color: #F6E3A1; font-weight: 600; }
   .d { font-size: 12.5px; color: #9A917B; } .d.on { color: #F6E3A1; font-weight: 600; }
   .nt { margin: 0; font-size: 12.5px; color: #9A917B; }
+  /* компактный вид на Главной: только столбики, без своей подложки */
+  .cp { padding: 0; gap: 0; border-radius: 0; background: none; box-shadow: none; }
+  .cp .bars { min-height: 92px; gap: 8px; }
+  .cp .b { gap: 4px; }
+  .cp .col i { border-radius: 6px; }
+  .cp .v { font-size: 10.5px; } .cp .d { font-size: 11px; }
 </style>

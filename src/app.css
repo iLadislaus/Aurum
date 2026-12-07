@@ -71,7 +71,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @media (min-width: 1024px) {
   /* фон как в макетах: чёрный с мягким золотым свечением */
   main.desk { background: radial-gradient(900px 500px at 85% -10%, rgba(184,137,43,.16), transparent 60%), radial-gradient(700px 500px at 0% 110%, rgba(184,137,43,.08), transparent 60%), #000; }
-  main.desk > section { max-width: 1240px; margin: 0 auto; padding: 28px 32px 48px !important; }
+  /* содержимое начинается вровень с верхом боковой панели (она стоит в 14 px от края окна) */
+  main.desk > section { max-width: 1240px; margin: 0 auto; padding: 14px 32px 48px !important; }
+  main.desk > section > .head { padding-top: 4px !important; }
+  main.desk > section > h1.large-title { margin-top: 4px; }
+  main.desk > section.dp { padding-top: 14px !important; }
+  main.desk > section.dp > .dh { padding-top: 4px; }
   main.desk .large-title { font-size: 34px; letter-spacing: -.02em; }
 }
 
