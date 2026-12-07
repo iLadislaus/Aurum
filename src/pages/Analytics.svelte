@@ -400,7 +400,8 @@
   .au { position: absolute; right: -40px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(244, 190, 90, .3), rgba(244, 190, 90, 0) 66%); animation: anBr 6s ease-in-out infinite; pointer-events: none; }
   @keyframes anBr { 50% { transform: scale(1.2); opacity: .6; } }
   .hero::before, .hero::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; background: conic-gradient(from var(--a), transparent 0deg, transparent 250deg, rgba(232, 194, 119, .25) 300deg, rgba(255, 236, 170, .95) 345deg, transparent 360deg); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: anOrb 7s linear infinite; }
-  .hero::after { filter: blur(5px); opacity: .55; }
+  .hero::after { display: none; } /* размытая копия рамки перерисовывалась каждый кадр */
+  .hero { contain: paint; }
   @keyframes anOrb { to { --a: 360deg; } }
   .wfc, .phc, .flc, .side { padding: 20px 22px; }
   .wfc { padding-bottom: 46px; }

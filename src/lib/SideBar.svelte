@@ -90,7 +90,8 @@
 
 <style>
   .sb { position: absolute; z-index: 10; top: 14px; bottom: 14px; left: 14px; width: 232px; padding: 18px 10px; border-radius: 30px; display: flex; flex-direction: column; gap: 4px;
-    background: var(--glass); -webkit-backdrop-filter: blur(22px) saturate(1.9); backdrop-filter: blur(22px) saturate(1.9);
+    /* без размытия фона: панель на весь рост с backdrop-filter мерцала в полноэкранном Chrome на Mac */
+    background: linear-gradient(170deg, #17130C, #0C0C0B 55%, #080808); contain: layout paint;
     box-shadow: inset 0 0 0 .5px var(--rim), inset 0 1.5px 0 var(--hi), 0 10px 30px var(--glass-shadow); user-select: none; -webkit-user-select: none; }
   .logo { padding: 4px 14px 18px; font-size: 24px; font-weight: 800; letter-spacing: -.02em;
     background: linear-gradient(100deg, #B8892B, #F6E3A1 45%, #FFF6D6 60%, #E8C277); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -115,9 +116,9 @@
   .inst + .keys { margin-top: 14px; }
   .keys { margin-top: auto; display: flex; flex-direction: column; gap: 7px; padding: 0 14px 14px; font-size: 12px; color: var(--tab-muted); }
   .keys kbd { opacity: .9; margin-right: 6px; }
-  .mark { display: grid; place-items: center; padding: 4px 0 2px; }
+  .mark { display: grid; place-items: center; padding: 4px 0 2px; contain: paint; transform: translateZ(0); }
   .mark svg { width: 132px; height: 106px; stroke: none; fill: none; overflow: visible; filter: drop-shadow(0 6px 18px rgba(232, 194, 119, .28)); }
-  .mark .glow { fill: rgba(244, 190, 90, .16); filter: blur(10px); animation: mkGlow 4s ease-in-out infinite; transform-origin: 60px 62px; }
+  .mark .glow { fill: rgba(244, 190, 90, .12); animation: mkGlow 4s ease-in-out infinite; transform-origin: 60px 62px; }
   .mark .bars rect { fill: url(#mkB); transform-box: fill-box; transform-origin: bottom; animation: mkGrow 1s cubic-bezier(.2, .9, .3, 1.2) both; }
   .mark .b2 { animation-delay: .12s; } .mark .b3 { animation-delay: .24s; }
   .mark .shine { animation: mkShine 5s ease-in-out 1.2s infinite; }

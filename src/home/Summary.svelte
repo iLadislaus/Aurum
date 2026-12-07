@@ -91,7 +91,7 @@
     background: conic-gradient(from var(--a), transparent 0deg, transparent 250deg, rgba(232,194,119,.25) 300deg, rgba(255,236,170,.95) 345deg, transparent 360deg);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     animation: smOrb 7s linear infinite; }
-  .cd::after { filter: blur(5px); opacity: .55; }
+  .cd::after { display: none; }
   @property --a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
   @keyframes smOrb { to { --a: 360deg; } }
   @keyframes smBr { 50% { transform: scale(1.2); opacity: .6; } }
