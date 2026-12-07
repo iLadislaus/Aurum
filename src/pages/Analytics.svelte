@@ -111,7 +111,8 @@
     const home = O.groups.filter((g) => g.key !== 'fx').flatMap((g) => g.list);
     const ids = new Set(home.map((x) => x.id));
     const tr = home.flatMap((x) => x.ops).filter((o) => o.action === 'TRANSFER' && o.part > 0 && ids.has(o.from_account_id)).reduce((t, o) => t + o.part, 0);
-    const { start: S, inc: I, out: X, end: E } = O.total;
+    // переводы между своими счетами — не доход и не расход: в мосту их нет
+    const { start: S, end: E } = O.total, I = Math.max(0, O.total.inc - tr), X = Math.max(0, O.total.out - tr);
     const lo = Math.min(0, S, E, S + I - X), hi = Math.max(S + I, S, E, 1);
     const sc = (hi - lo) * 1.1, p = (v) => ((v - lo) / sc) * 100;
     const fb = (v) => fmt(Math.round(v), 0);
@@ -181,7 +182,7 @@
     <div class="dg2">
       <div class="hero wfc rise">
         <i class="au"></i>
-        <div class="tt in rel"><h2>Сколько было и сколько стало</h2><span class="hm">{ruDate(O.from)} — {ruDate(O.to)} · счета в гривне</span></div>
+        <div class="tt in rel"><h2>Сколько было и сколько стало</h2><span class="hm">{ruDate(O.from)} — {ruDate(O.to)} · счета в гривне, без переводов между ними</span></div>
         <div class="wf">
           {#each wf.bars as w, i (w.n)}
             <div>
