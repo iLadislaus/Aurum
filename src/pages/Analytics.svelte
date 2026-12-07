@@ -5,9 +5,11 @@
   import Icon from '../lib/Icon.svelte';
   import { dr } from '../desk/drill.svelte.js';
   import AnSummary from '../desk/AnSummary.svelte';
+  import AnPivot from '../desk/AnPivot.svelte';
   import { loadReportData } from '../lib/analytics.js';
   import { buildReport, periodOf, dayKey, ymOf, FULL, ruDate, daysIn } from '../lib/report.js';
-  import { osv, dds, pivot, monthsOf, PIVOT_ROWS, PIVOT_WHAT } from '../lib/books.js';
+  import { osv, dds, monthsOf } from '../lib/books.js';
+  import { cubeSheet, readCfg } from '../lib/cube.js';
   import { booksFile, booksName } from '../lib/booksXlsx.js';
   import { giveFile } from '../lib/download.js';
   import { anGo } from '../lib/analytics.svelte.js';
@@ -26,7 +28,6 @@
   let pick = $state({ m: nowYm, q: Math.floor(nowYm / 12) * 4 + Math.floor((nowYm % 12) / 3), y: Math.floor(nowYm / 12) });
   let from = $state(today.slice(0, 8) + '01'), to = $state(today);
   let avg = $state(true); // план-факт за несколько месяцев: суммы или в среднем за месяц
-  let what = $state('exp'), by = $state('cat'), heat = $state(true);
   let xl = $state('');
 
   async function load() {
@@ -54,7 +55,6 @@
   const months = $derived(monthsOf(period));
   const O = $derived(raw ? osv(raw, period, today) : null);
   const D = $derived(raw ? dds(raw, months, today) : null);
-  const P = $derived(raw ? pivot(raw, months, what, by, 14) : null);
   const R = $derived(raw && (tab === 'plan' || tab === 'sum' || tab === 'osv') ? buildReport(raw, period) : null);
   const plan = $derived(R?.plan);
   // план-факт: делитель для «в среднем за месяц» (по месяцам, где у категории был план)
@@ -77,7 +77,6 @@
       saved: pr.reduce((t, x) => t + Math.max(0, x.left), 0), over: pr.reduce((t, x) => t + Math.max(0, -x.left), 0),
       off: rows.filter((x) => !x.plan).reduce((t, x) => t + x.fact, 0) + (on ? 0 : pr.reduce((t, x) => t + x.extra, 0)) };
   });
-  const pivotOps = (e) => e.ops.flat();
   // сколько периода прошло (для риски «сегодня»), только если период идёт сейчас
   const pace = $derived(today >= period.from && today <= period.to ? Math.round((daysIn(period.from, today) / daysIn(period.from, period.to)) * 100) : null);
   const daysLeft = $derived(today >= period.from && today <= period.to ? daysIn(today, period.to) : 0);
@@ -89,21 +88,6 @@
   const cur = (c) => ({ UAH: '₴', USD: '$', EUR: '€' })[c] ?? c;
   const open = (title, ops, signedList = false) => { if (ops?.length) dr.drill = { title, ops, signed: signedList }; };
 
-  // тепловая карта: чем больше сумма в ячейке, тем ярче золото
-  const heatBg = (v) => (heat && P?.max > 0 && v > 0 ? `rgba(226, 178, 80, ${(0.07 + 0.5 * (v / P.max)).toFixed(3)})` : 'transparent');
-  // структура по месяцам для графика сводной: каждая колонка = 100% месяца
-  const stack = $derived.by(() => {
-    if (!P) return [];
-    const lead = P.rows.filter((r) => !r.rest).slice(0, 6);
-    return months.map((m, i) => {
-      const tot = P.totals[i];
-      const segs = lead.map((r, k) => ({ name: r.name, v: r.values[i], c: COL[k] }));
-      const rest = tot - segs.reduce((s, x) => s + x.v, 0);
-      if (rest > 0.5) segs.push({ name: 'Остальное', v: rest, c: COL[6] });
-      return { label: m.label, tot, segs: segs.filter((x) => x.v > 0).map((x) => ({ ...x, p: tot > 0 ? (x.v / tot) * 100 : 0 })) };
-    });
-  });
-  const legend = $derived(P ? [...P.rows.filter((r) => !r.rest).slice(0, 6).map((r, k) => ({ name: r.name, c: COL[k] })), ...(P.rows.length > 6 ? [{ name: 'Остальное', c: COL[6] }] : [])] : []);
   // счета и остатки: мост «было → пришло → ушло → стало» и переводы между своими счетами
   const GC = { card: '#E8C277', env: '#B8862C', debt: '#FF8A7E', fx: '#7ED08A' };
   const wf = $derived.by(() => {
@@ -140,7 +124,7 @@
     if (!raw || xl === 'busy') return;
     xl = 'busy';
     try {
-      const bytes = booksFile({ period, osv: O, dds: D, pivot: pivot(raw, months, what, by), plan: buildReport(raw, period).plan, whatName: PIVOT_WHAT.find((x) => x[0] === what)[1], byName: PIVOT_ROWS.find((x) => x[0] === by)[1] });
+      const bytes = booksFile({ period, osv: O, dds: D, pivot: cubeSheet(raw, period, months, readCfg().cur), plan: buildReport(raw, period).plan });
       await giveFile(bytes, booksName(period), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       xl = 'done';
     } catch { xl = 'fail'; }
@@ -266,36 +250,7 @@
       <div class="g mx sum" style:--n={months.length}><span>Остаток на конец</span>{#each D.closing as v, i (i)}<span>{money(v)}</span>{/each}<b>{money(D.closing.at(-1))}</b></div>
     </div>
   {:else if tab === 'pivot'}
-    <div class="cfg lux">
-      <label><span>Что считаем</span><div class="kinds">{#each PIVOT_WHAT as [k, t] (k)}<button class:on={what === k} onclick={() => (what = k)}>{t}</button>{/each}</div></label>
-      <label><span>Строки</span><div class="kinds">{#each PIVOT_ROWS as [k, t] (k)}<button class:on={by === k} onclick={() => (by = k)}>{t}</button>{/each}</div></label>
-      <label class="ck"><input type="checkbox" bind:checked={heat} /> Тепловая карта</label>
-    </div>
-    <div class="tb">
-      <div class="tt"><h2>{PIVOT_WHAT.find((x) => x[0] === what)[1]}: {PIVOT_ROWS.find((x) => x[0] === by)[1].toLowerCase()} × месяц, ₴</h2><span>клик по сумме или строке покажет операции, а в них можно править</span></div>
-      <div class="g pv th" style:--n={months.length}><span>{PIVOT_ROWS.find((x) => x[0] === by)[1]}</span>{#each months as m (m.ym)}<span>{m.label}</span>{/each}<span>Итого</span><span>Доля</span></div>
-      {#each P.rows as e (e.key)}
-        <div class="g pv rw" style:--n={months.length}>
-          <button class="nm" title="Все операции: {e.name}" onclick={() => open(`${e.name} · ${span}`, pivotOps(e))}><i class="ic"><Icon name={e.icon} size={14} /></i>{e.name}</button>
-          {#each e.values as v, i (i)}<button class="cell" style:background={heatBg(v)} disabled={!v} onclick={() => open(`${e.name} · ${months[i].label}`, e.ops[i])}>{v ? fmt(v, 0) : '–'}</button>{/each}
-          <button class="tl" disabled={!e.total} onclick={() => open(`${e.name} · ${span}`, pivotOps(e))}>{fmt(e.total, 0)}</button><span class="mu">{e.share}%</span>
-        </div>
-      {:else}
-        <p class="msg">За эти месяцы {what === 'exp' ? 'расходов' : 'доходов'} нет</p>
-      {/each}
-      <div class="g pv tot" style:--n={months.length}><span>Итого</span>{#each P.totals as v, i (i)}<button disabled={!v} onclick={() => open(`${PIVOT_WHAT.find((x) => x[0] === what)[1]} · ${months[i].label}`, P.rows.flatMap((e) => e.ops[i]))}>{fmt(v, 0)}</button>{/each}<b>{fmt(P.grand, 0)}</b><span>100%</span></div>
-    </div>
-    {#if P.rows.length}
-      <div class="card lux">
-        <div class="tt in"><h2>Структура по месяцам</h2><span>каждый столбец = 100% месяца</span></div>
-        <div class="stk" style:--n={months.length}>
-          {#each stack as m (m.label)}
-            <div class="sc"><div class="st">{#each m.segs as s (s.name)}<i style:height="{s.p}%" style:background={s.c} title="{s.name}: {fmt(s.v, 0)} ₴"></i>{/each}</div><span>{m.label}</span><small>{fmt(m.tot, 0)}</small></div>
-          {/each}
-        </div>
-        <div class="lg">{#each legend as l (l.name)}<span><i style:background={l.c}></i>{l.name}</span>{/each}</div>
-      </div>
-    {/if}
+    <AnPivot {raw} {period} {months} {open} />
   {:else if tab === 'plan'}
     {#if !plan?.rows.length}
       <p class="msg">За {period.label.toLowerCase()} нет ни плана, ни расходов</p>
@@ -371,7 +326,6 @@
   .tabs, .kinds { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--fill); }
   .tabs { gap: 4px; padding: 4px; background: rgba(118, 118, 128, .2); box-shadow: inset 0 0 0 .5px rgba(232, 194, 119, .14); }
   .kinds button.on { color: #F4EEDD; background: rgba(255, 255, 255, .12); box-shadow: none; }
-  .cfg .kinds button.on { color: #1a150d; background: linear-gradient(180deg, #F6E3A1, #D9B24C); }
   .tabs button, .kinds button { height: 34px; padding: 0 14px; border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap; transition: color .2s, background .2s; }
   .tabs button { padding: 0 20px; }
   .th i.wide { font-style: normal; }
@@ -406,7 +360,6 @@
   .g > :first-child { text-align: left; }
   .osv { grid-template-columns: minmax(0, 1.6fr) repeat(3, 150px) 160px 170px; min-height: 48px; }
   .mx { grid-template-columns: minmax(190px, 1.5fr) repeat(var(--n), minmax(86px, 1fr)) minmax(100px, 1fr); min-width: calc(330px + var(--n) * 94px); }
-  .pv { grid-template-columns: minmax(200px, 1.6fr) repeat(var(--n), minmax(84px, 1fr)) minmax(100px, 1fr) 60px; min-width: calc(400px + var(--n) * 92px); }
   .pf { grid-template-columns: minmax(0, 1.4fr) repeat(3, 130px) minmax(240px, 1.3fr); min-height: 50px; }
   .th { min-height: 34px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #9A917B; }
   .rw { border-top: 1px solid rgba(255, 255, 255, .06); }
@@ -422,13 +375,6 @@
   .tot .neg, .rw .neg, .sum .neg { color: #FF8A7E; }
   .nm { display: flex; align-items: center; gap: 9px; }
   .nm em { margin-left: 8px; padding: 1px 8px; border-radius: 99px; font-size: 11px; font-style: normal; color: #E8C277; background: rgba(232, 194, 119, .14); }
-  .ic { width: 24px; height: 24px; flex: none; border-radius: 8px; display: grid; place-items: center; color: #F0CB82; background: rgba(240, 203, 130, .14); }
-  .cell { width: 100%; margin-right: 0 !important; }
-  .rw button.nm { width: 100%; margin: 0 0 0 -8px; text-align: left; }
-  .rw button.nm span, .rw button.nm { overflow: hidden; text-overflow: ellipsis; }
-  .rw button.tl { font-weight: 700; }
-  .tot button { height: 32px; padding: 0 8px; margin-right: -8px; border-radius: 8px; color: inherit; font: inherit; text-align: right; transition: box-shadow .15s; }
-  .tot button:not(:disabled):hover { box-shadow: inset 0 0 0 1px rgba(232, 194, 119, .55); color: #F6E3A1; cursor: pointer; }
   .ex { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
   .pb { flex: 1; max-width: 240px; height: 7px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
   .pb i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #F4DDA6, #D9A93F); }
@@ -436,28 +382,10 @@
   .ex small { width: 42px; font-size: 13px; text-align: right; }
   .ex small.neg { color: #FF8A7E; }
 
-  .card { padding: 16px 20px; }
-  .cfg { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; padding: 14px 20px; }
-  .cfg label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #9A917B; }
-  .cfg .kinds { background: rgba(118, 118, 128, .24); }
-  .cfg .kinds button { color: #cfc8b3; }
-  .cfg .kinds button.on { color: #1a150d; }
-  .cfg .ck { flex-direction: row; align-items: center; gap: 8px; height: 40px; font-size: 14px; color: #F4EEDD; margin-left: auto; }
-  .cfg .ck input { width: 17px; height: 17px; accent-color: #D9B24C; }
-  .stk { height: 210px; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 22px; }
-  .sc { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
-  .st { flex: 1; width: 100%; display: flex; flex-direction: column-reverse; gap: 2px; border-radius: 10px; overflow: hidden; background: rgba(255, 255, 255, .04); }
-  .st i { display: block; width: 100%; }
-  .sc span { font-size: 12px; color: #9A917B; }
-  .sc small { font-size: 11.5px; color: #cfc8b3; font-variant-numeric: tabular-nums; }
-  .lg { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 14px; font-size: 12.5px; color: #cfc8b3; }
-  .lg span { display: flex; align-items: center; gap: 6px; }
-  .lg i { width: 9px; height: 9px; border-radius: 3px; }
   /* окно поуже (ноутбук 13″): таблицы по месяцам компактнее, чтобы влезали без прокрутки */
   @media (max-width: 1279px) {
     .g { gap: 4px; padding: 0 14px; font-size: 12.5px; }
     .mx { grid-template-columns: minmax(124px, 1.3fr) repeat(var(--n), minmax(64px, 1fr)) minmax(76px, 1fr); min-width: calc(220px + var(--n) * 68px); }
-    .pv { grid-template-columns: minmax(130px, 1.4fr) repeat(var(--n), minmax(64px, 1fr)) minmax(76px, 1fr) 44px; min-width: calc(270px + var(--n) * 68px); }
     .pf { grid-template-columns: minmax(0, 1fr) repeat(3, 84px) minmax(160px, 1fr); }
     .th i.wide { display: none; }
     .tabs button { padding: 0 13px; }
