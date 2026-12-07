@@ -99,7 +99,7 @@ export async function loadHome() {
   const sc = new Map(), sp = new Map();
   for (const x of spl.data) { sc.set(x.transaction_id, (sc.get(x.transaction_id) ?? 0) + 1); if (!sp.has(x.transaction_id)) sp.set(x.transaction_id, []); sp.get(x.transaction_id).push({ category_id: x.category_id, amount: Number(x.amount) }); }
   const am = new Map(accs.data.map((x) => [x.id, x]));
-  const recent = latest.filter((t) => !isMarker(t)).slice(0, 5).map((t) => mapOp(t, catMap, am, sc, sp));
+  const recent = latest.filter((t) => !isMarker(t)).slice(0, 6).map((t) => mapOp(t, catMap, am, sc, sp));
   flagPaired(latest, recent);
 
   // нераспределённые операции за всё время: без категории или в категории Uncategorized

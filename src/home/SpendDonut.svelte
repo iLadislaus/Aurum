@@ -1,7 +1,7 @@
 <script>
   // Траты месяца по категориям (только на компьютере): кольцо и легенда, как в утверждённом макете
   import { fmt } from '../lib/format.js';
-  let { top = [], shown } = $props();
+  let { top = [], shown, compact = false } = $props();
   const COL = ['#F6E3A1', '#E8C277', '#C99A3C', '#9C7420', '#5a4a2a'];
   const total = $derived(top.reduce((s, x) => s + x.v, 0));
   const segs = $derived.by(() => {
@@ -12,7 +12,7 @@
   const lead = $derived(segs[hov >= 0 ? hov : 0]);
 </script>
 
-<div class="cd" class:in={shown}>
+<div class="cd" class:in={shown} class:cp={compact}>
   {#if !segs.length}
     <p class="em">В этом месяце трат пока нет</p>
   {:else}
@@ -52,4 +52,10 @@
   .li span { flex: 1; min-width: 0; color: #cfc8b3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .em { margin: 0; color: #9A917B; font-size: 14px; }
+  /* компактный вид на Главной: кольцо слева, легенда справа, без своей подложки */
+  .cp { flex-direction: row; justify-content: flex-start; gap: 16px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .cp .ring { width: 104px; height: 104px; }
+  .cp circle { stroke-width: 16; }
+  .cp .lg { align-self: center; flex: 1; min-width: 0; grid-template-columns: minmax(0, 1fr); row-gap: 6px; font-size: 12.5px; }
+  .cp .li i { width: 8px; height: 8px; }
 </style>

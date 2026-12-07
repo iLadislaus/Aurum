@@ -157,17 +157,15 @@
       {/each}
     </div>
 
-    <div class="sh rise" style="--i:4"><h2>Конверты</h2><span>{cash(d.envsTotal, 0)} · <button class="lnk" onclick={openDist}>Разложить</button></span></div>
+    <!-- конверты: плитки размером с валютные, кольцо — доля от всех конвертов; общая сумма в заголовке -->
+    <div class="sh2 rise" style="--i:4"><h2>Конверты <span class="gs">{cash(d.envsTotal, 0)}</span></h2><button class="lnk" onclick={openDist}>Разложить деньги</button></div>
     {#if envFull.length}
-      <div class="envs rise" style="--i:4">
+      <div class="g6 rise" style="--i:4">
         {#each envFull as e (e.id)}
-          <button class="lux env" onclick={() => openAcct({ id: e.id, name: e.name, kind: 'Конверт', balance: e.balance })} use:longpress={(el) => menuEnv(el, e)}>
-            <span class="er">
-              <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="17" fill="none" stroke="rgba(232,194,119,.18)" stroke-width="5" /><circle cx="22" cy="22" r="17" fill="none" stroke="#E8C277" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="{Math.max(2, (e.balance / envMax) * 100)} 100" transform="rotate(-90 22 22)" /></svg>
-              <span class="ei"><Icon name={e.icon || envIcon(e.name)} size={16} /></span>
-              <b>{e.name}</b>
-            </span>
-            <span class="eb"><b class:neg={e.balance < 0}>{cash(e.balance, 0)}</b><small>{d.envsTotal > 0 ? Math.round((e.balance / d.envsTotal) * 100) + '%' : ''}</small></span>
+          {@const sh = d.envsTotal > 0 ? Math.max(0, Math.round((e.balance / d.envsTotal) * 100)) : 0}
+          <button class="ev" onclick={() => openAcct({ id: e.id, name: e.name, kind: 'Конверт', balance: e.balance })} use:longpress={(el) => menuEnv(el, e)}>
+            <span class="top"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="rgba(232,194,119,.2)" stroke-width="3" /><circle class="ra" cx="12" cy="12" r="9.5" fill="none" stroke="#E8C277" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="{Math.max(3, sh)} 100" transform="rotate(-90 12 12)" /></svg><span class="tn">{e.name}</span></span>
+            <span><b class:neg={e.balance < 0}>{cash(e.balance, 0)}</b><small>{sh}% от конвертов</small></span>
           </button>
         {/each}
       </div>
@@ -177,45 +175,46 @@
     {#if envEmpty.length}
       <button class="tg2" onclick={() => (emptyOpen = !emptyOpen)}>{emptyOpen ? 'Скрыть пустые' : 'Показать пустые · ' + envEmpty.length}</button>
       {#if emptyOpen}
-        <div class="envs">
+        <div class="g6">
           {#each envEmpty as e (e.id)}
-            <button class="lux env dimmed" onclick={() => openAcct({ id: e.id, name: e.name, kind: 'Конверт', balance: e.balance })} use:longpress={(el) => menuEnv(el, e)}>
-              <span class="er"><span class="ei"><Icon name={e.icon || envIcon(e.name)} size={16} /></span><b>{e.name}</b></span>
-              <span class="eb"><b>{cash(e.balance, 0)}</b></span>
+            <button class="ev z" onclick={() => openAcct({ id: e.id, name: e.name, kind: 'Конверт', balance: e.balance })} use:longpress={(el) => menuEnv(el, e)}>
+              <span class="top"><span class="ei2"><Icon name={e.icon || envIcon(e.name)} size={14} /></span><span class="tn">{e.name}</span></span>
+              <span><b>{cash(e.balance, 0)}</b><small>пусто</small></span>
             </button>
           {/each}
         </div>
       {/if}
     {/if}
 
-    {#if debts.length || credits.length || d.foreign.length}
-      <div class="two">
-        {#if debts.length}
-          <div>
-            <div class="sh"><h2>Долги</h2><span class="neg">{cash(-debtSum, 0)}</span></div>
-            <div class="cd">{#each debts as x, i (x.id)}<AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} neg top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Долг', balance: x.balance })} onlong={(el) => menuDebt(el, x)} />{/each}</div>
-          </div>
-        {/if}
-        {#if credits.length}
-          <div>
-            <div class="sh"><h2>Мне должны</h2><span class="pos">{cash(creditSum, 0)}</span></div>
-            <div class="cd">{#each credits as x, i (x.id)}<AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} pos top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Мне должны', balance: x.balance })} onlong={(el) => menuCredit(el, x)} />{/each}</div>
-          </div>
-        {/if}
-        {#if d.foreign.length}
-          {@const fxSum = d.foreign.reduce((t, f) => t + (rates?.[f.currency] ? f.balance * rates[f.currency] : 0), 0)}
-          <div>
-            <div class="sh"><h2>Валютные счета</h2><span>{fxSum ? '≈ ' + cash(Math.round(fxSum), 0) : ''}</span></div>
-            <div class="cd">
-              {#each d.foreign as f, gi (f.currency)}
-                <div class="cap" class:t={gi > 0}><span>{f.currency === 'USD' ? 'Доллары' : f.currency === 'EUR' ? 'Евро' : f.currency}</span>{#if rates?.[f.currency]}<small>≈ {cash(Math.round(f.balance * rates[f.currency]), 0)}</small>{/if}</div>
-                {#each [...(f.list ?? [])].sort((x, y) => y.balance - x.balance || x.name.localeCompare(y.name)) as a, i (a.id)}
-                  <AccRow icon={a.icon && a.icon !== 'coin' ? a.icon : f.currency === 'EUR' ? 'euro' : 'dollar'} name={a.name} amount={cash(a.balance, 2, f.currency)} dim={Math.abs(a.balance) < 0.005} top={i > 0} onclick={() => openAcct({ id: a.id, name: a.name, kind: 'Валютный счёт · ' + (f.currency === 'USD' ? 'доллары' : f.currency === 'EUR' ? 'евро' : f.currency), balance: a.balance, currency: f.currency })} onlong={(el) => menuCash(el, { ...a, currency: f.currency }, 'fx')} />
-                {/each}
-              {/each}
-            </div>
-          </div>
-        {/if}
+    <!-- валютные счета: монеты — зелёные доллары, синие евро; пустые приглушены -->
+    {#if d.foreign.length}
+      {@const fxSum = d.foreign.reduce((t, f) => t + (rates?.[f.currency] ? f.balance * rates[f.currency] : 0), 0)}
+      {@const fxl = d.foreign.flatMap((f) => [...(f.list ?? [])].sort((x, y) => y.balance - x.balance || x.name.localeCompare(y.name)).map((a) => ({ ...a, cur: f.currency })))}
+      <div class="sh2 fxh rise" style="--i:5"><h2>Валютные счета</h2><div class="rate">{#each d.foreign as f (f.currency)}{#if rates?.[f.currency]}<span>{CUR[f.currency] ?? f.currency} {fmt(rates[f.currency], 2)} ₴</span>{/if}{/each}{#if fxSum}<span class="tot">≈ {cash(Math.round(fxSum), 0)}</span>{/if}</div></div>
+      <div class="g6 rise" style="--i:5">
+        {#each fxl as a (a.id)}
+          {@const z = Math.abs(a.balance) < 0.005}
+          <button class="fx" class:eu={a.cur === 'EUR'} class:z onclick={() => openAcct({ id: a.id, name: a.name, kind: 'Валютный счёт · ' + (a.cur === 'USD' ? 'доллары' : a.cur === 'EUR' ? 'евро' : a.cur), balance: a.balance, currency: a.cur })} use:longpress={(el) => menuCash(el, { ...a, currency: a.cur }, 'fx')}>
+            <span class="top"><span class="coin">{CUR[a.cur] ?? a.cur[0]}</span><span class="tn">{a.name}</span></span>
+            <span><b>{cash(a.balance, 2, a.cur)}</b><small>{z ? 'пусто' : rates?.[a.cur] ? '≈ ' + cash(Math.round(a.balance * rates[a.cur]), 0) : ''}</small></span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+
+    <!-- долги и займы: одна строка — слева «Я должен», справа «Мне должны», между ними соотношение -->
+    {#if debts.length || credits.length}
+      <div class="sh2 fxh rise" style="--i:6"><h2>Долги и займы</h2><span>итог <b class:neg={creditSum - debtSum < 0} class:pos={creditSum - debtSum > 0}>{creditSum - debtSum < 0 ? '−' : creditSum - debtSum > 0 ? '+' : ''}{cash(Math.abs(Math.round(creditSum - debtSum)), 0)}</b></span></div>
+      <div class="lux dbs rise" style="--i:6">
+        <div class="dl">
+          <span class="lb2"><i style:background="#FF8A7E"></i>Я должен</span><b class="neg">{debts.length ? '−' + cash(Math.round(debtSum), 0) : '0 ₴'}</b>
+          <span class="pps">{#each debts as x (x.id)}<button class="pp" title={x.small || x.name} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Долг', balance: x.balance })} use:longpress={(el) => menuDebt(el, x)}><span class="av">{x.name.trim()[0]?.toUpperCase()}</span>{x.name} <b class="neg">{x.amount}</b></button>{/each}</span>
+        </div>
+        <div class="scl"><i style:flex={Math.max(debtSum, 0.0001)} style:background="linear-gradient(90deg,#B4574A,#FF9F93)"></i><i style:flex={Math.max(creditSum, 0.0001)} style:background="linear-gradient(90deg,#9BE3A6,#3F9A57)"></i></div>
+        <div class="dl r">
+          <span class="pps">{#each credits as x (x.id)}<button class="pp" title={x.small || x.name} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Мне должны', balance: x.balance })} use:longpress={(el) => menuCredit(el, x)}><span class="av">{x.name.trim()[0]?.toUpperCase()}</span>{x.name} <b class="pos">{x.amount}</b></button>{/each}</span>
+          <b class="pos">{credits.length ? '+' + cash(Math.round(creditSum), 0) : '0 ₴'}</b><span class="lb2"><i style:background="#7ED08A"></i>Мне должны</span>
+        </div>
       </div>
     {/if}
   {:else}
@@ -371,6 +370,57 @@
   .er b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .eb { display: flex; align-items: baseline; justify-content: space-between; } .eb b { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; } .eb small { font-size: 12.5px; color: #9A917B; }
   .tg2 { margin-top: 10px; font-size: 14px; font-weight: 500; color: var(--gold); }
+  /* компьютер, макет «Счета v2»: конверты и валюта плитками по 6 в ряд, долги одной строкой */
+  .sh2 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 4px 10px; }
+  .sh2 h2 { margin: 0; font-size: 17px; font-weight: 600; white-space: nowrap; }
+  .sh2 .gs { font-size: 17px; color: #E8C277; margin-left: 8px; font-variant-numeric: tabular-nums; }
+  .sh2 > span { font-size: 13px; color: #9A917B; white-space: nowrap; } .sh2 > span b { font-size: 14px; }
+  .sh2 .lnk { font-size: 14px; color: #E8C277; }
+  .fxh { margin-top: 26px; }
+  .g6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  .ev, .fx { position: relative; height: 112px; border-radius: 20px; padding: 13px 15px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; color: #F4EEDD; overflow: hidden; min-width: 0; transition: transform .15s, box-shadow .2s; }
+  .ev { background: linear-gradient(160deg, #1d1810, #0b0b0b 70%); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.3), 0 12px 26px -18px rgba(232,194,119,.45); }
+  .ev:hover { box-shadow: inset 0 0 0 1px rgba(232,194,119,.6), 0 12px 26px -16px rgba(232,194,119,.55); transform: translateY(-2px); }
+  .ev.z { opacity: .55; }
+  .top { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; font-weight: 600; color: #e6dfca; }
+  .top svg { flex: none; }
+  .tn { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ei2 { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #E8C277; background: rgba(232,194,119,.14); }
+  .ev b, .fx b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ev small, .fx small { display: block; font-size: 12px; color: #9A917B; white-space: nowrap; }
+  .ra { animation: rdr 1.1s cubic-bezier(.2,.8,.2,1) .2s both; }
+  @keyframes rdr { from { stroke-dasharray: 0 100; } }
+  .fx { background: linear-gradient(160deg, #16201a, #0b0d0b 70%); box-shadow: inset 0 0 0 .5px rgba(126,208,138,.32), 0 12px 26px -18px rgba(126,208,138,.5); }
+  .fx.eu { background: linear-gradient(160deg, #141a24, #0b0b0d 70%); box-shadow: inset 0 0 0 .5px rgba(140,170,230,.32), 0 12px 26px -18px rgba(140,170,230,.45); }
+  .fx.z { opacity: .55; }
+  .fx:hover { transform: translateY(-2px); }
+  .fx::after { content: ""; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border-radius: 50%; background: radial-gradient(circle, rgba(126,208,138,.18), transparent 66%); pointer-events: none; }
+  .fx.eu::after { background: radial-gradient(circle, rgba(140,170,230,.18), transparent 66%); }
+  .coin { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #0e1a10; background: radial-gradient(circle at 35% 30%, #d8f5dc, #7ED08A 55%, #3F9A57); box-shadow: 0 0 10px rgba(126,208,138,.45); }
+  .eu .coin { color: #0e1220; background: radial-gradient(circle at 35% 30%, #e3ecff, #9DB6EA 55%, #5A75B8); box-shadow: 0 0 10px rgba(140,170,230,.45); }
+  .rate { display: flex; gap: 8px; align-items: center; }
+  .rate span { padding: 3px 10px; border-radius: 99px; font-size: 12px; background: rgba(255,255,255,.06); color: #cfc8b3; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rate .tot { color: #F4EEDD; }
+  .dbs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 220px) minmax(0, 1fr); align-items: center; gap: 22px; padding: 14px 22px; }
+  .dl { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .dl.r { justify-content: flex-end; }
+  .dl > b { font-size: 20px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .lb2 { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #9A917B; white-space: nowrap; }
+  .lb2 i { width: 7px; height: 7px; border-radius: 50%; }
+  .pps { display: flex; gap: 8px; min-width: 0; overflow: hidden; }
+  .pp { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 99px; background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.08); font-size: 13px; color: #F4EEDD; white-space: nowrap; transition: box-shadow .2s; }
+  .pp:hover { box-shadow: inset 0 0 0 .5px rgba(232,194,119,.6); }
+  .pp .av { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #1a150d; background: linear-gradient(160deg, #EBC77A, #B8862C); }
+  .pp b { font-size: 13px; }
+  .scl { height: 8px; display: flex; gap: 3px; }
+  .scl i { border-radius: 99px; transform-origin: center; animation: sgx 1s cubic-bezier(.2,.8,.2,1) .2s both; }
+  @keyframes sgx { from { transform: scaleX(0); } }
+  @media (max-width: 1279px) {
+    .g6 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .dbs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 22px; }
+    .scl { grid-column: 1 / -1; grid-row: 2; }
+    .dl .lb2 { display: none; }
+  }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 18px; align-items: start; }
   @media (max-width: 1279px) { .top2 .tb { flex-grow: 1.5; } .hm { font-size: 11.5px; } }
   @media (min-width: 1024px) {

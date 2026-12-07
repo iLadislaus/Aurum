@@ -9,7 +9,9 @@
   import { openCatPick } from '../lib/catpick.svelte.js';
   import { peek, refresh, put } from '../lib/cache.svelte.js';
   import { prefetchAll } from '../lib/prefetch.js';
-  import { fmt, cash } from '../lib/format.js';
+  import { fmt, cash, plural } from '../lib/format.js';
+  import { bd } from '../lib/budget.svelte.js';
+  import { monthKey } from '../lib/budget.js';
   import Icon from '../lib/Icon.svelte';
   import OpAvatar from '../lib/OpAvatar.svelte';
   import { logoFor } from '../lib/brands.svelte.js';
@@ -133,13 +135,37 @@
     let days = [...by].sort((a, b) => (a[0] < b[0] ? -1 : 1));
     if (days.length > 62) { const m = new Map(); for (const [k, o] of days) { const mk = k.slice(0, 7), x = m.get(mk) ?? { i: 0, e: 0 }; x.i += o.i; x.e += o.e; m.set(mk, x); } days = [...m]; }
     let ci = 0, ce = 0;
-    const pts = days.map(([, o]) => { ci += o.i; ce += o.e; return [ci, ce]; });
+    const pts = days.map(([, o]) => { ci += o.i; ce += o.e; return [ci, ce, ci - ce]; });
+    // плавная линия накопления в рамке 300×48 и заливка под ней; конец линии — для пульсирующей точки
     const line = (j) => {
-      if (pts.length < 2) return '';
-      const hi = Math.max(1, ...pts.map((p) => p[j]));
-      return pts.map((p, i) => `${i ? 'L' : 'M'}${((i / (pts.length - 1)) * 200).toFixed(1)} ${(36 - (p[j] / hi) * 32).toFixed(1)}`).join('');
+      const v = pts.map((p) => p[j]);
+      if (v.length < 2 || v.every((x) => x === 0)) return null;
+      const lo = Math.min(0, ...v), hi = Math.max(0, ...v), rg = hi - lo || 1;
+      const xy = v.map((x, i) => [(i / (v.length - 1)) * 300, 44 - ((x - lo) / rg) * 40]);
+      let d = `M${xy[0][0].toFixed(1)} ${xy[0][1].toFixed(1)}`;
+      for (let i = 1; i < xy.length; i++) { const [x0, y0] = xy[i - 1], [x1, y1] = xy[i], mx = (x0 + x1) / 2; d += ` C${mx.toFixed(1)} ${y0.toFixed(1)} ${mx.toFixed(1)} ${y1.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`; }
+      return { d, area: d + ' L300 48 L0 48 Z', y: xy[xy.length - 1][1] };
     };
-    return { inc: line(0), exp: line(1) };
+    return { inc: line(0), exp: line(1), net: line(2), n: { i: found.filter((t) => t.action === 'INCOME' && !t.foreign).length, e: found.filter((t) => t.action === 'EXPENSE' && !t.foreign).length } };
+  });
+  // компьютер: подписи-капсулы в шапке — ожидаемый доход из плана бюджета и сравнение расходов с прошлым месяцем
+  const MDAT = ['январю', 'февралю', 'марту', 'апрелю', 'маю', 'июню', 'июлю', 'августу', 'сентябрю', 'октябрю', 'ноябрю', 'декабрю'];
+  const nowYM = new Date().getFullYear() * 12 + new Date().getMonth();
+  let kchips = $derived.by(() => {
+    if (!view.desktop || per.mode !== 'month') return { inc: '', exp: '' };
+    const b = bd[monthKey(per.y, per.m)];
+    let inc = '';
+    if (b) { const l = b.cats.filter((c) => c.income); const want = Math.max(0, l.reduce((s, c) => s + c.plan, 0) - l.reduce((s, c) => s + c.fact, 0)); if (want > 0) inc = `ожидается ${fmt(want)} ₴`; }
+    let exp = '';
+    const ms = peek('home')?.months, ym = per.y * 12 + per.m, idx = ms ? ms.length - 1 - (nowYM - ym) : -1;
+    if (ms && idx >= 1 && idx < ms.length && ms[idx - 1].expense > 0) { const pc = Math.round((tot.exp / ms[idx - 1].expense - 1) * 100); exp = `${pc > 0 ? '+' : pc < 0 ? '−' : ''}${Math.abs(pc)}% к ${MDAT[(ym - 1) % 12]}`; }
+    return { inc, exp, up: exp.startsWith('+') };
+  });
+  // дней периода, прошедших на сегодня: для «… ₴ в день»
+  let pdays = $derived.by(() => {
+    if (per.mode !== 'month') return 0;
+    const ym = per.y * 12 + per.m, dim = new Date(per.y, per.m + 1, 0).getDate();
+    return ym < nowYM ? dim : ym === nowYM ? new Date().getDate() : 0;
   });
   // на компьютере счета, категории, сумму и вид показывают кнопки фильтров, поэтому их ярлыки не дублируем
   const shownCaps = $derived(view.desktop ? caps.filter((c) => /^[mrf]/.test(c.id) || (c.id[0] === 't' && !typeSeg)) : caps);
@@ -350,12 +376,41 @@
   </div>
 
   {#if view.desktop && data}
-    <div class="kpi rise">
-      <div class="kc"><span class="kl">Доходы</span><b class="kv pos">+{fmt(tot.inc, 0)}<small>₴</small></b>{#if spark?.inc}<svg viewBox="0 0 200 40" preserveAspectRatio="none"><path d={spark.inc} stroke="#7ED08A" /></svg>{/if}</div>
-      <div class="kc"><span class="kl">Расходы</span><b class="kv">{tot.exp ? '−' : ''}{fmt(tot.exp, 0)}<small>₴</small></b>{#if spark?.exp}<svg viewBox="0 0 200 40" preserveAspectRatio="none"><path d={spark.exp} stroke="#FF8A7E" /></svg>{/if}</div>
-      <div class="kc hero"><i class="au"></i><span class="kl"><span class="dot"></span>Накоплено</span><b class="kv gt" class:ng={tot.net < 0}>{tot.net >= 0 ? '+' : '−'}{fmt(Math.abs(tot.net), 0)}<small>₴</small></b>
-        <div class="kb"><i style:width="{tot.inc > 0 ? Math.max(0, Math.min(100, (tot.net / tot.inc) * 100)) : 0}%"></i></div>
-        <span class="ks">{tot.inc > 0 ? (tot.net >= 0 ? Math.round((tot.net / tot.inc) * 100) + '% дохода' : 'расходы больше доходов') : 'доходов за период нет'}</span></div>
+    <!-- шапка по макету «Операции v2»: одна карточка, три колонки, мини-графики накопления рисуются при появлении -->
+    {#snippet kspark(sp, col, id)}
+      <div class="spk">
+        {#if sp}
+          {#key sp.d}
+            <svg viewBox="0 0 300 48" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color={col} stop-opacity=".35" /><stop offset="1" stop-color={col} stop-opacity="0" /></linearGradient></defs>
+              <path class="fade" d={sp.area} fill="url(#{id})" /><path class="draw" pathLength="1" d={sp.d} fill="none" stroke={col} />
+            </svg>
+            <i class="end" style:top="{sp.y}px" style:background={col} style:box-shadow="0 0 10px {col}"></i>
+          {/key}
+        {:else}
+          <svg viewBox="0 0 300 48" preserveAspectRatio="none" aria-hidden="true"><path d="M0 44 L300 44" fill="none" stroke={col} stroke-dasharray="4 5" opacity=".6" /></svg>
+        {/if}
+      </div>
+    {/snippet}
+    <div class="kp3 rise">
+      <div class="kp">
+        <div class="kt"><span><i style:background="#7ED08A"></i>Доходы</span>{#if kchips.inc}<em class="cg">{kchips.inc}</em>{:else if !tot.inc}<em class="cg cr">доходов пока нет</em>{/if}</div>
+        {#key key}<div class="kv pos">+{fmt(tot.inc, 0)}<small>₴</small></div>{/key}
+        {@render kspark(spark?.inc, '#7ED08A', 'kgi')}
+        <div class="kc2">{spark?.n.i ? `${spark.n.i} ${plural(spark.n.i, 'поступление', 'поступления', 'поступлений')}` : 'поступлений за период нет'}</div>
+      </div>
+      <div class="kp">
+        <div class="kt"><span><i style:background="#E8C277"></i>Расходы</span>{#if kchips.exp}<em class="cg" class:cw={!kchips.up} class:cr={kchips.up}>{kchips.exp}</em>{/if}</div>
+        {#key key}<div class="kv">{tot.exp ? '−' : ''}{fmt(tot.exp, 0)}<small>₴</small></div>{/key}
+        {@render kspark(spark?.exp, '#E8C277', 'kge')}
+        <div class="kc2">{spark?.n.e ?? 0} {plural(spark?.n.e ?? 0, 'операция', 'операции', 'операций')}{pdays ? ` · ${fmt(tot.exp / pdays, 0)} ₴ в день` : ''}</div>
+      </div>
+      <div class="kp">
+        <div class="kt"><span><i style:background={tot.net < 0 ? '#FF8A7E' : '#F6E3A1'}></i>Накоплено</span>{#if tot.inc > 0 && tot.net >= 0}<em class="cg">{Math.round((tot.net / tot.inc) * 100)}% дохода</em>{:else if tot.inc > 0}<em class="cg cr">расходы больше доходов</em>{:else if tot.exp > 0}<em class="cg cr">доходов пока нет</em>{/if}</div>
+        {#key key}<div class="kv" class:neg={tot.net < 0} class:gt={tot.net >= 0}>{tot.net >= 0 ? '+' : '−'}{fmt(Math.abs(tot.net), 0)}<small>₴</small></div>{/key}
+        {@render kspark(spark?.net, tot.net < 0 ? '#FF8A7E' : '#F6E3A1', 'kgn')}
+        <div class="kc2">доходы минус расходы<span class="wd">{` · ${periodFull.toLowerCase()}`}</span></div>
+      </div>
     </div>
   {/if}
 
@@ -426,7 +481,7 @@
       {/if}
       <div class="tb" role="table" aria-label="Операции">
         <div class="row th" role="row">
-          <span class="ck"><input type="checkbox" checked={allSel} indeterminate={sel.size > 0 && !allSel} onchange={toggleAll} aria-label="Выбрать все" title="⌘/Ctrl+A" /></span>
+          <span class="ck"><input type="checkbox" checked={allSel} indeterminate={sel.size > 0 && !allSel} onchange={toggleAll} aria-label="Выбрать все" title="⌘/Ctrl+A" /><svg viewBox="0 0 12 12" aria-hidden="true"><path pathLength="1" d="M2.5 6.3 L5 8.6 L9.6 3.6" /></svg><b></b></span>
           {#each COLS as [k, label] (k)}
             <button class="so" class:on={sort.k === k} class:r={k === 'amount'} onclick={() => sortBy(k)}>{label}{#if sort.k === k}<i>{sort.dir < 0 ? '↓' : '↑'}</i>{/if}</button>
           {/each}
@@ -436,7 +491,7 @@
           {#if g.title}<div class="row day" role="row"><span></span><span>{g.title}</span><span></span><span></span><b class="r">{g.sum ? (g.sum > 0 ? '+' : '−') + cash(Math.abs(g.sum), 0) : ''}</b></div>{/if}
           {#each g.items as t (t.id)}
             <div class="row ro" class:sel={sel.has(t.id)} class:un={t.uncat} role="row" tabindex="0" use:longpress={(el) => menuOp(el, t)} onclick={(e) => rowClick(e, t)} onkeydown={(e) => { if (e.key === 'Enter') openOp(t, key); else if (e.key === ' ') { e.preventDefault(); pickRow(t, e); } }}>
-              <span class="ck"><input type="checkbox" checked={sel.has(t.id)} onclick={(e) => { e.stopPropagation(); pickRow(t, e); }} aria-label="Выбрать" /></span>
+              <span class="ck"><input type="checkbox" checked={sel.has(t.id)} onclick={(e) => { e.stopPropagation(); pickRow(t, e); }} aria-label="Выбрать" /><svg viewBox="0 0 12 12" aria-hidden="true"><path pathLength="1" d="M2.5 6.3 L5 8.6 L9.6 3.6" /></svg><b></b></span>
               <span class="nc">{#if t.uncat}<span class="q">?</span>{:else}<OpAvatar icon={t.icon} size={34} name={t.splits ? '' : t.name} />{/if}<span class="nm"><b>{t.name}</b><small>{sort.k === 'date' ? hm(t.date) : dm(t.date) + ', ' + hm(t.date)}{t.mono ? ' · банк' : ''}</small></span></span>
               <span class="cc"><span class="tag" class:un={t.uncat}>{t.cat}</span></span>
               <span class="ac">{t.acc}</span>
@@ -573,26 +628,33 @@
   .tseg { display: inline-flex; padding: 3px; border-radius: 12px; background: rgba(118,118,128,.24); margin-right: 4px; }
   .tseg button { padding: 7px 16px; border-radius: 9px; font-size: 14px; color: #F4EEDD; }
   .tseg button.on { background: #636366; font-weight: 600; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
-  .kpi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 4px 0 18px; }
-  .kc { position: relative; overflow: hidden; display: flex; flex-direction: column; padding: 16px 18px; border-radius: 26px; color: #F4EEDD;
+  /* шапка: одна карточка, три колонки с мини-графиками */
+  .kp3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 4px 0 16px; border-radius: 26px; color: #F4EEDD; overflow: hidden;
     background: linear-gradient(170deg, #16130B 0%, #0B0B0C 58%, #070708 100%); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.24), 0 18px 40px rgba(184,134,44,.07); }
-  .kc.hero { background: radial-gradient(120% 140% at 85% 0%, #2b2310, #101010 62%); box-shadow: 0 0 0 .5px rgba(232,194,119,.45), 0 14px 30px -16px rgba(232,194,119,.35), inset 0 1px 0 rgba(255,232,160,.35); }
-  .kc .au { position: absolute; right: -40px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(244,190,90,.3), rgba(244,190,90,0) 66%); pointer-events: none; }
-  .kl { position: relative; display: flex; align-items: center; gap: 7px; font-size: 13px; color: #9A917B; }
-  .kc.hero .kl { color: #a99366; font-size: 12px; }
-  .kl .dot { width: 6px; height: 6px; border-radius: 50%; background: #E8C277; }
-  .kv { position: relative; font-size: 28px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; margin-top: 2px; }
-  .kv small { font-size: .5em; color: #E8C277; margin-left: .08em; }
-  .kv.pos { color: #7ED08A; }
+  .kp { position: relative; min-width: 0; padding: 16px 22px 14px; }
+  .kp + .kp { border-left: .5px solid rgba(232,194,119,.16); }
+  .kt { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: #9A917B; }
+  .kt span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .kt span i { width: 7px; height: 7px; border-radius: 50%; }
+  .cg { font-style: normal; font-size: 11.5px; padding: 2px 9px; border-radius: 99px; background: rgba(126,208,138,.1); color: #9BE3A6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .cg.cw { background: rgba(232,194,119,.12); color: #F2D27F; }
+  .cg.cr { background: rgba(255,138,126,.1); color: #FF9F93; }
+  .kv { margin-top: 4px; font-size: 30px; font-weight: 700; letter-spacing: -.025em; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; animation: kup .7s cubic-bezier(.2,.8,.2,1) both; }
+  .kv small { font-size: .5em; margin-left: 2px; opacity: .85; }
+  .kv.pos { color: #7ED08A; } .kv.neg { color: #FF8A7E; }
   .kv.gt { background: linear-gradient(100deg, #B8892B 0%, #F6E3A1 45%, #FFF6D6 60%, #E8C277 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .kv.gt small { -webkit-text-fill-color: #E8C277; }
-  .kv.ng { background: none; color: #FF8A7E; }
-  .kc svg { width: 100%; height: 40px; margin-top: auto; padding-top: 6px; display: block; overflow: visible; }
-  .kc svg path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-  .kb { position: relative; height: 8px; margin-top: auto; border-radius: 99px; background: rgba(232,194,119,.14); overflow: hidden; }
-  .kc.hero .kb { margin-top: 14px; }
-  .kb i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #F4DDA6, #D9A93F); transition: width .8s; }
-  .ks { position: relative; margin-top: 6px; font-size: 12.5px; color: #a99366; }
+  @keyframes kup { from { opacity: 0; transform: translateY(6px); } }
+  .spk { position: relative; margin-top: 8px; height: 48px; }
+  .spk svg { display: block; width: 100%; height: 48px; overflow: visible; }
+  .spk path { stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .spk .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: kdr 1.6s cubic-bezier(.3,.7,.2,1) .3s forwards; }
+  @keyframes kdr { to { stroke-dashoffset: 0; } }
+  .spk .fade { animation: kfd 1.2s ease .5s both; }
+  @keyframes kfd { from { opacity: 0; } }
+  .spk .end { position: absolute; left: 100%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; animation: kpp 2.2s ease-out 1.6s infinite; }
+  @keyframes kpp { 0% { transform: scale(1); } 50% { transform: scale(1.6); opacity: .6; } 100% { transform: scale(1); } }
+  .kc2 { margin-top: 6px; font-size: 12px; color: #7D7560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (prefers-reduced-motion: reduce) { .spk .draw { animation: none; stroke-dashoffset: 0; } .spk .end, .kv { animation: none; } }
   .srow { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 4px; }
   .srow { margin-bottom: 12px; flex-wrap: wrap; } .srow .sg { flex: 1 1 320px; min-width: 0; margin-bottom: 0; }
   .srow .sg label { height: 38px; border-radius: 12px; background: rgba(118,118,128,.24); }
@@ -604,7 +666,7 @@
   @media (max-width: 1279px) {
     .tseg button { padding: 7px 11px; }
     .db .btn { padding: 0 13px; }
-    .kv { font-size: 24px; }
+    .kv { font-size: 24px; } .kp { padding: 14px 16px 12px; } .wd { display: none; }
   }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: 19px; font-size: 14px; font-weight: 600; color: var(--text); background: var(--fill); white-space: nowrap; transition: background .2s, box-shadow .2s; }
   .btn:hover { box-shadow: inset 0 0 0 1px rgba(214, 164, 62, .55); }
@@ -627,8 +689,24 @@
   .so.r { justify-content: flex-end; }
   .so i { font-style: normal; }
   .reset { display: block; width: 100%; padding: 8px 20px; text-align: left; font-size: 12.5px; color: var(--gold); background: var(--gold-soft); }
-  .ck { display: grid; place-items: center; }
-  .ck input { width: 17px; height: 17px; margin: 0; accent-color: #D9B24C; cursor: pointer; }
+  /* круглые галочки: золотое кольцо, при наведении свечение, выбранная — золотая «жемчужина» с дорисовкой галочки */
+  .ck { position: relative; display: grid; place-items: center; }
+  .ck input { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 0; border-radius: 50%; cursor: pointer; outline: 0;
+    box-shadow: inset 0 0 0 1.5px rgba(232,194,119,.42); background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.08), rgba(255,255,255,0) 60%); transition: box-shadow .2s, background .2s; }
+  .ck input:hover, .ck input:focus-visible { box-shadow: inset 0 0 0 1.5px rgba(246,227,161,.9), 0 0 0 4px rgba(232,194,119,.12), 0 0 14px rgba(232,194,119,.35); }
+  .ck input:checked { background: radial-gradient(circle at 35% 28%, #FFF6D6, #F2D27F 35%, #C99A3C 75%, #9C7420);
+    box-shadow: 0 0 0 1px rgba(255,236,170,.6), 0 3px 10px -2px rgba(232,194,119,.75), inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 3px rgba(110,70,10,.35); }
+  .ck input:indeterminate { background: linear-gradient(180deg, #F6E3A1, #C99A3C); box-shadow: 0 0 0 1px rgba(255,236,170,.5), 0 3px 10px -3px rgba(232,194,119,.7); }
+  .ck svg { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; pointer-events: none; fill: none; stroke: #2a1d06; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+  .ck svg path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .ck input:checked + svg { opacity: 1; }
+  .ck input:checked + svg path { animation: ckdr .45s cubic-bezier(.3,.7,.2,1) .05s forwards; }
+  @keyframes ckdr { to { stroke-dashoffset: 0; } }
+  .ck b { position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; pointer-events: none; border: 1.5px solid rgba(246,227,161,.6); opacity: 0; }
+  .ck input:checked ~ b { animation: ckpop .9s cubic-bezier(.2,.8,.2,1); }
+  @keyframes ckpop { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+  .ck input:indeterminate ~ b { opacity: 1; animation: none; width: 10px; height: 2.5px; margin: -1.25px 0 0 -5px; border: 0; border-radius: 2px; background: #2a1d06; }
+  @media (prefers-reduced-motion: reduce) { .ck input:checked + svg path { animation: none; stroke-dashoffset: 0; } .ck input:checked ~ b { animation: none; } }
   .day { padding-top: 16px; padding-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--gold); text-transform: uppercase; letter-spacing: .03em; }
   .day .r { text-align: right; }
   .day b { text-transform: none; letter-spacing: 0; color: var(--muted); font-weight: 600; }
@@ -636,7 +714,7 @@
   .day + .row.ro { border-top: 0; }
   .row.ro:hover { background: rgba(232, 194, 119, .06); }
   .row.ro:focus-visible { box-shadow: inset 0 0 0 1.5px rgba(232, 194, 119, .6); }
-  .row.ro.sel { background: rgba(232, 194, 119, .13); }
+  .row.ro.sel { background: linear-gradient(90deg, rgba(232,194,119,.13), rgba(232,194,119,.04)); box-shadow: inset 3px 0 0 #E8C277; }
   .row.ro.un { background: rgba(229, 88, 77, .06); }
   .nc { display: flex; align-items: center; gap: 12px; }
   .nc .q { width: 34px; height: 34px; }

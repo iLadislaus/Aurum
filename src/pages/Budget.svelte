@@ -8,7 +8,7 @@
   import { bg, bd, co, openCats, openPlan, openDist, openCatOps } from '../lib/budget.svelte.js';
   import { peek } from '../lib/cache.svelte.js';
   import { loadBudgetMonth, monthKey } from '../lib/budget.js';
-  import { fmt } from '../lib/format.js';
+  import { fmt, plural } from '../lib/format.js';
   import { view } from '../lib/desktop.svelte.js';
   import PlanPage from '../desk/PlanPage.svelte';
   import DistPage from '../desk/DistPage.svelte';
@@ -72,27 +72,119 @@
   // для компьютера: исполнение плана по группам и график «план и факт»
   const pctOf = (f, p) => (p > 0 ? Math.round((f / p) * 100) : 0);
   const worst = $derived([...mand, ...opt].filter((c) => c.fact > c.plan).sort((a, b) => (b.fact - b.plan) - (a.fact - a.plan))[0]);
-  const pf = $derived.by(() => {
-    const l = [...mand, ...opt].sort((a, b) => b.plan - a.plan).slice(0, 10);
-    const top = Math.max(1, ...l.map((c) => Math.max(c.plan, c.fact)));
-    return l.map((c) => ({ c, p: (c.plan / top) * 100, f: Math.max(1.5, (c.fact / top) * 100), over: c.fact > c.plan }));
-  });
+  // компьютер: исполнение плана (процент, прошедшая доля месяца) и две группы для двойного кольца
+  const P = $derived(pctOf(spent, planned));
+  const TP = $derived(Math.round(T * 100));
+  const gs = $derived([['Обязательные', mand, '#F6E3A1', 50], ['Необязательные', opt, '#D9A542', 36]].map(([n, l, col, r]) => { const f = sum(l, 'fact'), p = sum(l, 'plan'), q = pctOf(f, p); return { n, col, r, f, p, q, over: f > p, fast: f <= p && ym === cur && q > TP + 10 }; }));
   const incGroups = $derived(['Аванс', 'Зарплата', 'Другое'].map((g, i) => { const l = inc.filter((c) => c.grp === g); return { g, l, plan: sum(l, 'plan'), got: sum(l, 'fact'), free: d?.free[i] ?? 0 }; }).filter((x) => x.l.length));
 </script>
 
 {#if view.desktop && bg.plan}<PlanPage />
 {:else if view.desktop && bg.dist}<DistPage />
 {:else if view.desktop && bg.cats}<CatsPage />
+{:else if view.desktop}
+<!-- компьютер: по утверждённому макету «Бюджет v2» — одна таблица вместо двух списков и графика -->
+<section>
+  <div class="head rise">
+    <div class="ht"><div class="eb">{MON[ym % 12]} {Math.floor(ym / 12)}{#if ym === cur}{` · ${left === 1 ? 'остался' : 'осталось'} ${left} ${plural(left, 'день', 'дня', 'дней')}`}{/if}</div><h1 class="large-title">Бюджет</h1></div>
+    <div class="dk">
+      <button class="btn gold" onclick={openPlan}><Icon name="chart" size={16} />План</button>
+      <button class="btn" onclick={openCats}><Icon name="tag" size={16} />Категории</button>
+      <button class="btn" onclick={openDist}><Icon name="swap" size={16} />Разложить{#if badge > 0}<span class="bd2">{fmt(badge)}</span>{/if}</button>
+      <div class="pk">
+        <button class="mp" class:o={pick} onclick={() => (pick = !pick)}>{MON[ym % 12]} {Math.floor(ym / 12)}<Icon name="chevron" size={14} /></button>
+        <div class="pop" class:o={pick}>{#each months as m (m)}<button class:on={m === ym} onclick={() => { bg.ym = m; pick = false; }}>{MON[m % 12]} {Math.floor(m / 12)}{#if m === cur}<small>сейчас</small>{/if}</button>{/each}<button class="own" onclick={() => { pick = false; anGo.plan = true; go('analytics'); }}>Свой период<small>в аналитике</small></button></div>
+      </div>
+    </div>
+  </div>
+
+  {#if !d}
+    {#if err}<p class="er">{err}</p>{:else}<Skeleton count={10} />{/if}
+  {:else}
+        <div class="dg">
+      <div class="cd c7 hero rise">
+        <i class="au"></i>
+        <div class="cap"><span class="dot"></span>Бюджет · потрачено</div>
+        <div class="bvl"><div class="v">{fmt(spent)}<small>₴</small></div><span class="mu">из {fmt(planned)} ₴ · {P}%</span></div>
+        <div class="bar0"><i class:ov={spent > planned} style:width="{planned ? Math.min(100, spent / planned * 100) : 0}%"></i>{#if ym === cur}<em style:left="{T * 100}%"></em><span class:rt={T > .8} class:lf={T < .12} style:left="{T * 100}%">сегодня · {TP}% месяца</span>{/if}</div>
+        {#if spent > planned}<div class="pn neg">Перерасход {fmt(spent - planned)} ₴: потрачено больше, чем запланировано на месяц</div>
+        {:else if ym === cur && P > TP + 3}<div class="pn warn">Чуть быстрее плана: потрачено {P}% бюджета, а прошло {TP}% месяца</div>
+        {:else if ym === cur}<div class="pn pos">В графике: потрачено {P}% бюджета, прошло {TP}% месяца</div>
+        {:else}<div class="pn mu">Исполнено {P}% плана</div>{/if}
+        <div class="st3"><div><span>Можно в день</span><b>{left && ym >= cur ? '≈ ' + fmt(perDay) + ' ₴' : '—'}</b></div><div><span>Осталось по плану</span><b>{fmt(Math.max(0, planned - spent))} ₴</b></div><div><span>Вне плана</span><b class:neg={sum(out, 'fact') > 0}>{fmt(sum(out, 'fact'))} ₴</b></div></div>
+      </div>
+      <div class="lux c5 ex rise" style="--i:1">
+        <div class="lt"><h3>Исполнение плана</h3><b class="gt">{P}%</b></div>
+        <div class="dn">
+          <svg width="132" height="132" viewBox="0 0 120 120" aria-hidden="true">
+            {#each gs as g (g.n)}
+              <circle cx="60" cy="60" r={g.r} fill="none" stroke={g.col} stroke-opacity=".14" stroke-width="10" />
+              <circle class="arc" cx="60" cy="60" r={g.r} fill="none" stroke={g.over ? '#FF8A7E' : g.col} stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="{Math.min(100, g.q)} 100" transform="rotate(-90 60 60)" />
+            {/each}
+            {#if ym === cur}<line x1="60" y1="4" x2="60" y2="18" stroke="#F4EEDD" stroke-width="2" stroke-linecap="round" transform="rotate({T * 360} 60 60)" />{/if}
+          </svg>
+          <div class="lgd">
+            {#each gs as g (g.n)}
+              <div class="lr"><i style:background={g.col}></i><span>{g.n}</span><b class:neg={g.over} class:warn={g.fast}>{g.q}%</b><small>{fmt(g.f)} из {fmt(g.p)} ₴{g.over ? ' · перерасход' : g.fast ? ' · быстрее плана' : ''}</small></div>
+            {/each}
+          </div>
+        </div>
+        {#if worst}
+          <button class="al" onclick={() => openCatOps(worst, ym)}><b class="neg">!</b><span>{worst.name}: перерасход</span><b class="neg">{fmt(worst.fact - worst.plan)} ₴</b></button>
+        {:else}
+          <div class="al ok"><b>✓</b><span>Перерасхода по категориям нет</span></div>
+        {/if}
+      </div>
+
+      {#snippet trow(c)}{@const x = info(c)}
+        <button class="tr rw" onclick={() => openCatOps(c, ym)}>
+          <span class="nm"><span class="ci"><Icon name={c.icon} size={16} /></span><span class="nt2"><b>{c.name}</b>{#if x.cap}{@const k = x.cap.indexOf(' · по ')}<small class={x.tone}>{k > 0 ? x.cap.slice(0, k) : x.cap}{#if k > 0}<span class="wd">{x.cap.slice(k)}</span>{/if}</small>{/if}</span></span>
+          <span class="bl"><i class={x.tone === 'o' ? 'o' : x.tone === 'w' ? 'f' : ''} style:width="{x.w}%"></i>{#each x.ticks.filter((t) => t.f !== undefined) as t}<u style:left="{t.at}%"></u>{/each}{#if ym === cur}<em style:left="{T * 100}%"></em>{/if}</span>
+          <span>{fmt(c.fact)} ₴</span><span class="mu">{fmt(c.plan)} ₴</span>
+          <span class:neg={c.fact > c.plan} class:pos={c.fact === 0}>{c.fact > c.plan ? '−' + fmt(c.fact - c.plan) : fmt(c.plan - c.fact)} ₴</span>
+        </button>
+      {/snippet}
+      {#snippet tgrp(h, l)}
+        {#if l.length}
+          <div class="tr gp"><span>{h}</span><span></span><span>{fmt(sum(l, 'fact'))} ₴</span><span>{fmt(sum(l, 'plan'))} ₴</span><span class:neg={sum(l, 'fact') > sum(l, 'plan')}>{fmt(Math.abs(sum(l, 'plan') - sum(l, 'fact')))} ₴</span></div>
+          {#each l as c (c.id)}{@render trow(c)}{/each}
+        {/if}
+      {/snippet}
+      <div class="lux c12 ct rise" style="--i:2">
+        <div class="tr th"><span>Категория</span><span>План и факт{#if ym === cur}<span class="wd">{' · черта — сегодня'}</span>{/if}</span><span>Потрачено</span><span>План</span><span>Осталось</span></div>
+        {@render tgrp('Обязательные', mand)}
+        {@render tgrp('Необязательные', opt)}
+        {#if out.length}
+          <div class="tr gp ob"><span>Вне плана</span><span></span><span>{fmt(sum(out, 'fact'))} ₴</span><span>—</span><span></span></div>
+          {#each out as c (c.id)}
+            <button class="tr rw" onclick={() => openCatOps(c, ym)}>
+              <span class="nm"><span class="ci re"><Icon name={c.icon} size={16} /></span><span class="nt2"><b>{c.name}</b><small>{c.debt ? 'погашение долга' : 'без плана'}</small></span></span>
+              <span></span><span class="neg">{fmt(c.fact)} ₴</span><span class="mu">—</span><span></span>
+            </button>
+          {/each}
+        {/if}
+      </div>
+
+      <div class="ih c12"><h3>Доходы</h3><span class="mu">получено {fmt(sum(inc, 'fact'))} из {fmt(sum(inc, 'plan'))} ₴</span></div>
+      {#each incGroups as x, i (x.g)}
+        {@const q = x.plan > 0 ? Math.min(100, x.got / x.plan * 100) : x.got > 0 ? 100 : 0}
+        <button class="lux inc rise" class:hl={ym === cur && x.free > 0} style:grid-column="span {12 / incGroups.length}" style="--i:{3 + i}" onclick={openDist}>
+          <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" fill="none" stroke="rgba(126,208,138,.18)" stroke-width="5" /><circle class="arc" cx="22" cy="22" r="18" fill="none" stroke="#7ED08A" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="{q} 100" transform="rotate(-90 22 22)" /></svg>
+          <span class="iw">
+            <span class="il">{x.g}</span>
+            {#if x.got > 0 && x.got >= x.plan}<span class="iv"><b class="pos">✓ {fmt(x.got)} ₴</b> <span class="mu wd">получено</span></span>
+            {:else if x.got > 0}<span class="iv"><b>{fmt(x.got)} ₴</b> <span class="mu">из {fmt(x.plan)}</span></span>
+            {:else}<span class="iv"><b>{fmt(x.plan)} ₴</b> <span class="mu">ожидается</span></span>{/if}
+            <small class:gd={ym === cur && x.free > 0}>{ym === cur && x.free > 0 ? 'свободно ' + fmt(x.free) + ' ₴ →' : x.l.map((c) => c.name).slice(0, 3).join(', ')}</small>
+          </span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+</section>
 {:else}
 <Screen title="Бюджет">
   <div class="hd">
-    {#if view.desktop && d}
-      <div class="dk">
-        <button class="btn gold" onclick={openPlan}><Icon name="chart" size={16} />План</button>
-        <button class="btn" onclick={openCats}><Icon name="tag" size={16} />Категории</button>
-        <button class="btn" onclick={openDist}><Icon name="swap" size={16} />Разложить{#if badge > 0}<span class="bd2">{fmt(badge)}</span>{/if}</button>
-      </div>
-    {/if}
     <button class="mp" class:o={pick} onclick={() => (pick = !pick)}>{MON[ym % 12]} {Math.floor(ym / 12)}<Icon name="chevron" size={14} /></button>
     <div class="pop" class:o={pick}>{#each months as m (m)}<button class:on={m === ym} onclick={() => { bg.ym = m; pick = false; }}>{MON[m % 12]} {Math.floor(m / 12)}{#if m === cur}<small>сейчас</small>{/if}</button>{/each}<button class="own" onclick={() => { pick = false; anGo.plan = true; go('analytics'); }}>Свой период<small>в аналитике</small></button></div>
   </div>
@@ -112,66 +204,6 @@
 
   {#if !d}
     {#if err}<p class="er">{err}</p>{:else}<Skeleton count={10} />{/if}
-  {:else if view.desktop}
-    <!-- компьютер: сетка по утверждённому макету -->
-    <div class="dg">
-      <div class="cd c7 rise">
-        <i class="au"></i>
-        <div class="cap"><span class="dot"></span>Бюджет · потрачено</div>
-        <div class="big"><div class="v">{fmt(spent)}<small>₴</small></div><div class="of">{#if spent > planned}<b>перерасход {fmt(spent - planned)} ₴</b>{/if}из {fmt(planned)} ₴</div></div>
-        <div class="trk"><i class:ov={spent > planned} style:width="{planned ? Math.min(100, spent / planned * 100) : 0}%"></i><s style:left="{T * 100}%"></s></div>
-        <div class="nt">Черта — сегодня: прошло {Math.round(T * 100)}% месяца, потрачено {pctOf(spent, planned)}% плана</div>
-        <div class="kp"><span>Можно в день<b>{left && ym >= cur ? '≈ ' + fmt(perDay) + ' ₴' : '—'}</b></span><span>Осталось<b>{left} дн.</b></span><span>Вне плана<b class:neg={sum(out, 'fact') > 0}>{fmt(sum(out, 'fact'))} ₴</b></span></div>
-      </div>
-      <div class="lux c5 ex rise">
-        <div class="lt"><h3>Исполнение плана</h3><b class="gt">{pctOf(spent, planned)}%</b></div>
-        {#each [['Обязательные', mand, '#E8C277'], ['Необязательные', opt, '#F6C979']] as [n, l, col] (n)}
-          {@const f = sum(l, 'fact')}{@const p = sum(l, 'plan')}
-          <div class="eg">
-            <div class="er2"><i style:background={col}></i><span class="en">{n}</span><span class="es">{fmt(f)} из {fmt(p)} ₴</span><b class:neg={f > p}>{pctOf(f, p)}%</b></div>
-            <div class="eb"><i class:o={f > p} class:w={f <= p && pctOf(f, p) > 85} style:width="{p ? Math.min(100, f / p * 100) : 0}%"></i><s style:left="{T * 100}%"></s></div>
-          </div>
-        {/each}
-        {#if worst}
-          <button class="al" onclick={() => openCatOps(worst, ym)}><b class="neg">!</b><span>{worst.name}: перерасход</span><b class="neg">{fmt(worst.fact - worst.plan)} ₴</b></button>
-        {:else}
-          <div class="al ok"><b>✓</b><span>Перерасхода по категориям нет</span></div>
-        {/if}
-      </div>
-      {#if pf.length}
-        <div class="lux c12 rise">
-          <div class="lt"><h3>План и факт по категориям</h3><span class="lg"><i class="pl"></i>план <i class="fa"></i>факт</span></div>
-          <div class="pfc">
-            {#each pf as x (x.c.id)}
-              <button class="pb" onclick={() => openCatOps(x.c, ym)} title="{x.c.name}: {fmt(x.c.fact)} из {fmt(x.c.plan)} ₴">
-                <div class="pbars"><i class="pl" style:height="{x.p}%"></i><i class="fa" class:o={x.over} style:height="{x.f}%"></i></div>
-                <span>{x.c.name.length > 12 ? x.c.name.split(' ')[0] : x.c.name}</span>
-              </button>
-            {/each}
-          </div>
-        </div>
-      {/if}
-      <div class="c6">{@render group('Обязательные', mand)}</div>
-      <div class="c6">{@render group('Необязательные', opt)}</div>
-      {#if out.length}
-        <div class="c12">
-          <h2>Вне плана<span><b>{fmt(sum(out, 'fact'))}</b> ₴</span></h2>
-          <div class="grp" class:cols={out.length > 1}>{#each out as c (c.id)}<button class="r" onclick={() => openCatOps(c, ym)}><div class="ic re"><Icon name={c.icon} size={17} /></div><div class="m"><b>{c.name}</b><small>{c.debt ? 'погашение долга' : 'без плана'}</small></div><div class="rt o">−{fmt(c.fact)} ₴</div></button>{/each}</div>
-        </div>
-      {/if}
-      <div class="c12">
-        <h2>Доходы<span><b>{fmt(sum(inc, 'fact'))}</b> из {fmt(sum(inc, 'plan'))} ₴</span></h2>
-        <div class="inc" style:grid-template-columns="repeat({incGroups.length || 1}, minmax(0, 1fr))">
-          {#each incGroups as x (x.g)}
-            <button class="lux ic2" class:hl={ym === cur && x.free > 0} onclick={openDist}>
-              <span class="il">{x.g}</span>
-              {#if x.got > 0 && x.got >= x.plan}<b class="iv pos">✓ {fmt(x.got)} ₴</b>{:else if x.got > 0}<b class="iv">{fmt(x.got)} ₴ <small>из {fmt(x.plan)}</small></b>{:else}<b class="iv mu">{fmt(x.plan)} ₴ <small>ожидается</small></b>{/if}
-              <span class="is" class:gd={ym === cur && x.free > 0}>{ym === cur && x.free > 0 ? 'не распределено ' + fmt(x.free) + ' ₴ →' : x.l.map((c) => c.name).slice(0, 3).join(', ')}</span>
-            </button>
-          {/each}
-        </div>
-      </div>
-    </div>
   {:else}
     <div class="cd">
       <i class="au"></i>
@@ -248,56 +280,96 @@
   .rt.o { color: var(--neg); } .ok { color: var(--pos); } .mu { color: var(--muted); font-weight: 400; }
   .er { text-align: center; color: var(--neg); }
   /* компьютер */
-  .dk { display: flex; gap: 10px; margin-right: 10px; }
-  .btn { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 15px; border-radius: 17px; font-size: 14px; font-weight: 500;
+  .head { display: flex; align-items: flex-end; gap: 10px; padding: 0 4px 14px; }
+  .ht { flex: 1; min-width: 0; }
+  .eb { font-size: 12.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #E8C277; white-space: nowrap; }
+  .dk { display: flex; align-items: center; gap: 10px; }
+  .pk { position: relative; }
+  .pk .mp { height: 38px; padding: 0 16px; border-radius: 19px; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.25); color: #F4EEDD; font-weight: 500; }
+  .pk .mp :global(svg) { color: #E8C277; }
+  .pk .pop { background: #15120C; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 16px 40px rgba(0,0,0,.6), inset 0 0 0 .5px rgba(232,194,119,.3); }
+  .btn { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: 19px; font-size: 14px; font-weight: 500;
     background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.25); color: #F4EEDD; white-space: nowrap; }
   .btn :global(svg) { color: #E8C277; }
   .btn.gold { background: linear-gradient(180deg, #F6E3A1, #D9B24C); color: #1a150d; font-weight: 700; box-shadow: 0 6px 20px -6px rgba(232,194,119,.6), inset 0 1px 0 rgba(255,255,255,.6); }
   .btn.gold :global(svg) { color: #1a150d; }
   .bd2 { padding: 1px 8px; border-radius: 10px; background: #FF8A7E; color: #1a0d0b; font-size: 12px; font-weight: 700; }
-  .dg { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
-  .c5 { grid-column: span 5; } .c6 { grid-column: span 6; min-width: 0; } .c7 { grid-column: span 7; } .c12 { grid-column: 1 / -1; min-width: 0; }
-  .dg .cd { padding: 18px 20px; display: flex; flex-direction: column; }
-  .dg .v { font-size: 42px; }
-  .dg .trk { height: 12px; margin-top: 6px; } .dg .trk s { top: -5px; bottom: -5px; }
-  .nt { position: relative; margin-top: 10px; font-size: 12.5px; color: #a99366; }
-  .dg .kp { margin-top: auto; padding-top: 12px; } .dg .cd .kp { margin-top: 18px; }
-  .neg { color: #FF8A7E !important; } .pos { color: #7ED08A; } .gd { color: #E8C277 !important; }
-  .lux { position: relative; border-radius: 26px; padding: 18px 20px; color: #F4EEDD; background: linear-gradient(170deg, #16130B 0%, #0B0B0C 58%, #070708 100%); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.24), 0 18px 40px rgba(184,134,44,.07); }
-  .lt { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+  .dg { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: stretch; color: #F4EEDD; }
+  .c5 { grid-column: span 5; min-width: 0; } .c7 { grid-column: span 7; min-width: 0; } .c12 { grid-column: 1 / -1; min-width: 0; }
+  .neg { color: #FF8A7E !important; } .pos { color: #7ED08A; } .warn { color: #F6C979; } .gd { color: #E8C277 !important; }
+  .dg .mu { color: #9A917B; }
+  .lux { position: relative; border-radius: 26px; padding: 18px 22px; color: #F4EEDD; background: linear-gradient(170deg, #16130B 0%, #0B0B0C 58%, #070708 100%); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.24), 0 18px 40px rgba(184,134,44,.07); }
+  @keyframes gx { from { transform: scaleX(0); } }
+  @keyframes dr { from { stroke-dasharray: 0 100; } }
+  .arc { animation: dr 1.2s cubic-bezier(.2,.8,.2,1) .2s both; }
+  /* герой: потрачено, полоса с чертой «сегодня», темп и три цифры */
+  .hero { padding: 18px 22px; display: flex; flex-direction: column; }
+  .bvl { position: relative; display: flex; align-items: baseline; gap: 12px; margin-top: 6px; }
+  .bvl .v { font-size: 42px; }
+  .bvl .mu { font-size: 14px; }
+  .bar0 { position: relative; height: 12px; border-radius: 99px; background: rgba(255,255,255,.07); margin-top: 32px; }
+  .bar0 i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, #B8892B, #F6E3A1); box-shadow: 0 0 14px rgba(232,194,119,.5); transform-origin: left; animation: gx 1.2s cubic-bezier(.2,.8,.2,1) .2s both; }
+  .bar0 i.ov { background: linear-gradient(90deg, #B4574A, #FF9F93); box-shadow: 0 0 14px rgba(255,138,126,.4); }
+  .bar0 em { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 2px; background: #F4EEDD; }
+  .bar0 span { position: absolute; top: -24px; transform: translateX(-50%); font-size: 11.5px; color: #F4EEDD; white-space: nowrap; }
+  .bar0 span.rt { transform: translateX(-100%); } .bar0 span.lf { transform: none; }
+  .pn { position: relative; margin-top: 12px; font-size: 13px; }
+  .st3 { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: auto -22px -18px; padding-top: 0; border-top: .5px solid rgba(232,194,119,.16); }
+  .hero .pn { margin-bottom: 16px; }
+  .st3 div { padding: 12px 22px; min-width: 0; } .st3 div + div { border-left: .5px solid rgba(232,194,119,.16); }
+  .st3 span { display: block; font-size: 12px; color: #9A917B; white-space: nowrap; } .st3 b { font-size: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* исполнение плана: двойное кольцо */
+  .lt { display: flex; align-items: baseline; gap: 10px; }
   .lt h3 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; }
-  .gt { font-size: 28px; font-weight: 700; background: linear-gradient(100deg, #B8892B 0%, #F6E3A1 45%, #FFF6D6 60%, #E8C277 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .ex { display: flex; flex-direction: column; gap: 16px; } .ex .lt { margin: 0; }
-  .er2 { display: flex; align-items: baseline; gap: 8px; font-size: 14px; white-space: nowrap; }
-  .er2 i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-  .en { flex: 1; color: #cfc8b3; } .es { font-size: 12.5px; color: #9A917B; } .er2 b { width: 44px; text-align: right; }
-  .eb { position: relative; height: 10px; margin-top: 8px; border-radius: 99px; background: rgba(232,194,119,.14); }
-  .eb i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #F4DDA6, #D9A93F); transition: width .8s; }
-  .eb i.w { background: linear-gradient(90deg, #F6C979, #E0913A); } .eb i.o { background: linear-gradient(90deg, #E27D6E, #B4574A); }
-  .eb s { position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 2px; background: rgba(244,238,221,.7); }
-  .al { margin-top: auto; display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 14px; background: rgba(255,138,126,.1); box-shadow: inset 0 0 0 .5px rgba(255,138,126,.35); font-size: 13px; white-space: nowrap; text-align: left; }
+  .gt { font-size: 26px; font-weight: 700; background: linear-gradient(100deg, #B8892B 0%, #F6E3A1 45%, #FFF6D6 60%, #E8C277 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .ex { display: flex; flex-direction: column; gap: 12px; }
+  .dn { display: flex; align-items: center; gap: 20px; }
+  .dn svg { flex: none; }
+  .lgd { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .lr { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; align-items: center; font-size: 14px; }
+  .lr i { width: 10px; height: 10px; border-radius: 50%; }
+  .lr span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #cfc8b3; }
+  .lr small { grid-column: 2 / -1; font-size: 12px; color: #7D7560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .al { margin-top: auto; display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 12px; background: rgba(255,138,126,.1); box-shadow: inset 0 0 0 .5px rgba(255,138,126,.35); font-size: 13px; white-space: nowrap; text-align: left; }
   .al span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #F4EEDD; }
-  .al.ok { background: rgba(126,208,138,.1); box-shadow: inset 0 0 0 .5px rgba(126,208,138,.35); } .al.ok b { color: #7ED08A; }
-  .lg { font-size: 12.5px; color: #9A917B; display: flex; align-items: center; gap: 6px; }
-  .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; } .lg i + i, .lg i.fa { margin-left: 8px; }
-  i.pl { background: rgba(232,194,119,.25); } i.fa { background: linear-gradient(180deg, #F6E3A1, #B8892B); } i.fa.o { background: linear-gradient(180deg, #FF8A7E, #B4574A); }
-  .pfc { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; height: 190px; }
-  .pb { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-  .pbars { flex: 1; width: 100%; display: flex; gap: 4px; align-items: flex-end; justify-content: center; }
-  .pbars i { width: 40%; max-width: 34px; border-radius: 6px 6px 3px 3px; }
-  .pb span { max-width: 100%; font-size: 12.5px; color: #9A917B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pb:hover span { color: #F4EEDD; }
-  .dg h2 { margin: 4px 6px 8px; }
-  .dg .grp { margin-bottom: 0; }
-  .grp.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .grp.cols .r:nth-child(2)::before { display: none; }
-  .inc { display: grid; gap: 14px; }
-  .ic2 { display: flex; flex-direction: column; gap: 6px; text-align: left; }
-  .ic2.hl { box-shadow: inset 0 0 0 1px rgba(232,194,119,.55), 0 18px 40px rgba(184,134,44,.07); }
-  .il { font-size: 13px; color: #9A917B; } .iv { font-size: 20px; font-weight: 700; } .iv small { font-size: 13px; font-weight: 400; color: #9A917B; } .is { font-size: 12.5px; color: #9A917B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .al.ok { background: rgba(48,209,88,.08); box-shadow: inset 0 0 0 .5px rgba(126,208,138,.35); } .al.ok b { color: #7ED08A; } .al.ok span { color: #cfe9d3; }
+  /* единая таблица категорий */
+  .ct { padding: 6px 0 8px; }
+  .tr { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr) 110px 110px 120px; align-items: center; gap: 16px; padding: 0 22px; min-height: 54px; width: 100%; text-align: left; }
+  .tr > :nth-child(n + 3) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tr.th { min-height: 40px; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #9A917B; }
+  .tr.th > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr.gp { min-height: 40px; font-size: 12.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #E8C277; border-top: .5px solid rgba(232,194,119,.22); background: rgba(232,194,119,.04); }
+  .tr.gp.ob { color: #FF8A7E; }
+  .tr.rw { border-top: .5px solid rgba(255,255,255,.06); transition: background .15s; }
+  .tr.rw:hover { background: rgba(232,194,119,.05); }
+  .nm { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .ci { width: 32px; height: 32px; border-radius: 10px; flex: none; display: grid; place-items: center; color: #F0CB82; background: rgba(240,203,130,.14); }
+  .ci.re { color: #FF8A7E; background: rgba(255,138,126,.12); }
+  .nt2 { min-width: 0; display: flex; flex-direction: column; }
+  .nt2 b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nt2 small { font-size: 12px; color: #7D7560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nt2 small.w { color: #F6C979; } .nt2 small.o { color: #FF8A7E; } .nt2 small.g { color: #7ED08A; }
+  .bl { position: relative; height: 10px; border-radius: 99px; background: rgba(255,255,255,.07); }
+  .bl i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, #C99A3C, #F6E3A1); transform-origin: left; animation: gx 1s cubic-bezier(.2,.8,.2,1) .3s both; }
+  .bl i.f { background: linear-gradient(90deg, #D98A3A, #F6C979); } .bl i.o { background: linear-gradient(90deg, #B4574A, #FF9F93); }
+  .bl em { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 2px; background: #F4EEDD; opacity: .7; }
+  .bl u { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(0,0,0,.6); }
+  /* доходы */
+  .ih { display: flex; align-items: baseline; gap: 12px; padding: 4px 4px 0; }
+  .ih h3 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; }
+  .ih .mu { font-size: 13px; }
+  .inc { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: center; min-width: 0; text-align: left; transition: box-shadow .2s; }
+  .inc:hover, .inc.hl { box-shadow: inset 0 0 0 1px rgba(232,194,119,.55), 0 18px 40px rgba(184,134,44,.07); }
+  .iw { display: flex; flex-direction: column; min-width: 0; }
+  .il { font-size: 13px; color: #9A917B; }
+  .iv { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .iv b { font-size: 20px; } .iv .mu { font-size: 13px; }
+  .iw small { font-size: 12px; color: #7D7560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (max-width: 1279px) {
-    .c5, .c7, .c6 { grid-column: 1 / -1; }
+    .c5, .c7 { grid-column: 1 / -1; }
     .dk { gap: 8px; } .dk .btn { padding: 0 13px; } .dk .btn :global(svg) { display: none; }
-    .pb:nth-child(n + 7) { display: none; }
+    .tr { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 84px 84px 90px; gap: 12px; padding: 0 18px; }
+    .wd { display: none; }
+    .inc { grid-template-columns: 38px minmax(0, 1fr); gap: 12px; padding: 16px 18px; } .inc svg { width: 38px; height: 38px; }
   }
 </style>
