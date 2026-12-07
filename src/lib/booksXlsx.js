@@ -25,7 +25,7 @@ function table(name, title, sub, head, rows, widths) {
   return s;
 }
 
-export function booksFile({ period, osv, dds, pivot, plan, whatName, byName }) {
+export function booksFile({ period, osv, dds, pivot, plan }) {
   const sheets = [];
   const span = `${ruDate(osv.from)} – ${ruDate(osv.to)}`;
   // ОСВ
@@ -47,10 +47,8 @@ export function booksFile({ period, osv, dds, pivot, plan, whatName, byName }) {
   d.push({ kind: 'total', cells: ['Чистый денежный поток', ...dds.net, dds.netTotal] });
   d.push({ kind: 'sub', cells: ['Остаток на конец', ...dds.closing, dds.closing.at(-1)] });
   sheets.push(table('ДДС', 'Движение денежных средств', 'по месяцам; остаток — деньги на гривневых счетах и в конвертах', ['Статья', ...m, 'Итого'], d, [240, ...m.map(() => 96), 110]));
-  // Сводная
-  const p = pivot.rows.map((e) => ({ cells: [e.name, ...e.values, e.total, e.share / 100], fmt: { [m.length + 2]: '0%' } }));
-  p.push({ kind: 'total', cells: ['Итого', ...pivot.totals, pivot.grand, 1], fmt: { [m.length + 2]: '0%' } });
-  sheets.push(table('Сводная', `Сводная: ${whatName.toLowerCase()} × месяц`, `строки — ${byName.toLowerCase()}`, [byName, ...m, 'Итого', 'Доля'], p, [240, ...m.map(() => 92), 110, 70]));
+  // Сводная — ровно как её собрали в конструкторе
+  if (pivot) sheets.push(table('Сводная', pivot.title, pivot.sub, pivot.head, pivot.rows, pivot.widths));
   // План-факт
   if (plan.rows.length) {
     const f = plan.rows.map((x) => ({ cells: [x.name, x.plan, x.fact, x.left, x.plan ? x.fact / x.plan : ''], fmt: { 4: '0%' }, color: { 3: x.left < 0 ? C.red : C.green } }));

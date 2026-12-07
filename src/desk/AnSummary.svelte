@@ -338,7 +338,8 @@
   .lux { background: linear-gradient(170deg, #16130B 0%, #0B0B0C 58%, #070708 100%); box-shadow: inset 0 0 0 .5px rgba(232, 194, 119, .24), 0 18px 40px rgba(184, 134, 44, .07); }
   .hero { padding: 22px; background: radial-gradient(120% 140% at 85% 0%, #2b2310, #101010 62%); box-shadow: 0 0 0 .5px rgba(232, 194, 119, .45), 0 14px 30px -16px rgba(232, 194, 119, .35), inset 0 1px 0 rgba(255, 232, 160, .35); }
   .hero::before, .hero::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; background: conic-gradient(from var(--a), transparent 0deg, transparent 250deg, rgba(232, 194, 119, .25) 300deg, rgba(255, 236, 170, .95) 345deg, transparent 360deg); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: svOrb 7s linear infinite; }
-  .hero::after { filter: blur(5px); opacity: .55; }
+  .hero::after { display: none; } /* размытая копия рамки перерисовывалась каждый кадр */
+  .hero { contain: paint; }
   @keyframes svOrb { to { --a: 360deg; } }
   .au { position: absolute; right: -40px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(244, 190, 90, .3), rgba(244, 190, 90, 0) 66%); animation: svBr 6s ease-in-out infinite; pointer-events: none; }
   @keyframes svBr { 50% { transform: scale(1.2); opacity: .6; } }
