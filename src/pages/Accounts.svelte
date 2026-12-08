@@ -98,10 +98,15 @@
     let line = '';
     pts.forEach((q, i) => { if (!i) line = `M${q[0]} ${q[1]}`; else { const a = pts[i - 1], mx = (a[0] + q[0]) / 2; line += `C${mx} ${a[1]} ${mx} ${q[1]} ${q[0]} ${q[1]}`; } });
     const first = out[0].v, ch = first ? ((d.total - first) / Math.abs(first)) * 100 : 0;
-    return { out, pts, line, area: `${line}L${pts.at(-1)[0]} ${H}L${pts[0][0]} ${H}Z`, W, H, ch };
+    // процент считается от баланса на конец первого месяца графика — так и подписываем
+    const from = 'с конца ' + (GEN[ms[0].label?.slice(0, 3).toLowerCase()] ?? ms[0].label);
+    return { out, pts, line, area: `${line}L${pts.at(-1)[0]} ${H}L${pts[0][0]} ${H}Z`, W, H, ch, from, first };
   });
   const envMax = $derived(Math.max(1, ...envFull.map((e) => e.balance)));
   const k = (v) => (Math.abs(v) >= 1000 ? (v / 1000).toFixed(0) + 'k' : String(Math.round(v)));
+  const GEN = { 'янв': 'января', 'фев': 'февраля', 'мар': 'марта', 'апр': 'апреля', 'май': 'мая', 'мая': 'мая', 'июн': 'июня', 'июл': 'июля', 'авг': 'августа', 'сен': 'сентября', 'окт': 'октября', 'ноя': 'ноября', 'дек': 'декабря' };
+  // рядом с логотипом monobank слово «Monobank» лишнее: «Monobank BLACK» → «Black» (название счёта в базе не меняется)
+  const cardName = (n) => (n.replace(/^\s*monobank\s*/i, '') || n).replace(/\p{Lu}{2,}/gu, (w) => w[0] + w.slice(1).toLowerCase());
 </script>
 
 <section>
@@ -130,7 +135,7 @@
       <div class="rise tb" style="--i:1"><BalanceDetail total={d.total} delta={d.delta} pct={d.pct} cardCash={d.cardCashTotal} envs={d.envsTotal} debt={debtSum} at={d.at} /></div>
       {#if hist}
         <div class="lux hc rise" style="--i:2">
-          <div class="lh"><h3>Баланс за полгода</h3><span class:neg={hist.ch < 0} class="gd">{hist.ch >= 0 ? '+' : '−'}{Math.abs(Math.round(hist.ch))}%</span></div>
+          <div class="lh"><h3>Баланс за полгода</h3><span class:neg={hist.ch < 0} class="gd" title="{k(hist.first)} → {k(d.total)}">{hist.ch >= 0 ? '+' : '−'}{Math.abs(Math.round(hist.ch))}%<small>{hist.from}</small></span></div>
           <svg viewBox="0 0 {hist.W} {hist.H}" preserveAspectRatio="none" aria-label="Баланс по месяцам" role="img">
             <defs><linearGradient id="abg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8C277" stop-opacity=".35" /><stop offset="1" stop-color="#E8C277" stop-opacity="0" /></linearGradient></defs>
             <path d={hist.area} fill="url(#abg)" />
@@ -141,11 +146,11 @@
       {/if}
     </div>
 
-    <div class="sh rise" style="--i:3"><h2>Карта и наличные</h2><span>{cash(d.cardCashTotal)}</span></div>
+    <div class="sh rise" style="--i:3"><h2>Карты и наличные</h2><span>{cash(d.cardCashTotal)}</span></div>
     <div class="tiles rise" style="--i:3">
       {#each d.cards as c (c.id)}
         <button class="tile mono" class:white={/white|біл|бел/i.test(c.name)} onclick={() => openAcct({ id: c.id, name: c.name, kind: 'Карта Monobank', balance: c.balance, limit: c.limit })} use:longpress={(el) => menuCard(el, c.id)}>
-          <span class="tt"><b>monobank</b><span>{c.name}</span></span>
+          <span class="tt"><b>monobank</b><span>{cardName(c.name)}</span></span>
           <span class="tb2">{#if c.limit > 0}<small>лимит {cash(c.limit, 0)}</small>{/if}<span class="mid" class:neg={c.balance < 0}>{fmt(c.balance, 0)}<small>₴</small></span></span>
         </button>
       {/each}
@@ -164,7 +169,7 @@
         {#each envFull as e (e.id)}
           {@const sh = d.envsTotal > 0 ? Math.max(0, Math.round((e.balance / d.envsTotal) * 100)) : 0}
           <button class="ev" onclick={() => openAcct({ id: e.id, name: e.name, kind: 'Конверт', balance: e.balance })} use:longpress={(el) => menuEnv(el, e)}>
-            <span class="top"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="rgba(232,194,119,.2)" stroke-width="3" /><circle class="ra" cx="12" cy="12" r="9.5" fill="none" stroke="#E8C277" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="{Math.max(3, sh)} 100" transform="rotate(-90 12 12)" /></svg><span class="tn">{e.name}</span></span>
+            <span class="top"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="rgba(232,194,119,.2)" stroke-width="3" /><circle class="ra" cx="12" cy="12" r="9.5" fill="none" stroke="#E8C277" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="{Math.max(3, sh)} 200" transform="rotate(-90 12 12)" /></svg><span class="tn">{e.name}</span></span>
             <span><b class:neg={e.balance < 0}>{cash(e.balance, 0)}</b><small>{sh}% от конвертов</small></span>
           </button>
         {/each}
@@ -222,7 +227,7 @@
 
     <div class="cols">
     <div class="blk">
-    <div class="sh rise" style="--i:2"><h2>Карта и наличные</h2><span>{cash(d.cardCashTotal)}</span></div>
+    <div class="sh rise" style="--i:2"><h2>Карты и наличные</h2><span>{cash(d.cardCashTotal)}</span></div>
     <div class="cd rise" style="--i:2">
       {#if d.cards.length}
         <AccRow icon="card" name="Monobank" sub="на всех картах" amount={cash(d.cardsTotal)} neg={d.cardsTotal < 0} top={false} onclick={toggleMono}>
@@ -345,6 +350,7 @@
   .top2 .tb { flex: 2 1 0; min-width: 0; } .top2 .tb > :global(*) { height: 100%; }
   .lux { position: relative; border-radius: 26px; color: #F4EEDD; background: linear-gradient(170deg, #16130B 0%, #0B0B0C 58%, #070708 100%); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.24), 0 18px 40px rgba(184,134,44,.07); }
   .hc { flex: 1 1 0; min-width: 0; padding: 18px 20px 14px; display: flex; flex-direction: column; }
+  .lh .gd small { margin-left: 5px; font-weight: 400; color: #9A917B; }
   .lh { display: flex; align-items: baseline; gap: 10px; } .lh h3 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; } .lh span { font-size: 13px; font-weight: 600; }
   .hc svg { flex: 1; width: 100%; min-height: 100px; margin-top: 10px; display: block; }
   .hm { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12.5px; color: #9A917B; } .hm .on { color: #F6E3A1; font-weight: 600; }
@@ -355,7 +361,8 @@
   .tile.mono.white { background: linear-gradient(135deg, #f4f4f6, #cfcfd4); color: #111; } .tile.mono.white .tt span, .tile.mono.white small { color: #555; } .tile.mono.white .mid small { color: #8A6212; }
   .tile.cashc { background: linear-gradient(135deg, #3a2f17, #16130B); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.4); }
   .tile:hover { box-shadow: inset 0 0 0 .5px rgba(255,255,255,.18), 0 0 0 1.5px rgba(232,194,119,.7), 0 10px 24px -10px rgba(232,194,119,.45); }
-  .tt { display: flex; justify-content: space-between; align-items: center; font-size: 13px; } .tt span { color: #9A917B; display: inline-flex; }
+  .tt { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; font-size: 13px; } .tt span { color: #9A917B; display: inline-flex; }
+  .tile.mono .tt { justify-content: flex-start; align-items: baseline; } .tile.mono .tt b { flex: none; } .tile.mono .tt span { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tb2 { display: flex; flex-direction: column; gap: 2px; } .tb2 small { font-size: 12.5px; color: #9A917B; }
   .mid { font-size: 28px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; } .mid small { font-size: .5em; color: #E8C277; margin-left: .1em; }
   .lnk { color: var(--gold); font-size: 13px; }
@@ -389,7 +396,8 @@
   .ev b, .fx b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .ev small, .fx small { display: block; font-size: 12px; color: #9A917B; white-space: nowrap; }
   .ra { animation: rdr 1.1s cubic-bezier(.2,.8,.2,1) .2s both; }
-  @keyframes rdr { from { stroke-dasharray: 0 100; } }
+  /* кольцо растёт через сдвиг штриха: анимация самого stroke-dasharray в Safari оставляла все кольца одинаковыми */
+  @keyframes rdr { from { stroke-dashoffset: 100; } }
   .fx { background: linear-gradient(160deg, #16201a, #0b0d0b 70%); box-shadow: inset 0 0 0 .5px rgba(126,208,138,.32), 0 12px 26px -18px rgba(126,208,138,.5); }
   .fx.eu { background: linear-gradient(160deg, #141a24, #0b0b0d 70%); box-shadow: inset 0 0 0 .5px rgba(140,170,230,.32), 0 12px 26px -18px rgba(140,170,230,.45); }
   .fx.z { opacity: .55; }

@@ -3,10 +3,14 @@
   import { fmt } from '../lib/format.js';
   let { top = [], shown, compact = false } = $props();
   const COL = ['#F6E3A1', '#E8C277', '#C99A3C', '#9C7420', '#5a4a2a'];
+  // компактное кольцо на Главной: различимые цвета (крем, золото, медь, розовое золото, бронза), чтобы легенду было легко сопоставить
+  const CP = ['#F6E3A1', '#E8B04A', '#C77B3A', '#E39A8A', '#8C7A4A'];
   const total = $derived(top.reduce((s, x) => s + x.v, 0));
   const segs = $derived.by(() => {
     let off = 0;
-    return top.map((x, i) => { const len = total ? (x.v / total) * 100 : 0, o = off; off += len; return { ...x, c: COL[i % COL.length], da: `${Math.max(0, len - 1.2)} ${100 - Math.max(0, len - 1.2)}`, off: -o, pct: Math.round(len) }; });
+    // в компактном виде концы скруглены, поэтому зазор шире (скругление съедает ~3.6 из 100)
+    const gap = compact ? (top.length > 1 ? 7 : 0) : 1.2, sh = compact && top.length > 1 ? 3.5 : 0;
+    return top.map((x, i) => { const len = total ? (x.v / total) * 100 : 0, o = off, l = Math.max(compact ? .5 : 0, len - gap); off += len; return { ...x, c: (compact ? CP : COL)[i % COL.length], da: `${l} ${100 - l}`, off: -(o + sh), pct: Math.round(len) }; });
   });
   let hov = $state(-1);
   const lead = $derived(segs[hov >= 0 ? hov : 0]);
@@ -17,19 +21,26 @@
     <p class="em">В этом месяце трат пока нет</p>
   {:else}
     <svg viewBox="0 0 120 120" class="ring" role="img" aria-label="Траты месяца по категориям">
+      {#if compact}<circle cx="60" cy="60" r="44" class="trk" /><circle cx="60" cy="60" r="35" class="core" />{/if}
       <g transform="rotate(-90 60 60)">
         {#each segs as s, i}
-          <circle cx="60" cy="60" r="46" pathLength="100" stroke={s.c} stroke-dasharray={s.da} stroke-dashoffset={s.off} class:dim={hov >= 0 && hov !== i}
+          <circle cx="60" cy="60" r={compact ? 44 : 46} pathLength="100" class="sg" stroke={s.c} stroke-dasharray={s.da} stroke-dashoffset={s.off} class:dim={hov >= 0 && hov !== i}
             role="presentation" onmouseenter={() => (hov = i)} onmouseleave={() => (hov = -1)} />
         {/each}
       </g>
+      {#if compact}
+        <!-- без крупных цифр в кольце: подпись, а при наведении — категория и её доля -->
+        <text x="60" y="57" text-anchor="middle" class="c1">{hov >= 0 ? lead.pct + '%' : 'ТОП-' + segs.length}</text>
+        <text x="60" y="70" text-anchor="middle" class="c2">{hov >= 0 ? (lead.name.length > 12 ? lead.name.slice(0, 11) + '…' : lead.name) : segs.length === 1 ? 'категория' : segs.length < 5 ? 'категории' : 'категорий'}</text>
+      {:else}
       <text x="60" y="55" text-anchor="middle" class="t1">{lead.name.length > 14 ? lead.name.slice(0, 13) + '…' : lead.name}</text>
       <text x="60" y="73" text-anchor="middle" class="t2">{lead.pct}%</text>
+      {/if}
     </svg>
     <div class="lg">
       {#each segs as s, i}
         <div class="li" class:dim={hov >= 0 && hov !== i} role="presentation" onmouseenter={() => (hov = i)} onmouseleave={() => (hov = -1)}>
-          <i style:background={s.c}></i><span>{s.name}</span><b>{fmt(s.v)}</b>
+          <i style:background={s.c}></i><span>{s.name}</span>{#if compact}<em>{s.pct}%</em>{/if}<b>{fmt(s.v)}</b>
         </div>
       {/each}
     </div>
@@ -52,10 +63,16 @@
   .li span { flex: 1; min-width: 0; color: #cfc8b3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .em { margin: 0; color: #9A917B; font-size: 14px; }
-  /* компактный вид на Главной: кольцо слева, легенда справа, без своей подложки */
-  .cp { flex-direction: row; justify-content: flex-start; gap: 16px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
-  .cp .ring { width: 104px; height: 104px; }
-  .cp circle { stroke-width: 16; }
-  .cp .lg { align-self: center; flex: 1; min-width: 0; grid-template-columns: minmax(0, 1fr); row-gap: 6px; font-size: 12.5px; }
+  /* компактный вид на Главной (макет «Главная — исправления»): тонкое кольцо сверху, легенда во всю ширину под ним */
+  .cp { justify-content: flex-start; gap: 14px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .cp .ring { width: 136px; height: 136px; }
+  .cp .sg { stroke-width: 10; stroke-linecap: round; }
+  .cp .trk { fill: none; stroke: rgba(232,194,119,.08); stroke-width: 10; }
+  .cp .core { fill: #15120b; stroke: rgba(232,194,119,.18); stroke-width: .6; }
+  .c1 { fill: #9A917B; font-size: 8.5px; letter-spacing: .08em; }
+  .c2 { fill: #E8C277; font-size: 9.5px; font-weight: 600; }
+  .cp .lg { align-self: stretch; grid-template-columns: minmax(0, 1fr); row-gap: 7px; font-size: 12.5px; }
   .cp .li i { width: 8px; height: 8px; }
+  .li em { font-style: normal; width: 34px; text-align: right; color: #7D7560; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .cp .li b { min-width: 48px; text-align: right; }
 </style>

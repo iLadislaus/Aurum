@@ -5,12 +5,12 @@
   let stamp = $derived(actualLabel(at));
   const parts = (v) => { const s = fmt(Math.abs(v), 2), i = s.lastIndexOf(','); return [s.slice(0, i), s.slice(i)]; };
   let sp = $derived(parts(total));
-  let all = $derived(Math.max(0, cardCash) + Math.max(0, envs) + Math.abs(debt));
+  // долги в общий баланс не входят, поэтому доли считаем только от карт и конвертов, а долги показываем отдельной строкой
+  let all = $derived(Math.max(0, cardCash) + Math.max(0, envs));
   const share = (v) => (all > 0 ? Math.max(0, v) / all : 0);
   let segs = $derived([
     { k: 'c', label: 'Карты и наличные', v: cardCash, p: share(cardCash) },
-    { k: 'e', label: 'Конверты', v: envs, p: share(envs) },
-    ...(debt ? [{ k: 'd', label: 'Долги', v: -Math.abs(debt), p: share(Math.abs(debt)) }] : [])
+    { k: 'e', label: 'Конверты', v: envs, p: share(envs) }
   ]);
   const pc = (p) => (p > 0 && p < 0.01 ? '<1' : Math.round(p * 100)) + '%';
 </script>
@@ -25,6 +25,9 @@
     {#each segs as s (s.k)}
       <div class="rw"><i class="sq {s.k}"></i><span>{s.label}</span><em>{pc(s.p)}</em><b class:neg={s.v < 0}>{cash(s.v, 0)}</b></div>
     {/each}
+    {#if debt}
+      <div class="rw dbt"><i class="sq d"></i><span>Долги<small>не входят в баланс</small></span><b class="neg">{cash(-Math.abs(debt), 0)}</b></div>
+    {/if}
   </div>
 </div>
 
@@ -58,6 +61,8 @@
   .sq { width: 10px; height: 10px; border-radius: 50%; flex: none; }
   .sq.c { background: #E9C46A; } .sq.e { background: #B8862C; } .sq.d { background: #D0675A; }
   .rw span { flex: 1; color: #cfc8b3; min-width: 0; }
+  .rw.dbt { margin-top: 4px; border-top: 1px dashed rgba(232, 194, 119, .22); }
+  .rw.dbt small { display: block; font-size: 11.5px; color: #7D7560; }
   .rw em { font-style: normal; font-size: 11.5px; color: #9c9582; }
   .rw b { font-weight: 600; white-space: nowrap; }
   .neg { color: #FF8A7E; }
