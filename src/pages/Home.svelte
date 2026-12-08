@@ -39,7 +39,8 @@
     const b = bd[mk];
     if (!b) return null;
     const l = b.cats.filter((c) => !c.income && !c.debt && c.plan > 0).map((c) => {
-      const u = c.fact / c.plan, over = c.fact > c.plan, fast = !over && c.mode !== 'lump' && u > T + .1;
+      // исчерпанным считаем и ровно достигнутый лимит
+      const u = c.fact / c.plan, over = c.fact >= c.plan, fast = !over && c.mode !== 'lump' && u > T + .1;
       return { c, u, over, fast, left: c.plan - c.fact };
     });
     return { rows: [...l].sort((a, b) => (b.over - a.over) || (b.fast - a.fast) || b.c.plan - a.c.plan).slice(0, 6), ok: l.filter((x) => !x.over && !x.fast).length, fast: l.filter((x) => x.fast).length, over: l.filter((x) => x.over).length };
@@ -100,12 +101,13 @@
             <button class="lr" onclick={() => openCatOps(x.c, ym)}>
               <span class="ci"><Icon name={x.c.icon} size={14} /></span>
               <span class="nm">{x.c.name}</span>
-              <span class="rt"><b class:neg={x.over} class:warn={x.fast} class:pos={!x.over && !x.fast}>{x.over ? '−' : ''}{fmt(Math.abs(x.left))} ₴</b> <span class="mu">{x.over ? 'сверх' : 'из ' + fmt(x.c.plan)}</span></span>
+              <span class="rt"><b class:neg={x.over} class:warn={x.fast} class:pos={!x.over && !x.fast}>{fmt(x.c.fact)} ₴</b> <span class="mu">из {fmt(x.c.plan)}</span></span>
               <span class="br"><i class:ov={x.over} class:fs={x.fast} style:width="{Math.min(100, x.u * 100)}%" style:animation-delay="{.2 + i * .06}s"></i><em style:left="{T * 100}%"></em></span>
+              <span class="sub"><span>{Math.round(x.u * 100)}% лимита</span><span>{x.left > 0 ? 'осталось ' + fmt(x.left) + ' ₴' : x.left < 0 ? 'сверх на ' + fmt(-x.left) + ' ₴' : 'лимит исчерпан'}</span></span>
             </button>
           {/each}
         </div>
-        <div class="lsum"><div><span>В пределах</span><b class="pos">{lim.ok} кат.</b></div><div><span>Быстрее плана</span><b class="warn">{lim.fast} кат.</b></div><div><span>Превышено</span><b class:neg={lim.over > 0}>{lim.over} кат.</b></div></div>
+        <div class="lsum"><div><span>В пределах</span><b class="pos">{lim.ok} кат.</b></div><div><span>Быстрее плана</span><b class="warn">{lim.fast} кат.</b></div><div><span>Исчерпано</span><b class:neg={lim.over > 0}>{lim.over} кат.</b></div></div>
       {/if}
     </div>
     <div class="stack" class:c4={r3} class:c6={!r3}>
@@ -169,6 +171,13 @@
   .col { display: flex; flex-direction: column; }
   /* карточка баланса тянется на всю высоту ряда, средняя часть забирает остаток — без пустого низа */
   .bal2 { display: flex; } .bal2 > :global(.cd) { flex: 1; display: flex; flex-direction: column; } .bal2 :global(.bud) { flex: 1; }
+  /* верхний ряд ниже (просьба владельца 2026-12-08): ширина та же, высоту задают более плотные отступы и график поменьше */
+  .bal2 :global(.s.top) { padding-top: 30px; padding-bottom: 12px; }
+  .bal2 :global(.sum) { font-size: 38px; }
+  .bal2 :global(.s:not(.hz)) { padding-top: 10px; padding-bottom: 10px; }
+  .dg :global(.grp.wide .cv) { min-height: 150px; }
+  .dg :global(.grp.wide .top) { padding-top: 14px; }
+  .dg :global(.grp.wide .tri > div) { padding-top: 8px; padding-bottom: 8px; }
   .lx { position: relative; border-radius: 26px; padding: 16px 20px 18px; color: #F4EEDD; background: linear-gradient(170deg, #16130B 0%, #0B0B0C 58%, #070708 100%); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.24), 0 18px 40px rgba(184,134,44,.07); }
   .hs { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
   .hs h2 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; }
@@ -193,6 +202,7 @@
   .br { grid-column: 2 / -1; height: 6px; border-radius: 99px; background: rgba(255,255,255,.07); position: relative; }
   .br i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, #F4DDA6, #D9A93F); transform-origin: left; animation: gx 1s cubic-bezier(.2,.8,.2,1) both; }
   .br i.fs { background: linear-gradient(90deg, #F6C979, #E0913A); } .br i.ov { background: linear-gradient(90deg, #E27D6E, #B4574A); }
+  .sub { grid-column: 2 / -1; display: flex; justify-content: space-between; gap: 8px; margin-top: -2px; font-size: 11.5px; color: #7D7560; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .br em { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; border-radius: 2px; background: #F4EEDD; opacity: .55; }
   @keyframes gx { from { transform: scaleX(0); } }
   .lsum { display: flex; gap: 8px; margin-top: 14px; }
@@ -202,11 +212,13 @@
   .em p { margin: 0; }
   .stack { display: flex; flex-direction: column; gap: 16px; }
   .mini { flex: 1; display: flex; flex-direction: column; }
+  .stack > .mini:first-child { flex: none; }
   .mini > :global(.cd) { flex: 1; }
   @media (max-width: 1279px) {
     .c5, .c7 { grid-column: 1 / -1; }
     .lx.c4 { grid-column: span 6; }
     .stack.c4, .stack.c6 { grid-column: 1 / -1; flex-direction: row; } .stack .mini { flex: 1 1 0; min-width: 0; }
+    .stack > .mini:first-child { flex: 1 1 0; }
     .lsum div { padding: 7px 8px; } .lsum span { font-size: 10.5px; }
   }
 </style>
