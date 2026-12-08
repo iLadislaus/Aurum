@@ -9,10 +9,13 @@
   import { openLogos } from '../lib/logoswin.svelte.js';
   import { openNotify } from '../lib/notifywin.svelte.js';
   import { openApps } from '../lib/appswin.svelte.js';
+  import { openFamily } from '../lib/familywin.svelte.js';
+  import { loadFamily } from '../lib/family.js';
+  import { plural } from '../lib/format.js';
   import { peek } from '../lib/cache.svelte.js';
   import { view } from '../lib/desktop.svelte.js';
 
-  let rules = $state(null), mono = $state(''), apps = $state(0);
+  let rules = $state(null), mono = $state(''), apps = $state(0), fam = $state(0);
 
   const ago = (iso) => {
     const d = Math.round((Date.now() - new Date(iso)) / 3600000);
@@ -23,6 +26,7 @@
     sb.from('rules').select('id', { count: 'exact', head: true }).then((r) => { if (r.count != null) rules = r.count; });
     sb.from('transactions').select('date').not('mono_op_id', 'is', null).order('date', { ascending: false }).limit(1)
       .then((r) => { if (r.data?.[0]) mono = 'последняя операция ' + ago(r.data[0].date); });
+    loadFamily().then((l) => { fam = l.length; }).catch(() => {});
     sb.from('app_links').select('id', { count: 'exact', head: true }).eq('status', 'active').then((r) => { if (r.count != null) apps = r.count; });
   });
 
@@ -56,6 +60,13 @@
     </button>
   </div>
   <div class="grp rise" style="--i:2">
+    <button class="it" onclick={openFamily}>
+      <span class="ic"><Icon name="family" size={17} /></span>
+      <span class="m"><b>Семейный доступ</b><small>{fam ? `${fam + 1} ${plural(fam + 1, 'человек', 'человека', 'человек')} ведут общий учёт` : 'пригласить жену или мужа по Gmail'}</small></span>
+      {#if fam}<span class="pill ok">{fam + 1}</span>{/if}<span class="ch"><Icon name="chevron" size={14} /></span>
+    </button>
+  </div>
+  <div class="grp rise" style="--i:3">
     <button class="it" onclick={openMono}>
       <span class="ic"><Icon name="bank" size={17} /></span>
       <span class="m"><b>Monobank</b><small>{mono || 'синхронизация'}</small></span>
@@ -67,7 +78,7 @@
       {#if apps}<span class="pill ok">{apps}</span>{/if}<span class="ch"><Icon name="chevron" size={14} /></span>
     </button>
   </div>
-  <p class="ver rise" style="--i:3">Aurum · версия {__APP_VERSION__}</p>
+  <p class="ver rise" style="--i:4">Aurum · версия {__APP_VERSION__}</p>
 </Screen>
 
 <style>
