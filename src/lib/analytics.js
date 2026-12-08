@@ -36,7 +36,7 @@ export async function loadReportData() {
 
 async function fetchRefs() {
   const [cats, accounts, balances, splits, budgets, recurring, rates] = await Promise.all([
-    all(() => sb.from('categories').select('id,name,type,icon,is_mandatory,is_debt').order('id')),
+    all(() => sb.from('categories').select('id,name,type,icon,is_mandatory,is_debt,target_account_id').order('id')),
     all(() => sb.from('accounts').select('id,name,currency,block,is_foreign,is_monobank,is_debt').order('id')),
     all(() => sb.from('account_balances').select('id,balance').order('id')),
     all(() => sb.from('transaction_splits').select('transaction_id,category_id,amount').order('transaction_id').order('sort_order')),

@@ -58,6 +58,8 @@
   let envFull = $derived(envList.filter((e) => !isEmpty(e)));
   let envEmpty = $derived(envList.filter(isEmpty));
   let emptyOpen = $state(false);
+  // общий конверт: коротко, сколько в каждом кармашке («Rent 500 · Credit 0»)
+  const pk = (e) => e.pockets.map((p) => `${p.name} ${fmt(Math.round(p.amount))}`).join(' · ');
 
   // долг показываем в той валюте, в которой он взят (красным, со знаком минус); для валютного долга мелко под ним примерно в гривнах по курсу
   let debts = $derived.by(() => {
@@ -170,7 +172,7 @@
           {@const sh = d.envsTotal > 0 ? Math.max(0, Math.round((e.balance / d.envsTotal) * 100)) : 0}
           <button class="ev" onclick={() => openAcct({ id: e.id, name: e.name, kind: 'Конверт', balance: e.balance })} use:longpress={(el) => menuEnv(el, e)}>
             <span class="top"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="rgba(232,194,119,.2)" stroke-width="3" /><circle class="ra" cx="12" cy="12" r="9.5" fill="none" stroke="#E8C277" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="{Math.max(3, sh)} 200" transform="rotate(-90 12 12)" /></svg><span class="tn">{e.name}</span></span>
-            <span><b class:neg={e.balance < 0}>{cash(e.balance, 0)}</b><small>{sh}% от конвертов</small></span>
+            <span><b class:neg={e.balance < 0}>{cash(e.balance, 0)}</b><small class:pk={e.pockets?.length > 1}>{e.pockets?.length > 1 ? pk(e) : sh + '% от конвертов'}</small></span>
           </button>
         {/each}
       </div>
@@ -274,7 +276,7 @@
     <div class="sh rise" style="--i:4"><h2>Конверты</h2><span>{cash(d.envsTotal, 0)}</span></div>
     <div class="cd rise" style="--i:4">
       {#each envFull as e, i (e.id)}
-        <SwipeRow id={'ac' + e.id} rlabel="Операция" rconfirm={false} dlabel="Перевод" dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: e.id })} ondelete={() => openNewOp(null, { acc: e.id, type: 'TRANSFER' })}><AccRow icon={e.icon || envIcon(e.name)} name={e.name} amount={cash(e.balance, 0)} top={i > 0} onclick={() => openAcct({ id: e.id, name: e.name, kind: 'Конверт', balance: e.balance })} onlong={(el) => menuEnv(el, e)} /></SwipeRow>
+        <SwipeRow id={'ac' + e.id} rlabel="Операция" rconfirm={false} dlabel="Перевод" dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: e.id })} ondelete={() => openNewOp(null, { acc: e.id, type: 'TRANSFER' })}><AccRow icon={e.icon || envIcon(e.name)} name={e.name} sub={e.pockets?.length > 1 ? pk(e) : ''} amount={cash(e.balance, 0)} top={i > 0} onclick={() => openAcct({ id: e.id, name: e.name, kind: 'Конверт', balance: e.balance })} onlong={(el) => menuEnv(el, e)} /></SwipeRow>
       {/each}
       {#if envEmpty.length}
         <div class="ex" class:o={emptyOpen}>
@@ -395,6 +397,7 @@
   .ei2 { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #E8C277; background: rgba(232,194,119,.14); }
   .ev b, .fx b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .ev small, .fx small { display: block; font-size: 12px; color: #9A917B; white-space: nowrap; }
+  .ev small.pk { white-space: normal; line-height: 1.35; }
   .ra { animation: rdr 1.1s cubic-bezier(.2,.8,.2,1) .2s both; }
   /* кольцо растёт через сдвиг штриха: анимация самого stroke-dasharray в Safari оставляла все кольца одинаковыми */
   @keyframes rdr { from { stroke-dashoffset: 100; } }

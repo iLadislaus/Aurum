@@ -2,6 +2,7 @@
 import { sb } from './supabase.js';
 import { loadMonthSpend } from './spend.js';
 import { opsRows } from './opsstore.js';
+import { pocketBalances, pocketList } from './pockets.js';
 
 const clean = (s) => (s || '').replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}️‍]/gu, '').replace(/\s+/g, ' ').trim();
 export const MODE = { spread: 'Плавно', lump: 'Разово', chunks: 'Частями' };
@@ -24,6 +25,10 @@ export async function loadBudgetCats() {
     id: x.id, name: clean(x.name), income: x.type === 'INCOME', icon: x.icon || 'tag', mand: !!x.is_mandatory,
     mode: MODE[x.spend_mode] || 'Плавно', parts: x.spend_parts || 4, env: x.target_account_id, grp: x.type === 'INCOME' ? incomeGroup(x.name) : null, order: x.sort_order
   }));
+  // кармашки: сколько в конверте лежит денег каждой категории
+  const pb = pocketBalances(await opsRows(), cats);
+  for (const e of envs) e.pockets = pocketList(e.id, cats, pb);
+  for (const c of cats) c.pocket = c.env ? envs.find((e) => e.id === c.env)?.pockets.find((p) => p.id === c.id)?.amount ?? 0 : null;
   return { cats, envs };
 }
 
@@ -106,7 +111,8 @@ export async function loadDist(month) {
 export async function formDist(month, label, cash, items) {
   if (!cash) throw new Error('Не найден счёт Cash (источник бюджета)');
   const now = new Date().toISOString();
-  const tx = items.map((i) => ({ date: now, action: 'TRANSFER', amount: i.a.reduce((s, v) => s + v, 0), from_account_id: cash, to_account_id: i.env, note: `Бюджет ${label}: ${i.name}` }));
+  // перевод на каждую категорию отдельно и с кармашком: так в общем конверте видно, чьи это деньги
+  const tx = items.map((i) => ({ date: now, action: 'TRANSFER', amount: i.a.reduce((s, v) => s + v, 0), from_account_id: cash, to_account_id: i.env, pocket_id: i.cat, note: `Бюджет ${label}: ${i.name}` }));
   const ins = await sb.from('transactions').insert(tx).select('id');
   if (ins.error) throw ins.error;
   const ids = ins.data.map((r) => r.id);
@@ -142,19 +148,22 @@ export async function loadBudgetMonth(month) {
   const rows = opsRows(); // одна копия операций на весь экран
   rows.catch(() => {}); // ошибку увидят те, кто ждёт ниже
   const [yy, mm] = month.split('-').map(Number);
-  const [c, p, ds, spent] = await Promise.all([
-    sb.from('categories').select('id,name,type,icon,is_mandatory,spend_mode,spend_parts,is_debt,sort_order').order('sort_order'),
+  const [c, p, ds, spent, ev] = await Promise.all([
+    sb.from('categories').select('id,name,type,icon,is_mandatory,spend_mode,spend_parts,is_debt,sort_order,target_account_id').order('sort_order'),
     loadPlan(month),
     loadDist(month),
-    loadMonthSpend(yy, mm - 1, rows)
+    loadMonthSpend(yy, mm - 1, rows),
+    sb.from('accounts').select('id,name,icon').eq('block', 'env')
   ]);
   if (c.error) throw c.error;
+  if (ev.error) throw ev.error;
+  const envs = ev.data.map((e) => ({ id: e.id, name: clean(e.name), icon: e.icon || 'mail' })).sort((x, y) => x.name.localeCompare(y.name));
   // долги берём из базы (там и переводы по долгу), остальные траты — по правилам отчёта
   const debts = {};
   for (const r of p.totals) { if (r.action === 'EXPENSE') debts[r.category_id] = (debts[r.category_id] || 0) + Number(r.total); else if (r.action === 'RETURN') debts[r.category_id] = (debts[r.category_id] || 0) - Number(r.total); }
   const cats = c.data.map((x) => ({
     id: x.id, name: clean(x.name), income: x.type === 'INCOME', icon: x.icon || 'tag', mand: !!x.is_mandatory, debt: !!x.is_debt,
-    mode: x.spend_mode || 'spread', parts: x.spend_parts || 4, grp: x.type === 'INCOME' ? incomeGroup(x.name) : null,
+    mode: x.spend_mode || 'spread', parts: x.spend_parts || 4, grp: x.type === 'INCOME' ? incomeGroup(x.name) : null, env: x.type === 'INCOME' ? null : x.target_account_id, order: x.sort_order,
     plan: p.plan[x.id] || 0, fact: x.type === 'INCOME' ? p.got[x.id] || 0 : Math.max(0, (x.is_debt ? debts[x.id] : spent.get(x.id)) || 0)
   }));
   // свободно для раскладки — только то, что физически лежит на Cash (как в окне «Разложить»)
@@ -163,5 +172,5 @@ export async function loadBudgetMonth(month) {
   const got = [0, 0, 0]; for (const x of cats) if (x.income && !isCorr(x.name)) got[gk[x.grp]] += ci.got[x.id] || 0;
   got[2] += ci.xfer;
   const free = got.map((g, i) => Math.max(0, g - ds.done[i]));
-  return { cats, free, at: Date.now() };
+  return { cats, envs, free, at: Date.now() };
 }

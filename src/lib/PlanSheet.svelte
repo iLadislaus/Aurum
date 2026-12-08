@@ -100,7 +100,7 @@
   <div class="r">
     <div class="ic"><Icon name={c.icon} size={17} /></div>
     <div class="m"><b>{c.name}</b>
-      {#if e}<small><Icon name="mail" size={13} />{e.name} · в конверте {fmt(e.balance)} ₴</small>
+      {#if e}<small><Icon name="mail" size={13} />{e.name} · {(e.pockets?.length > 1 ? 'в кармашке' : 'в конверте')} {fmt(c.pocket ?? e.balance)} ₴</small>
       {:else}<small class="cash"><Icon name="cash" size={13} />платится из Cash</small>{/if}</div>
     <div class="rt"><input class="am" inputmode="numeric" placeholder="0" bind:value={txt[c.id]} onfocus={(ev) => ev.currentTarget.select()} onblur={() => blur(c)} /></div>
   </div>

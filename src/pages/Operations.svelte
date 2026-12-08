@@ -27,7 +27,7 @@
   import OpsPeriod from '../lib/OpsPeriod.svelte';
   import OpsFilters from '../lib/OpsFilters.svelte';
   import OpsChips from '../desk/OpsChips.svelte';
-  import { per, fl, perKey, perWord, resetPeriod, customLabel, applyFilters, activeCount, toggle, TYPES, SUMR, SRC, FLAGS } from '../lib/opsfilter.svelte.js';
+  import { per, fl, perKey, perWord, resetPeriod, customLabel, applyFilters, activeCount, toggle, setCatEnvs, TYPES, SUMR, SRC, FLAGS } from '../lib/opsfilter.svelte.js';
 
   const PAGE = 50;
 
@@ -75,6 +75,7 @@
   // фильтры по чипсам, затем умный поиск: по названию, категории, счёту, заметке и по сумме («500», «1 240,5»)
   const num = (s) => s.replace(/[\s ]/g, '').replace(',', '.');
   let found = $derived.by(() => {
+    setCatEnvs(cats);
     let l = applyFilters(base);
     if (onlyUncat) l = l.filter((t) => t.uncat);
     const s = q.trim().toLowerCase();
@@ -177,6 +178,7 @@
     if (per.mode === 'custom') o.push({ id: 'per', label: customLabel(), icon: 'calendar', off: resetPeriod });
     for (const v of fl.types) o.push({ id: 't' + v, label: TL[v], icon: TYPES.find((x) => x[0] === v)[2], off: () => toggle('types', v) });
     for (const v of fl.accs) o.push({ id: 'a' + v, label: accs.find((a) => a.id === v)?.name ?? '…', icon: 'wallet', off: () => toggle('accs', v) });
+    for (const v of fl.envs) o.push({ id: 'e' + v, label: '✉ ' + (accs.find((a) => a.id === v)?.name ?? '…'), icon: 'mail', off: () => toggle('envs', v) });
     for (const v of fl.cats) o.push({ id: 'c' + v, label: v === 'none' ? 'Без категории' : cats.find((c) => c.id === v)?.name ?? '…', icon: 'tag', off: () => toggle('cats', v) });
     for (const v of fl.mers) o.push({ id: 'm' + v, label: v, icon: 'cart', shop: v, off: () => toggle('mers', v) });
     if (fl.sum >= 0) o.push({ id: 's', label: SUMR[fl.sum][0] + ' ₴', icon: 'coin', off: () => (fl.sum = -1) });

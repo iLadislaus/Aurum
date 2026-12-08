@@ -4,7 +4,7 @@
   import Icon from '../lib/Icon.svelte';
   import { refresh, peek } from '../lib/cache.svelte.js';
   import { loadOpsMonths } from '../lib/data.js';
-  import { per, fl, cal, toggle, customLabel, SUMR } from '../lib/opsfilter.svelte.js';
+  import { per, fl, cal, toggle, customLabel, envOptions, SUMR } from '../lib/opsfilter.svelte.js';
   import { layer } from '../lib/desktop.svelte.js';
   let { accs = [], cats = [] } = $props();
 
@@ -27,6 +27,8 @@
   const flip = (k) => { open = open === k ? '' : k; cq = ''; };
 
   const perLabel = $derived(per.mode === 'month' ? `${FULL[per.m]} ${per.y}` : per.mode === 'year' ? `${per.yr} год` : per.mode === 'custom' ? customLabel() : 'Всё время');
+  const envOpts = $derived(envOptions(cats, accs));
+  const envLabel = $derived(!fl.envs.length ? 'Конверты' : fl.envs.length === 1 ? '✉ ' + (envOpts.find((e) => e.id === fl.envs[0])?.name ?? 'Конверт') : `Конверты · ${fl.envs.length}`);
   const accLabel = $derived(!fl.accs.length ? 'Все счета' : fl.accs.length === 1 ? accs.find((a) => a.id === fl.accs[0])?.name ?? 'Счёт' : `Счета · ${fl.accs.length}`);
   const catLabel = $derived(!fl.cats.length ? 'Категории' : fl.cats.length === 1 ? (fl.cats[0] === 'none' ? 'Без категории' : cats.find((c) => c.id === fl.cats[0])?.name ?? 'Категория') : `Категории · ${fl.cats.length}`);
   const sumLabel = $derived(fl.sum >= 0 ? SUMR[fl.sum][0] + ' ₴' : 'Сумма');
@@ -68,6 +70,19 @@
       </div>
     {/if}
   </div>
+  {#if envOpts.length}
+  <div class="cw">
+    <button class="ch" class:set={fl.envs.length} class:on={open === 'env'} onclick={() => flip('env')}>{envLabel}<Icon name="chevron" size={13} /></button>
+    {#if open === 'env'}
+      <div class="pp">
+        <div class="ls">
+          <button class="li" class:on={!fl.envs.length} onclick={() => { fl.envs = []; open = ''; }}><span>Все конверты</span></button>
+          {#each envOpts as e (e.id)}<button class="li ck" class:on={fl.envs.includes(e.id)} onclick={() => toggle('envs', e.id)}><i>{fl.envs.includes(e.id) ? '✓' : ''}</i><span>{e.name}</span><small>{e.cats.join(', ')}</small></button>{/each}
+        </div>
+      </div>
+    {/if}
+  </div>
+  {/if}
   <div class="cw">
     <button class="ch" class:set={fl.cats.length} class:on={open === 'cat'} onclick={() => flip('cat')}>{catLabel}<Icon name="chevron" size={13} /></button>
     {#if open === 'cat'}

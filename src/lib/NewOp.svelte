@@ -18,6 +18,7 @@
   let type = $state('EXPENSE'), note = $state(''), amt = $state(''), amt2 = $state('');
   let accId = $state(null), fromId = $state(null), toId = $state(null), catId = $state(null);
   let when = $state(''), split = $state(false), parts = $state([]), remember = $state(true);
+  let pocketId = $state(null);
   let debtId = $state(null), newName = $state(''), newCur = $state(null), payCur = $state(null), fxCur = $state(null), rateIn = $state(null), pendDebt = $state(null);
   const CUR = ['UAH', 'USD', 'EUR'];
   // свежие данные держим и локально: если кэш создали до загрузки, окно всё равно обновится
@@ -115,13 +116,13 @@
   });
   function init(no) {
     busy = false; ok = false; err = ''; split = false; parts = []; remember = true; menu = null; fsEdit = null;
-    debtId = null; newName = ''; newCur = null; payCur = null; fxCur = null; rateIn = null; pendDebt = null;
+    debtId = null; newName = ''; newCur = null; payCur = null; fxCur = null; rateIn = null; pendDebt = null; pocketId = null;
     refresh('accounts', loadAccounts).then((d) => (accLive = d)).catch(() => {});
     refresh('cats', loadCategories).then((d) => (catLive = d)).catch(() => {});
     const e = no.edit;
     if (e) {
       type = e.action; note = e.note || ''; amt = String(e.amount).replace('.', ','); amt2 = e.to_amount != null ? String(e.to_amount).replace('.', ',') : '';
-      accId = e.account_id; fromId = e.from_account_id; toId = e.to_account_id; catId = e.category_id; when = localInput(e.date);
+      accId = e.account_id; fromId = e.from_account_id; toId = e.to_account_id; catId = e.category_id; when = localInput(e.date); pocketId = e.pocket_id ?? null;
       const dc = e.action === 'TRANSFER' ? untrack(() => catData()?.list ?? []).find((c) => c.id === e.category_id && c.debt) : null;
       if (dc) { // перевод по долгу: «взял» (из долга на счёт) или «гашу» (со счёта на долг)
         type = dc.type;
@@ -175,6 +176,11 @@
   const fmtIn = (v) => (v ? String(+v.toFixed(2)).replace('.', ',') : '');
   function openSplit() { split = !split; err = ''; if (split) parts = [{ id: catId, s: '' }, { id: null, s: '' }]; else if (parts[0]?.id) catId = parts[0].id; }
   const catOf = (id) => cats.find((c) => c.id === id);
+  // перевод из общего конверта (или в него): спрашиваем, чей это кармашек
+  const envMates = (id) => (catData()?.list ?? []).filter((c) => c.env != null && c.env === id && !c.debt);
+  const pocketEnv = $derived(!isTr ? null : envMates(fromId).length > 1 ? fromId : envMates(toId).length > 1 ? toId : null);
+  const pockets = $derived(pocketEnv ? envMates(pocketEnv) : []);
+  $effect(() => { if (pocketId != null && !pockets.some((c) => c.id === pocketId)) pocketId = null; });
 
   const catName = $derived(split ? 'Несколько категорий' : catOf(catId)?.name ?? 'Выбери категорию');
   const heroIcon = $derived((split ? catOf(parts[0]?.id) : catOf(catId))?.icon ?? 'tag');
@@ -229,7 +235,7 @@
         const tk = mode === 'taken';
         f = { action: 'TRANSFER', amount: total, note: note.trim(), date: new Date(when).toISOString(), category_id: catId, currency: cur,
           account_id: null, from_account_id: tk ? did : accId, to_account_id: tk ? accId : did, to_amount: fx ? num(amt2) : null, rate: fx ? +(num(amt2) / total).toFixed(6) : null };
-      } else f = { action: type, amount: total, note: note.trim(), date: new Date(when).toISOString(), category_id: split ? [...eff].sort((a, b) => b.v - a.v)[0].id : catId, currency: cur,
+      } else f = { pocket_id: isTr ? pocketId : null, action: type, amount: total, note: note.trim(), date: new Date(when).toISOString(), category_id: split ? [...eff].sort((a, b) => b.v - a.v)[0].id : catId, currency: cur,
         account_id: accId, from_account_id: fromId, to_account_id: toId, to_amount: fx ? num(amt2) : null, rate: fx ? +(num(amt2) / total).toFixed(6) : null };
       const id = await saveOp(no.edit?.id, f);
       if (split) await saveSplits(id, total, eff.map((p) => ({ category_id: p.id, amount: +p.v.toFixed(2) })));
@@ -296,6 +302,14 @@
       <div class="lb">Категория</div>
       <div class="rb">
         {#each cats as c (c.id)}<button class="cc" class:on={catId === c.id} onclick={() => { catId = c.id; err = ''; }}><span><Icon name={c.icon} size={19} /></span>{c.name}</button>{/each}
+      </div>
+    {/if}
+
+    {#if pockets.length}
+      <div class="lb">Кармашек конверта</div>
+      <div class="ch">
+        {#each pockets as c (c.id)}<button class="pp" class:on={pocketId === c.id} onclick={() => (pocketId = pocketId === c.id ? null : c.id)}>{c.name}</button>{/each}
+        <button class="pp" class:on={pocketId == null} onclick={() => (pocketId = null)}>Общее</button>
       </div>
     {/if}
 
