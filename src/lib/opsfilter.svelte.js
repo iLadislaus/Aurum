@@ -6,7 +6,14 @@ export const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
 const now = new Date();
 // mode: all — всё время, month — месяц (y, m), year — год (yr), custom — свой период (from, to; name — «Сегодня», «7 дней»…)
 export const per = $state({ mode: 'month', y: now.getFullYear(), m: now.getMonth(), yr: now.getFullYear(), from: '', to: '', name: '' });
-export const fl = $state({ types: [], accs: [], cats: [], mers: [], sum: -1, src: [], flags: [] });
+export const fl = $state({ types: [], accs: [], envs: [], cats: [], mers: [], sum: -1, src: [], flags: [] });
+// категория → конверт: фильтр «Конверт» показывает траты его категорий и движения по самому конверту
+let catEnv = new Map();
+export const setCatEnvs = (list) => { catEnv = new Map((list ?? []).filter((c) => c.env).map((c) => [c.id, c.env])); };
+// конверты, в которых есть категории: [{ id, name }] (названия берём из списка счетов)
+export const envOptions = (cats, accs) => [...new Set((cats ?? []).filter((c) => c.env).map((c) => c.env))]
+  .map((id) => ({ id, name: accs.find((a) => a.id === id)?.name ?? '…', cats: cats.filter((c) => c.env === id).map((c) => c.name) }))
+  .sort((a, b) => a.name.localeCompare(b.name));
 // окно «Свой период»
 export const cal = $state({ open: false });
 
@@ -55,10 +62,10 @@ export function resetPeriod() {
   per.mode = 'month'; per.y = t.getFullYear(); per.m = t.getMonth(); per.yr = t.getFullYear(); per.from = ''; per.to = ''; per.name = '';
 }
 
-export const filterCount = () => fl.types.length + fl.accs.length + fl.cats.length + fl.mers.length + (fl.sum >= 0 ? 1 : 0) + fl.src.length + fl.flags.length;
+export const filterCount = () => fl.types.length + fl.accs.length + fl.envs.length + fl.cats.length + fl.mers.length + (fl.sum >= 0 ? 1 : 0) + fl.src.length + fl.flags.length;
 export const activeCount = () => filterCount() + (per.mode === 'custom' ? 1 : 0);
 export function clearFilters() {
-  fl.types = []; fl.accs = []; fl.cats = []; fl.mers = []; fl.sum = -1; fl.src = []; fl.flags = [];
+  fl.types = []; fl.accs = []; fl.envs = []; fl.cats = []; fl.mers = []; fl.sum = -1; fl.src = []; fl.flags = [];
 }
 export function toggle(key, v) {
   const a = fl[key]; const i = a.indexOf(v);
@@ -70,6 +77,7 @@ export function applyFilters(ops, skip = '') {
   return ops.filter((t) => {
     if (skip !== 'types' && fl.types.length && !fl.types.includes(t.action)) return false;
     if (skip !== 'accs' && fl.accs.length && !fl.accs.some((id) => id === t.account_id || id === t.from_account_id || id === t.to_account_id)) return false;
+    if (skip !== 'envs' && fl.envs.length && !fl.envs.some((e) => catEnv.get(t.category_id) === e || e === t.account_id || e === t.from_account_id || e === t.to_account_id)) return false;
     if (skip !== 'cats' && fl.cats.length && !fl.cats.some((c) => (c === 'none' ? t.uncat : t.category_id === c))) return false;
     if (skip !== 'mers' && fl.mers.length && !fl.mers.includes(t.name)) return false;
     if (skip !== 'sum' && fl.sum >= 0) { const v = Math.abs(t.amount), r = SUMR[fl.sum]; if (v < r[1] || v >= r[2]) return false; }

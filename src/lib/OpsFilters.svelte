@@ -1,13 +1,14 @@
 <script>
   // Панель «Добавить фильтры»: секции свёрнуты, раскрываются по одной. Магазины появляются после выбора вида, счёта или категории.
     import Icon from './Icon.svelte';
-  import { fl, toggle, applyFilters, TYPES, SUMR, SRC, FLAGS, clearFilters, filterCount } from './opsfilter.svelte.js';
+  import { fl, toggle, applyFilters, envOptions, TYPES, SUMR, SRC, FLAGS, clearFilters, filterCount } from './opsfilter.svelte.js';
 
   let { ops = [], accs = [], cats = [] } = $props();
   let openSec = $state('');
 
   const catName = (id) => (id === 'none' ? 'Без категории' : cats.find((c) => c.id === id)?.name ?? '…');
   const accName = (id) => accs.find((a) => a.id === id)?.name ?? '…';
+  const envOpts = $derived(envOptions(cats, accs));
 
   // категории, которые есть в периоде, по числу операций
   const catOpts = $derived.by(() => {
@@ -28,13 +29,14 @@
   const sumText = (id) => {
     if (id === 'types') return fl.types.map((v) => TYPES.find((x) => x[0] === v)[1]).join(', ');
     if (id === 'accs') return fl.accs.map(accName).join(', ');
+    if (id === 'envs') return fl.envs.map(accName).join(', ');
     if (id === 'cats') return fl.cats.map(catName).join(', ');
     if (id === 'mers') return fl.mers.join(', ');
     if (id === 'sum') return fl.sum >= 0 ? SUMR[fl.sum][0] + ' ₴' : '';
     if (id === 'src') return fl.src.map((v) => SRC.find((x) => x[0] === v)[1]).join(', ');
     return fl.flags.map((v) => FLAGS.find((x) => x[0] === v)[1]).join(', ');
   };
-  const secs = [['types', 'Вид трат', 'swap'], ['accs', 'Счета', 'wallet'], ['cats', 'Категории', 'tag'], ['mers', 'Магазины', 'cart'], ['sum', 'Сумма', 'coin'], ['src', 'Источник', 'bank'], ['flags', 'Особые', 'split']];
+  const secs = [['types', 'Вид трат', 'swap'], ['accs', 'Счета', 'wallet'], ['envs', 'Конверты', 'mail'], ['cats', 'Категории', 'tag'], ['mers', 'Магазины', 'cart'], ['sum', 'Сумма', 'coin'], ['src', 'Источник', 'bank'], ['flags', 'Особые', 'split']];
   const flip = (id) => (openSec = openSec === id ? '' : id);
 </script>
 
@@ -53,6 +55,8 @@
           {#each TYPES as x}<button class:a={fl.types.includes(x[0])} onclick={() => toggle('types', x[0])}>{x[1]}</button>{/each}
         {:else if id === 'accs'}
           {#each accs as a}<button class:a={fl.accs.includes(a.id)} onclick={() => toggle('accs', a.id)}>{a.name}{a.foreign ? ' · ' + a.cur : ''}</button>{/each}
+        {:else if id === 'envs'}
+          {#each envOpts as e (e.id)}<button class:a={fl.envs.includes(e.id)} onclick={() => toggle('envs', e.id)}>{e.name}{#if e.cats.length > 1}<small>{e.cats.length}</small>{/if}</button>{/each}
         {:else if id === 'cats'}
           {#each catOpts as c (c.id)}<button class:a={fl.cats.includes(c.id)} onclick={() => toggle('cats', c.id)}>{c.name}{#if c.n}<small>{c.n}</small>{/if}</button>{/each}
         {:else if id === 'mers'}
@@ -71,7 +75,7 @@
 
 <div class="fpan">
   {#each secs as s (s[0])}
-    {#if s[0] !== 'mers'}{@render sec(s[0], s[1], s[2])}
+    {#if s[0] === 'envs' && !envOpts.length}{:else if s[0] !== 'mers'}{@render sec(s[0], s[1], s[2])}
     {:else if showMers}<div>{@render sec(s[0], s[1], s[2])}</div>{/if}
   {/each}
   {#if filterCount() > 0}<button class="rs" onclick={clearFilters}>Сбросить фильтры</button>{/if}
