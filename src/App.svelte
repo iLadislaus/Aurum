@@ -35,6 +35,8 @@
   import LogoPick from './lib/LogoPick.svelte';
   import NotifySheet from './lib/NotifySheet.svelte';
   import AppsSheet from './lib/AppsSheet.svelte';
+  import FamilySheet from './lib/FamilySheet.svelte';
+  import NoAccess from './pages/NoAccess.svelte';
   import ImportSheet from './lib/ImportSheet.svelte';
   import OfflineBar from './lib/OfflineBar.svelte';
   import CatPick from './lib/CatPick.svelte';
@@ -83,11 +85,13 @@
   });
 </script>
 
-<main bind:this={scroller} class:desk={view.desktop && auth.session} class:back={!view.desktop && (acct.open || na.open || hb.open || oc.open || no.open || cal.open)}>
+<main bind:this={scroller} class:desk={view.desktop && auth.session && auth.role !== 'none'} class:back={!view.desktop && (acct.open || na.open || hb.open || oc.open || no.open || cal.open)}>
   {#if !auth.ready}
     <!-- проверяем вход -->
   {:else if !auth.session}
     <Login />
+  {:else if auth.role === 'none'}
+    <NoAccess />
   {:else}
   {#key nav.tab}
     {#if nav.tab === 'home'}<Home />
@@ -101,8 +105,8 @@
 </main>
 <UpdateBanner />
 <OfflineBar />
-{#if auth.session}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet />{#if !view.desktop}<CatSheet /><PlanSheet /><DistSheet />{/if}<AnalyticsSheet />{#if view.desktop}<Drill />{/if}<RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><AppsSheet /><ImportSheet /><CatPick /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
-{#if auth.session}{#if view.desktop}<SideBar />{:else}<TabBar />{/if}{/if}
+{#if auth.session && auth.role !== 'none'}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet />{#if !view.desktop}<CatSheet /><PlanSheet /><DistSheet />{/if}<AnalyticsSheet />{#if view.desktop}<Drill />{/if}<RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><AppsSheet /><FamilySheet /><ImportSheet /><CatPick /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
+{#if auth.session && auth.role !== 'none'}{#if view.desktop}<SideBar />{:else}<TabBar />{/if}{/if}
 
 <style>
   /* Прокручивается область приложения, а не страница; панель лежит поверх, и сквозь стекло виден контент */

@@ -9,6 +9,7 @@
   import { openNotify } from './notifywin.svelte.js';
   import { openMono } from './monowin.svelte.js';
   import { openApps } from './appswin.svelte.js';
+  import { openFamily } from './familywin.svelte.js';
   import { peek, refresh } from './cache.svelte.js';
   import { loadRules } from './data.js';
 
@@ -25,7 +26,8 @@
     { id: 'logos', label: 'Логотипы', icon: 'tag', open: openLogos },
     { id: 'notify', label: 'Уведомления', icon: 'bell', open: openNotify },
     { id: 'mono', label: 'Monobank', icon: 'bank', open: openMono },
-    { id: 'apps', label: 'Приложения', icon: 'car', open: openApps }
+    { id: 'apps', label: 'Приложения', icon: 'car', open: openApps },
+    { id: 'family', label: 'Семейный доступ', icon: 'family', open: openFamily }
   ];
   $effect(() => { refresh('rules', loadRules).catch(() => {}); });
   const ruleCount = $derived(peek('rules')?.list.length ?? null);
