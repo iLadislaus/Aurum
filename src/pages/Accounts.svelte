@@ -21,8 +21,7 @@
   import { longpress } from '../lib/longpress.js';
   import { openDist } from '../lib/budget.svelte.js';
   import WalletPair from '../accounts/WalletPair.svelte';
-  import EnvInfo from '../accounts/EnvInfo.svelte';
-  let envInfo = $state(false);
+  import { openEnvInfo } from '../lib/envinfo.svelte.js';
 
   // Меню по долгому нажатию: «Новая операция» и «Перевод» открывают окно со счётом, с которого нажали; остальное подключим позже
   const op = (id) => ({ t: _t('Новая операция'), icon: 'plus', run: () => openNewOp(null, { acc: id }) });
@@ -179,7 +178,7 @@
     </div>
 
     <!-- конверты: плитки размером с валютные, кольцо — доля от всех конвертов; общая сумма в заголовке -->
-    <div class="sh2 rise" style="--i:4"><h2>{_t('Конверты')} <span class="gs">{cash(d.envsTotal, 0)}</span><button class="ib" aria-label={_t('Что в каком конверте')} onclick={() => (envInfo = true)}>i</button></h2><button class="lnk" onclick={openDist}>{_t('Разложить деньги')}</button></div>
+    <div class="sh2 rise" style="--i:4"><h2>{_t('Конверты')} <span class="gs">{cash(d.envsTotal, 0)}</span><button class="ib" aria-label={_t('Что в каком конверте')} onclick={() => openEnvInfo([...envFull, ...envEmpty])}>i</button></h2><button class="lnk" onclick={openDist}>{_t('Разложить деньги')}</button></div>
     {#if envFull.length}
       <div class="g6 rise" style="--i:4">
         {#each envFull as e (e.id)}
@@ -288,7 +287,7 @@
     {/if}
 
     <div class="blk">
-    <div class="sh rise" style="--i:4"><h2 class="hi">{_t('Конверты')}<button class="ib" aria-label={_t('Что в каком конверте')} onclick={() => (envInfo = true)}>i</button></h2><span>{cash(d.envsTotal, 0)}</span></div>
+    <div class="sh rise" style="--i:4"><h2 class="hi">{_t('Конверты')}<button class="ib" aria-label={_t('Что в каком конверте')} onclick={() => openEnvInfo([...envFull, ...envEmpty])}>i</button></h2><span>{cash(d.envsTotal, 0)}</span></div>
     <div class="cd rise" style="--i:4">
       {#each envFull as e, i (e.id)}
         <SwipeRow id={'ac' + e.id} rlabel={_t('Операция')} rconfirm={false} dlabel={_t('Перевод')} dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: e.id })} ondelete={() => openNewOp(null, { acc: e.id, type: 'TRANSFER' })}><AccRow icon={e.icon || envIcon(e.name)} name={e.name} sub={d.envsTotal > 0 && e.balance > 0 ? Math.round((e.balance / d.envsTotal) * 100) + '%' : ''} amount={cash(e.balance, 0)} top={i > 0} onclick={() => openAcct({ id: e.id, name: e.name, kind: _t('Конверт'), balance: e.balance })} onlong={(el) => menuEnv(el, e)} /></SwipeRow>
@@ -327,8 +326,6 @@
     </div>
   {/if}
 </section>
-
-<EnvInfo open={envInfo} onclose={() => (envInfo = false)} envs={[...envFull, ...envEmpty]} />
 
 <style>
   .ib { width: 22px; height: 22px; margin-left: 10px; border-radius: 50%; display: inline-grid; place-items: center; vertical-align: 2px; font: italic 700 13px Georgia, serif; color: #1a150d; background: linear-gradient(160deg, #F6E3A1, #D9B24C); box-shadow: 0 0 0 4px rgba(232,194,119,.16), 0 0 12px rgba(232,194,119,.45); border: 0; padding: 0; cursor: pointer; letter-spacing: 0; }

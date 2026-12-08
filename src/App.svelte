@@ -35,6 +35,7 @@
   import LogoPick from './lib/LogoPick.svelte';
   import NotifySheet from './lib/NotifySheet.svelte';
   import LangSheet from './lib/LangSheet.svelte';
+  import EnvInfo from './accounts/EnvInfo.svelte';
   import AppsSheet from './lib/AppsSheet.svelte';
   import ImportSheet from './lib/ImportSheet.svelte';
   import OfflineBar from './lib/OfflineBar.svelte';
@@ -102,7 +103,7 @@
 </main>
 <UpdateBanner />
 <OfflineBar />
-{#if auth.session}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet />{#if !view.desktop}<CatSheet /><PlanSheet /><DistSheet />{/if}<AnalyticsSheet />{#if view.desktop}<Drill />{/if}<RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><LangSheet /><AppsSheet /><ImportSheet /><CatPick /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
+{#if auth.session}<AccountSheet /><HomeBlocks /><HorizonSheet /><NewPay /><PeriodSheet />{#if !view.desktop}<CatSheet /><PlanSheet /><DistSheet />{/if}<AnalyticsSheet />{#if view.desktop}<Drill />{/if}<RulesSheet /><NewRule /><MonoSheet /><MonoConn /><MonoConnect /><LogosSheet /><LogoPick /><NotifySheet /><LangSheet /><EnvInfo /><AppsSheet /><ImportSheet /><CatPick /><CatOpsSheet /><NewAccount /><EditAccount /><DeleteAccount /><OpCard /><NewOp /><CtxMenu />{/if}
 {#if auth.session}{#if view.desktop}<SideBar />{:else}<TabBar />{/if}{/if}
 
 <style>

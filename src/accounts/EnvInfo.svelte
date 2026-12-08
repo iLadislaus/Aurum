@@ -5,8 +5,9 @@
   import { peek, refresh } from '../lib/cache.svelte.js';
   import { loadCategories, UNCAT } from '../lib/data.js';
   import Sheet from '../lib/Sheet.svelte';
+  import { ei, closeEnvInfo } from '../lib/envinfo.svelte.js';
 
-  let { open = false, onclose, envs = [] } = $props();
+  const open = $derived(ei.open), envs = $derived(ei.envs);
   let live = $state(null);
   $effect(() => { if (open) refresh('cats', loadCategories).then((d) => (live = d)).catch(() => {}); });
   const exp = $derived(((live ?? peek('cats'))?.list ?? []).filter((c) => c.type === 'EXPENSE' && !UNCAT.test(c.raw ?? c.name)));
@@ -15,7 +16,7 @@
   const bank = $derived(exp.filter((c) => c.env == null || !ids.has(c.env)));
 </script>
 
-<Sheet {open} {onclose} fit wide title={_t('Что в каком конверте')} z={60}>
+<Sheet {open} onclose={closeEnvInfo} fit wide title={_t('Что в каком конверте')} z={60}>
   <p class="sub">{_t('Категории расходов и конверт, из которого они оплачиваются')}</p>
   {#each groups as g (g.id)}
     <div class="er">
