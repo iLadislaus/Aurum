@@ -355,7 +355,7 @@
   .hc svg { flex: 1; width: 100%; min-height: 100px; margin-top: 10px; display: block; }
   .hm { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12.5px; color: #9A917B; } .hm .on { color: #F6E3A1; font-weight: 600; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
-  .tile { height: 150px; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; color: #F4EEDD; transition: transform .15s, box-shadow .2s; }
+  .tile { height: 116px; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; color: #F4EEDD; transition: transform .15s, box-shadow .2s; }
   .tile:hover { transform: translateY(-2px); }
   .tile.mono { background: linear-gradient(135deg, #2c2c2e, #0a0a0a); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.18), 0 10px 24px -12px rgba(0,0,0,.8); }
   .tile.mono.white { background: linear-gradient(135deg, #f4f4f6, #cfcfd4); color: #111; } .tile.mono.white .tt span, .tile.mono.white small { color: #555; } .tile.mono.white .mid small { color: #8A6212; }
