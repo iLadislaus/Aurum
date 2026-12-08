@@ -344,7 +344,8 @@ function mapOp(t, cm, am, sc, sp) {
   const c = cm.get(t.category_id), acc = am.get(t.account_id), fa = am.get(t.from_account_id), ta = am.get(t.to_account_id);
   const tr = t.action === 'TRANSFER';
   const foreign = tr ? !!(fa?.is_foreign || ta?.is_foreign) : !!acc?.is_foreign;
-  const cur = tr ? (fa?.is_foreign ? fa.currency : ta?.is_foreign ? ta.currency : 'UAH') : acc?.is_foreign ? acc.currency : 'UAH';
+  // обычная операция показывается в валюте своего счёта: так долг в долларах (счёт не «валютный») не превращается в гривны
+  const cur = tr ? (fa?.is_foreign ? fa.currency : ta?.is_foreign ? ta.currency : 'UAH') : acc?.currency || 'UAH';
   const amount = Number(t.amount);
   const un = !tr && !sc.get(t.id) && (t.category_id == null || UNCAT.test(c?.name || ''));
   const dc = tr && c?.is_debt ? c : null; // перевод по долгу: берём долг («Debt taken») или гасим («Debt repayment»)
@@ -353,7 +354,7 @@ function mapOp(t, cm, am, sc, sp) {
     note: t.note || '', category_id: t.category_id, account_id: t.account_id, from_account_id: t.from_account_id, to_account_id: t.to_account_id,
     currency: t.currency, return_shop: t.return_shop ?? null, rate: t.rate, mono: !!t.mono_op_id, splits: sc.get(t.id) ?? 0,
     v: dc ? (dc.type === 'EXPENSE' ? -amount : amount) : t.action === 'INCOME' || t.action === 'RETURN' ? amount : t.action === 'EXPENSE' ? -amount : amount,
-    foreign, sym: OP_SYM[cur] ?? cur,
+    foreign, cur, sym: OP_SYM[cur] ?? cur,
     name: clean(t.note) || clean(c?.name) || (tr ? 'Перевод' : 'Операция'),
     cat: dc ? clean(dc.name) : tr ? 'Перевод' : sc.get(t.id) ? splitLabel(sp?.get(t.id), cm, sc.get(t.id)) : un ? 'Без категории' : clean(c?.name) || 'Без категории',
     acc: tr ? `${clean(fa?.name) || '?'} → ${clean(ta?.name) || '?'}` : clean(acc?.name),

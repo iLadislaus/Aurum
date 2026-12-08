@@ -186,7 +186,7 @@
         {#snippet amount()}<div class="big"><span class="v">{amt}</span><u>{o.sym}</u></div>{/snippet}
         {#snippet chip()}
           {#if tr}<div class="ct"><OpAvatar icon="swap" size={34} /><span class="cn" class:lg={o.name.length > 22}>{o.name}</span></div>
-          {:else}<div class="ct">{#if o.uncat && (o.splits || !o.note.trim() || !logoFor(o.name))}<span class="q">?</span>{:else}<OpAvatar icon={o.icon} size={34} name={o.splits ? '' : o.name} />{/if}<span class="cn" class:lg={o.name.length > 22}>{o.name}</span></div>{/if}
+          {:else}<div class="ct">{#if o.uncat && (o.splits || !o.note.trim() || !logoFor(o.name))}<span class="q">?</span>{:else}<OpAvatar icon={o.icon} size={34} name={o.splits ? '' : o.name} cur={o.cur} />{/if}<span class="cn" class:lg={o.name.length > 22}>{o.name}</span></div>{/if}
         {/snippet}
         {#snippet acct()}
           {#if tr}

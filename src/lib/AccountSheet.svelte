@@ -85,7 +85,7 @@
           <div class="cd rise" style="--i:{Math.min(4 + gi * 2, 12)}">
             {#each g.ops as o (o.id)}
               <div class="r" role="button" tabindex="0" onclick={() => show(o)} onkeydown={(e) => e.key === 'Enter' && show(o)}>
-                <OpAvatar icon={o.icon} size={34} name={o.splits ? '' : o.name} />
+                <OpAvatar icon={o.icon} size={34} name={o.splits ? '' : o.name} cur={o.cur} />
                 <div class="m"><div class="n">{o.name}</div><div class="s">{o.cat}</div></div>
                 <span class="ar"><b class:pos={o.amount > 0}>{o.amount > 0 ? '+' : ''}{c(o.amount)}</b>{#if o.net != null}<small class="nt">итого {c(o.net)}</small>{/if}</span>
               </div>

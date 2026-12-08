@@ -492,7 +492,7 @@
           {#each g.items as t (t.id)}
             <div class="row ro" class:sel={sel.has(t.id)} class:un={t.uncat} role="row" tabindex="0" use:longpress={(el) => menuOp(el, t)} onclick={(e) => rowClick(e, t)} onkeydown={(e) => { if (e.key === 'Enter') openOp(t, key); else if (e.key === ' ') { e.preventDefault(); pickRow(t, e); } }}>
               <span class="ck"><input type="checkbox" checked={sel.has(t.id)} onclick={(e) => { e.stopPropagation(); pickRow(t, e); }} aria-label="Выбрать" /><svg viewBox="0 0 12 12" aria-hidden="true"><path pathLength="1" d="M2.5 6.3 L5 8.6 L9.6 3.6" /></svg><b></b></span>
-              <span class="nc">{#if t.uncat}<span class="q">?</span>{:else}<OpAvatar icon={t.icon} size={34} name={t.splits ? '' : t.name} />{/if}<span class="nm"><b>{t.name}</b><small>{sort.k === 'date' ? hm(t.date) : dm(t.date) + ', ' + hm(t.date)}{t.mono ? ' · банк' : ''}</small></span></span>
+              <span class="nc">{#if t.uncat}<span class="q">?</span>{:else}<OpAvatar icon={t.icon} size={34} name={t.splits ? '' : t.name} cur={t.cur} />{/if}<span class="nm"><b>{t.name}</b><small>{sort.k === 'date' ? hm(t.date) : dm(t.date) + ', ' + hm(t.date)}{t.mono ? ' · банк' : ''}</small></span></span>
               <span class="cc"><span class="tag" class:un={t.uncat}>{t.cat}</span></span>
               <span class="ac">{t.acc}</span>
               <span class="r"><span class="am" class:pos={t.v > 0 && t.action !== 'TRANSFER'} class:tr={t.action === 'TRANSFER'}>{amt(t)}</span>{#if t.net != null}<small class="nt">итого {fmt(t.net, t.net % 1 ? 2 : 0)} {t.sym}</small>{/if}</span>
@@ -509,7 +509,7 @@
         {#each g.items as t, i (t.id)}
           <SwipeRow id={t.id} norepeat={t.action === 'TRANSFER' && !t.paired} rlabel={t.paired ? 'Разъединить' : 'Разделить'} rconfirm={!!t.paired} dlabel="Изменить" dconfirm={false} dgold full onrepeat={() => (t.paired ? unpair(t) : splitOp(t))} ondelete={() => editOp(t)}>
             <div class="op" class:un={t.uncat} class:top={i > 0} role="button" tabindex="0" use:longpress={(el) => menuOp(el, t)} onclick={() => !sw.id && openOp(t, key)} onkeydown={(e) => e.key === 'Enter' && openOp(t, key)}>
-              {#if t.uncat}<span class="q">?</span>{:else}<OpAvatar icon={t.icon} size={38} name={t.splits ? '' : t.name} />{/if}
+              {#if t.uncat}<span class="q">?</span>{:else}<OpAvatar icon={t.icon} size={38} name={t.splits ? '' : t.name} cur={t.cur} />{/if}
               <div class="nm"><b>{t.name}</b><small>{t.cat}{t.acc ? ' · ' + t.acc : ''}</small></div>
               <span class="ar"><span class="am" class:pos={t.v > 0 && t.action !== 'TRANSFER'} class:tr={t.action === 'TRANSFER'}>{amt(t)}</span>{#if t.net != null}<small class="nt">итого {fmt(t.net, t.net % 1 ? 2 : 0)} {t.sym}</small>{/if}</span>
             </div>

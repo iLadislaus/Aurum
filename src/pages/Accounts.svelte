@@ -213,11 +213,11 @@
       <div class="lux dbs rise" style="--i:6">
         <div class="dl">
           <span class="lb2"><i style:background="#FF8A7E"></i>Я должен</span><b class="neg">{debts.length ? '−' + cash(Math.round(debtSum), 0) : '0 ₴'}</b>
-          <span class="pps">{#each debts as x (x.id)}<button class="pp" title={x.small || x.name} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Долг', balance: x.balance })} use:longpress={(el) => menuDebt(el, x)}><span class="av">{x.name.trim()[0]?.toUpperCase()}</span>{x.name} <b class="neg">{x.amount}</b></button>{/each}</span>
+          <span class="pps">{#each debts as x (x.id)}<button class="pp" title={x.small || x.name} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Долг', balance: x.balance, currency: x.currency })} use:longpress={(el) => menuDebt(el, x)}><span class="av">{x.name.trim()[0]?.toUpperCase()}</span>{x.name} <b class="neg">{x.amount}</b></button>{/each}</span>
         </div>
         <div class="scl"><i style:flex={Math.max(debtSum, 0.0001)} style:background="linear-gradient(90deg,#B4574A,#FF9F93)"></i><i style:flex={Math.max(creditSum, 0.0001)} style:background="linear-gradient(90deg,#9BE3A6,#3F9A57)"></i></div>
         <div class="dl r">
-          <span class="pps">{#each credits as x (x.id)}<button class="pp" title={x.small || x.name} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Мне должны', balance: x.balance })} use:longpress={(el) => menuCredit(el, x)}><span class="av">{x.name.trim()[0]?.toUpperCase()}</span>{x.name} <b class="pos">{x.amount}</b></button>{/each}</span>
+          <span class="pps">{#each credits as x (x.id)}<button class="pp" title={x.small || x.name} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Мне должны', balance: x.balance, currency: x.currency })} use:longpress={(el) => menuCredit(el, x)}><span class="av">{x.name.trim()[0]?.toUpperCase()}</span>{x.name} <b class="pos">{x.amount}</b></button>{/each}</span>
           <b class="pos">{credits.length ? '+' + cash(Math.round(creditSum), 0) : '0 ₴'}</b><span class="lb2"><i style:background="#7ED08A"></i>Мне должны</span>
         </div>
       </div>
@@ -253,7 +253,7 @@
       <div class="sh rise" style="--i:3"><h2>Долги</h2></div>
       <div class="cd rise" style="--i:3">
         {#each debts as x, i (x.id)}
-          <SwipeRow id={'ac' + x.id} rlabel="Операция" rconfirm={false} dlabel="Перевод" dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: x.id })} ondelete={() => openNewOp(null, { acc: x.id, type: 'TRANSFER' })}><AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} neg top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Долг', balance: x.balance })} onlong={(el) => menuDebt(el, x)} /></SwipeRow>
+          <SwipeRow id={'ac' + x.id} rlabel="Операция" rconfirm={false} dlabel="Перевод" dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: x.id })} ondelete={() => openNewOp(null, { acc: x.id, type: 'TRANSFER' })}><AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} neg top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Долг', balance: x.balance, currency: x.currency })} onlong={(el) => menuDebt(el, x)} /></SwipeRow>
         {/each}
       </div>
       </div>
@@ -264,7 +264,7 @@
       <div class="sh rise" style="--i:3"><h2>Мне должны</h2><span>{cash(creditSum, 0)}</span></div>
       <div class="cd rise" style="--i:3">
         {#each credits as x, i (x.id)}
-          <SwipeRow id={'ac' + x.id} rlabel="Мне вернули" rconfirm={false} nodelete full onrepeat={() => back(x.id)}><AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} pos top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Мне должны', balance: x.balance })} onlong={(el) => menuCredit(el, x)} /></SwipeRow>
+          <SwipeRow id={'ac' + x.id} rlabel="Мне вернули" rconfirm={false} nodelete full onrepeat={() => back(x.id)}><AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} pos top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Мне должны', balance: x.balance, currency: x.currency })} onlong={(el) => menuCredit(el, x)} /></SwipeRow>
         {/each}
       </div>
       </div>
