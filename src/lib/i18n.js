@@ -25,6 +25,13 @@ export const lang = first();
 // для дат и чисел: toLocaleDateString(LOC, …)
 export const LOC = LOCALES[lang];
 if (typeof document !== 'undefined') document.documentElement.lang = lang;
+// сохранённые экраны и справочники собраны на прошлом языке: после смены языка их выбрасываем
+try {
+  if (localStorage.getItem('aurum.cachelang') !== lang) {
+    Object.keys(localStorage).filter((k) => k.startsWith('aurum.c2.') || k === 'aurum.refs1').forEach((k) => localStorage.removeItem(k));
+    localStorage.setItem('aurum.cachelang', lang);
+  }
+} catch { /* нет хранилища */ }
 
 // t('Привет, {name}', { name }) — подстановки в фигурных скобках
 export function t(ru, vars) {

@@ -25,7 +25,7 @@ async function namesFetch(input, init = {}) {
   const url = String(input?.url ?? input);
   const method = (init.method ?? input?.method ?? 'GET').toUpperCase();
   if (method !== 'GET' || !namesOn || !NAMED.test(url.split('?')[0])) return fetch(input, init);
-  const u = new URL(url);
+  const u = new globalThis.URL(url);
   const sel = u.searchParams.get('select') || '';
   if (!/(^|,)name(,|$)/.test(sel)) return fetch(input, init);
   u.searchParams.set('select', sel + ',names');
