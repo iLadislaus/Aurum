@@ -22,7 +22,7 @@
   <div class="cd">
     {#each list as o, i (o.id + ':' + i)}
       <button class="op" class:top={i > 0} onclick={() => show(o)}>
-        <OpAvatar icon={o.icon || 'tag'} size={34} name={o.splits ? '' : o.name} />
+        <OpAvatar icon={o.icon || 'tag'} size={34} name={o.splits ? '' : o.name} cur={o.cur} />
         <span class="nm"><b>{o.name || o.note || 'Операция'}</b><small>{ruDate(dayKey(o.date))} · {o.cat}{o.acc ? ' · ' + o.acc : ''}</small></span>
         <span class="am" class:pos={(o.part ?? 0) > 0 && drill?.signed}>{drill?.signed ? ((o.part ?? 0) >= 0 ? '+' : '−') : ''}{cash(Math.abs(o.part ?? o.amount), 2).replace('−', '')}</span>
       </button>

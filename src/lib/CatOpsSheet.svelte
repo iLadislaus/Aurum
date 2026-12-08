@@ -61,7 +61,7 @@
       <div class="cd">
         {#each g.items as o, i (o.id)}
           <div class="op" class:top={i > 0} role="button" tabindex="0" onclick={() => openOp(o, key)} onkeydown={(e) => e.key === 'Enter' && openOp(o, key)}>
-            <OpAvatar icon={o.icon} size={38} name={o.splits ? '' : o.name} />
+            <OpAvatar icon={o.icon} size={38} name={o.splits ? '' : o.name} cur={o.cur} />
             <div class="nm"><b>{o.name}</b><small>{o.acc || o.cat}</small></div>
             <span class="ar"><span class="am" class:pos={o.v > 0}>{amt(o)}</span>{#if o.net != null}<small class="nt">итого {fmt(o.net, o.net % 1 ? 2 : 0)} {o.sym}</small>{/if}</span>
           </div>
