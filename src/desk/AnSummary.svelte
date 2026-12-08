@@ -8,6 +8,9 @@
   let { r, open } = $props();
 
   const COL = ['#F6E3A1', '#D9A93F', '#B8862C', '#8A6212', '#5C4A22'];
+  // бублик «Куда уходят деньги» — те же различимые цвета, что у доната трат на Главной
+  const DCOL = ['#F6E3A1', '#E8B04A', '#C77B3A', '#E39A8A', '#8C7A4A'];
+  let dh = $state(-1);
   const GLYPH = { bad: '!', good: '✓', warn: '◆', info: '★' };
   // советы: сначала тревожные, потом остальные; до шести штук
   const ORDER = { bad: 0, warn: 1, good: 2, info: 3 };
@@ -53,12 +56,14 @@
   const donut = $derived.by(() => {
     const lead = r.cats.slice(0, 4);
     const rest = r.cats.slice(4);
-    const list = lead.map((c, i) => ({ name: c.name, v: c.value, c: COL[i], change: c.change, ops: c.ops }));
+    const list = lead.map((c, i) => ({ name: c.name, v: c.value, c: DCOL[i], change: c.change, ops: c.ops }));
     const rv = rest.reduce((s, c) => s + c.value, 0);
-    if (rv > 0) list.push({ name: 'Прочее', v: rv, c: COL[4], change: null, ops: rest.flatMap((c) => c.ops) });
+    if (rv > 0) list.push({ name: 'Прочее', v: rv, c: DCOL[4], change: null, ops: rest.flatMap((c) => c.ops) });
     const tot = list.reduce((s, x) => s + x.v, 0) || 1;
     let off = 0;
-    return list.map((x, i) => { const p = (x.v / tot) * 100; const seg = { ...x, p: Math.round(p), da: `${Math.max(0.1, p - (list.length > 1 ? 1.2 : 0))} 100`, off: -off, dl: `${0.2 + i * 0.15}s` }; off += p; return seg; });
+    // как на Главной: скруглённые концы съедают ~3.6 из 100, поэтому зазор 7 и сдвиг на половину зазора
+    const gap = list.length > 1 ? 7 : 0, sh = list.length > 1 ? 3.5 : 0;
+    return list.map((x, i) => { const p = (x.v / tot) * 100, l = Math.max(0.5, p - gap); const seg = { ...x, p: Math.round(p), da: `${l} ${100 - l}`, off: -(off + sh), dl: `${0.2 + i * 0.12}s` }; off += p; return seg; });
   });
   const mandP = $derived(r.exp > 0 ? Math.round((r.mand / r.exp) * 100) : 0);
 
@@ -264,14 +269,16 @@
       <div class="dn">
         <div class="dr">
           <svg viewBox="0 0 120 120" width="150" height="150" aria-hidden="true">
-            <circle cx="60" cy="60" r="44" fill="none" stroke="rgba(232,194,119,.1)" stroke-width="16" />
-            {#each donut as s (s.name)}<circle class="arc" cx="60" cy="60" r="44" fill="none" pathLength="100" stroke={s.c} stroke-width="16" stroke-dashoffset={s.off} stroke-dasharray={s.da} style:animation-delay={s.dl} />{/each}
+            <circle cx="60" cy="60" r="44" fill="none" stroke="rgba(232,194,119,.08)" stroke-width="10" />
+            <circle cx="60" cy="60" r="35" fill="#15120b" stroke="rgba(232,194,119,.18)" stroke-width=".6" />
+            {#each donut as s, i (s.name)}<circle class="dsg" class:dim={dh >= 0 && dh !== i} cx="60" cy="60" r="44" fill="none" pathLength="100" stroke={s.c} stroke-width="10" stroke-linecap="round" stroke-dashoffset={s.off} stroke-dasharray={s.da} style:animation-delay={s.dl} />{/each}
           </svg>
-          <div class="rc"><small>{donut[0].name}</small><b class="gtx">{donut[0].p}%</b></div>
+          <!-- без крупной цифры в кольце; при наведении на строку — её доля -->
+          <div class="rc dc"><small>{dh >= 0 ? donut[dh].p + '%' : 'ТОП-' + donut.filter((x) => x.name !== 'Прочее').length}</small><b>{dh >= 0 ? donut[dh].name : 'категорий'}</b></div>
         </div>
         <div class="crs">
-          {#each donut as c (c.name)}
-            <button class="cr" onclick={() => open?.(`${c.name} · ${r.period.label}`, c.ops)}><i style:background={c.c}></i><span>{c.name}</span><b>{f(c.v)} ₴</b>{#if c.change != null}<em class:neg={c.change > 0} class:pos={c.change < 0}>{c.change > 0 ? '+' : c.change < 0 ? '−' : ''}{Math.abs(c.change)}%</em>{:else}<em class="mu">{c.p}%</em>{/if}</button>
+          {#each donut as c, ci (c.name)}
+            <button class="cr" class:dim={dh >= 0 && dh !== ci} onmouseenter={() => (dh = ci)} onmouseleave={() => (dh = -1)} onclick={() => open?.(`${c.name} · ${r.period.label}`, c.ops)}><i style:background={c.c}></i><span>{c.name}</span><b>{f(c.v)} ₴</b>{#if c.change != null}<em class:neg={c.change > 0} class:pos={c.change < 0}>{c.change > 0 ? '+' : c.change < 0 ? '−' : ''}{Math.abs(c.change)}%</em>{:else}<em class="mu">{c.p}%</em>{/if}</button>
           {/each}
           {#if r.comparable}<div class="sm mu cap2">справа — изменение к прошлому периоду</div>{/if}
         </div>
@@ -449,7 +456,13 @@
   .crs { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .cr { display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 6px; margin: 0 -6px; border-radius: 9px; font-size: 13.5px; white-space: nowrap; color: inherit; text-align: left; transition: background .15s; }
   .cr:hover { background: rgba(232, 194, 119, .08); }
-  .cr i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+  .cr i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .cr { transition: background .15s, opacity .2s; } .cr.dim { opacity: .45; }
+  /* сегменты бублика: появляются по очереди (без анимации stroke-dasharray — в Safari она ломает доли) */
+  .dsg { transition: opacity .2s; animation: svSeg .6s ease-out both; } .dsg.dim { opacity: .3; }
+  @keyframes svSeg { from { opacity: 0; } }
+  .dc small { font-size: 9.5px; letter-spacing: .08em; color: #9A917B; margin: 0 0 3px; }
+  .dc b { font-size: 11.5px !important; font-weight: 600; color: #E8C277; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cr span { flex: 1; min-width: 0; color: #cfc8b3; overflow: hidden; text-overflow: ellipsis; }
   .cr b { font-variant-numeric: tabular-nums; }
   .cr em { width: 46px; text-align: right; font-style: normal; font-size: 12px; }
