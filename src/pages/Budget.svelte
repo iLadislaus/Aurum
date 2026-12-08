@@ -165,7 +165,7 @@
         {/if}
       {/snippet}
       <div class="lux c12 ct rise" style="--i:2">
-        <div class="tr th"><span class="byw">{_t('Категория')} {@render bysw()}</span><span>{_t('План и факт')}{#if ym === cur}<span class="wd">{_t(' · черта — сегодня')}</span>{/if}</span><span>{_t('Потрачено')}</span><span>{_t('План')}</span><span>{_t('Осталось')}</span></div>
+        <div class="tr th"><span class="byw">{@render bysw()}</span><span>{_t('План и факт')}{#if ym === cur}<span class="wd">{_t(' · черта — сегодня')}</span>{/if}</span><span>{_t('Потрачено')}</span><span>{_t('План')}</span><span>{_t('Осталось')}</span></div>
         {#each glist as [h, l] (h)}{@render tgrp(h, l)}{/each}
         {#if out.length}
           <div class="tr gp ob"><span>{_t('Вне плана')}</span><span></span><span>{fmt(sum(out, 'fact'))} ₴</span><span>—</span><span></span></div>
@@ -280,8 +280,8 @@
   .bd { position: absolute; top: -6px; right: 4px; background: var(--neg); color: #fff; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; }
   .byr { display: flex; justify-content: flex-end; margin: 0 6px 10px; }
   .byw { display: flex; align-items: center; gap: 10px; }
-  .bys { display: inline-flex; background: var(--fill, rgba(255,255,255,.06)); border-radius: 9px; padding: 2px; text-transform: none; letter-spacing: 0; }
-  .bys button { font: inherit; font-size: 12px; font-weight: 600; color: var(--muted, #9A917B); background: none; border: 0; padding: 4px 10px; border-radius: 7px; cursor: pointer; }
+  .bys { flex: none; display: inline-flex; background: var(--fill, rgba(255,255,255,.06)); border-radius: 9px; padding: 2px; text-transform: none; letter-spacing: 0; }
+  .bys button { white-space: nowrap; flex: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted, #9A917B); background: none; border: 0; padding: 4px 10px; border-radius: 7px; cursor: pointer; }
   .bys button.on { color: #1a1408; background: linear-gradient(160deg, #EBC77A, #B8862C); }
   h2 { display: flex; justify-content: space-between; margin: 0 16px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); font-weight: 600; }
   h2 span { text-transform: none; letter-spacing: 0; font-weight: 400; } h2 span b { color: var(--text); font-weight: 600; }
@@ -353,7 +353,7 @@
   .al.ok { background: rgba(48,209,88,.08); box-shadow: inset 0 0 0 .5px rgba(126,208,138,.35); } .al.ok b { color: #7ED08A; } .al.ok span { color: #cfe9d3; }
   /* единая таблица категорий */
   .ct { padding: 6px 0 8px; }
-  .tr { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr) 110px 110px 120px; align-items: center; gap: 16px; padding: 0 22px; min-height: 54px; width: 100%; text-align: left; }
+  .tr { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr) 110px 110px 136px; align-items: center; gap: 16px; padding: 0 22px; min-height: 54px; width: 100%; text-align: left; }
   .tr > :nth-child(n + 3) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .tr.th { min-height: 40px; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #9A917B; }
   .tr.th > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -386,7 +386,8 @@
   @media (max-width: 1279px) {
     .c5, .c7 { grid-column: 1 / -1; }
     .dk { gap: 8px; } .dk .btn { padding: 0 13px; } .dk .btn :global(svg) { display: none; }
-    .tr { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 84px 84px 90px; gap: 12px; padding: 0 18px; }
+    .tr { grid-template-columns: minmax(224px, 1.6fr) minmax(0, 1fr) 92px 92px 110px; gap: 12px; padding: 0 18px; }
+    .tr.th { letter-spacing: .02em; } .bys button { padding: 4px 8px; }
     .wd { display: none; }
     .inc { grid-template-columns: 38px minmax(0, 1fr); gap: 12px; padding: 16px 18px; } .inc svg { width: 38px; height: 38px; }
   }

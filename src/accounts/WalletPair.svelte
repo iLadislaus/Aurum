@@ -9,11 +9,11 @@
 </script>
 
 <div class="pair" class:compact>
-  <button class="half he" onclick={() => open(he)} use:longpress={(el) => onmenu?.(el, he)}>
+  <button class="half he" class:compact onclick={() => open(he)} use:longpress={(el) => onmenu?.(el, he)}>
     <span class="who"><span class="av"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5z" fill="currentColor"/></svg></span>{_t('Он')}</span>
     <span><b class:neg={he.balance < 0}>{fmt(he.balance, 0)}<small>₴</small></b><span class="sub">{_t('кошелёк')}</span></span>
   </button>
-  <button class="half she" onclick={() => open(she)} use:longpress={(el) => onmenu?.(el, she)}>
+  <button class="half she" class:compact onclick={() => open(she)} use:longpress={(el) => onmenu?.(el, she)}>
     <span class="who">{_t('Она')}<span class="av"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3.5c-3 0-5 2.3-5 5.3 0 2.4-.6 4-1.6 5.2 1.6.7 3.6.9 6.6.9s5-.2 6.6-.9c-1-1.2-1.6-2.8-1.6-5.2 0-3-2-5.3-5-5.3z" fill="currentColor" opacity=".55"/><circle cx="12" cy="8.6" r="3.6" fill="currentColor"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7z" fill="currentColor"/></svg></span></span>
     <span><b class:neg={she.balance < 0}>{fmt(she.balance, 0)}<small>₴</small></b><span class="sub">{_t('кошелёк')}</span></span>
   </button>
