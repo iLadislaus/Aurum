@@ -3,8 +3,7 @@
   import { fmt } from '../lib/format.js';
   import { longpress } from '../lib/longpress.js';
   import { openAcct } from '../lib/acctsheet.svelte.js';
-  import { openNewOp } from '../lib/newop.svelte.js';
-  // Два кошелька одной парной карточкой: слева «Он» (золото), справа «Она» (розовое золото), ⇄ посередине — перевод между ними
+  // Два кошелька одной парной карточкой: слева «Он» (золото), справа «Она» (розовое золото)
   let { he, she, onmenu, compact = false } = $props();
   const open = (a) => openAcct({ id: a.id, name: a.name, kind: _t('Кошелёк'), balance: a.balance });
 </script>
@@ -18,7 +17,6 @@
     <span class="who">{_t('Она')}<span class="av"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3.5c-3 0-5 2.3-5 5.3 0 2.4-.6 4-1.6 5.2 1.6.7 3.6.9 6.6.9s5-.2 6.6-.9c-1-1.2-1.6-2.8-1.6-5.2 0-3-2-5.3-5-5.3z" fill="currentColor" opacity=".55"/><circle cx="12" cy="8.6" r="3.6" fill="currentColor"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7z" fill="currentColor"/></svg></span></span>
     <span><b class:neg={she.balance < 0}>{fmt(she.balance, 0)}<small>₴</small></b><span class="sub">{_t('кошелёк')}</span></span>
   </button>
-  <button class="sw" aria-label={_t('Перевод между кошельками')} title={_t('Перевод между кошельками')} onclick={() => openNewOp(null, { acc: he.id, type: 'TRANSFER' })}>⇄</button>
 </div>
 
 <style>
@@ -40,6 +38,4 @@
   .he b small { color: #E8C277; } .she b small { color: #F0B3AA; }
   b.neg { color: #FF8A7E; }
   .sub { display: block; font-size: 11.5px; color: #7D7560; }
-  .sw { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: #E8C277; background: #0b0b0b; box-shadow: inset 0 0 0 .5px rgba(232,194,119,.5), 0 0 14px rgba(232,194,119,.25); transition: transform .15s; }
-  .sw:hover { transform: translate(-50%, -50%) scale(1.1); }
 </style>
