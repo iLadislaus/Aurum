@@ -13,6 +13,7 @@
   import PlanPage from '../desk/PlanPage.svelte';
   import DistPage from '../desk/DistPage.svelte';
   import CatsPage from '../desk/CatsPage.svelte';
+  import { envGroups } from '../lib/pockets.js';
 
   const MON = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
   const now = new Date();
@@ -60,6 +61,9 @@
     return o;
   }
   const exp = $derived((d?.cats ?? []).filter((c) => !c.income && !c.debt && (c.plan > 0 || c.fact > 0)));
+  // как группировать категории: обязательные/необязательные или по конвертам (как лежат деньги в папке)
+  let by = $state(localStorage.getItem('aurum.budgetBy') === 'env' ? 'env' : 'mand');
+  const setBy = (v) => { by = v; localStorage.setItem('aurum.budgetBy', v); };
   const mand = $derived(exp.filter((c) => c.mand && c.plan > 0));
   const opt = $derived(exp.filter((c) => !c.mand && c.plan > 0));
   const out = $derived([...(d?.cats ?? []).filter((c) => !c.income && c.debt && c.fact > 0), ...exp.filter((c) => !c.plan && c.fact > 0)]);
@@ -76,8 +80,17 @@
   const P = $derived(pctOf(spent, planned));
   const TP = $derived(Math.round(T * 100));
   const gs = $derived([['Обязательные', mand, '#F6E3A1', 50], ['Необязательные', opt, '#D9A542', 36]].map(([n, l, col, r]) => { const f = sum(l, 'fact'), p = sum(l, 'plan'), q = pctOf(f, p); return { n, col, r, f, p, q, over: f > p, fast: f <= p && ym === cur && q > TP + 10 }; }));
+  const glist = $derived.by(() => {
+    if (by !== 'env' || !d?.envs) return [['Обязательные', mand], ['Необязательные', opt]];
+    const { groups, none } = envGroups([...mand, ...opt].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), d.envs);
+    return [...groups.filter((g) => g.cats.length).map((g) => ['✉ ' + g.env.name, g.cats]), ['₴ Без конверта', none]];
+  });
   const incGroups = $derived(['Аванс', 'Зарплата', 'Другое'].map((g, i) => { const l = inc.filter((c) => c.grp === g); return { g, l, plan: sum(l, 'plan'), got: sum(l, 'fact'), free: d?.free[i] ?? 0 }; }).filter((x) => x.l.length));
 </script>
+
+{#snippet bysw()}
+  <span class="bys" role="group" aria-label="Группировать"><button class:on={by === 'mand'} onclick={(e) => { e.stopPropagation(); setBy('mand'); }}>Обязательные</button><button class:on={by === 'env'} onclick={(e) => { e.stopPropagation(); setBy('env'); }}>По конвертам</button></span>
+{/snippet}
 
 {#if view.desktop && bg.plan}<PlanPage />
 {:else if view.desktop && bg.dist}<DistPage />
@@ -151,9 +164,8 @@
         {/if}
       {/snippet}
       <div class="lux c12 ct rise" style="--i:2">
-        <div class="tr th"><span>Категория</span><span>План и факт{#if ym === cur}<span class="wd">{' · черта — сегодня'}</span>{/if}</span><span>Потрачено</span><span>План</span><span>Осталось</span></div>
-        {@render tgrp('Обязательные', mand)}
-        {@render tgrp('Необязательные', opt)}
+        <div class="tr th"><span class="byw">Категория {@render bysw()}</span><span>План и факт{#if ym === cur}<span class="wd">{' · черта — сегодня'}</span>{/if}</span><span>Потрачено</span><span>План</span><span>Осталось</span></div>
+        {#each glist as [h, l] (h)}{@render tgrp(h, l)}{/each}
         {#if out.length}
           <div class="tr gp ob"><span>Вне плана</span><span></span><span>{fmt(sum(out, 'fact'))} ₴</span><span>—</span><span></span></div>
           {#each out as c (c.id)}
@@ -219,8 +231,8 @@
       <button class="ab" onclick={openDist}><Icon name="swap" size={17} />Разложить{#if badge > 0}<span class="bd">{fmt(badge)}</span>{/if}</button>
     </div>
 
-    {@render group('Обязательные', mand)}
-    {@render group('Необязательные', opt)}
+    <div class="byr">{@render bysw()}</div>
+    {#each glist as [h, l] (h)}{@render group(h, l)}{/each}
 
     {#if out.length}
       <h2>Вне плана<span><b>{fmt(sum(out, 'fact'))}</b> ₴</span></h2>
@@ -265,6 +277,11 @@
   .ab { position: relative; height: 44px; border-radius: 14px; background: var(--card); box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--gold); transition: transform .15s; } .ab:active { transform: scale(.95); }
   .ab.p { background: linear-gradient(160deg, #EBC77A, #B8862C); color: #fff; }
   .bd { position: absolute; top: -6px; right: 4px; background: var(--neg); color: #fff; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; }
+  .byr { display: flex; justify-content: flex-end; margin: 0 6px 10px; }
+  .byw { display: flex; align-items: center; gap: 10px; }
+  .bys { display: inline-flex; background: var(--fill, rgba(255,255,255,.06)); border-radius: 9px; padding: 2px; text-transform: none; letter-spacing: 0; }
+  .bys button { font: inherit; font-size: 12px; font-weight: 600; color: var(--muted, #9A917B); background: none; border: 0; padding: 4px 10px; border-radius: 7px; cursor: pointer; }
+  .bys button.on { color: #1a1408; background: linear-gradient(160deg, #EBC77A, #B8862C); }
   h2 { display: flex; justify-content: space-between; margin: 0 16px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); font-weight: 600; }
   h2 span { text-transform: none; letter-spacing: 0; font-weight: 400; } h2 span b { color: var(--text); font-weight: 600; }
   .grp { background: var(--card); border-radius: 16px; margin-bottom: 22px; overflow: hidden; box-shadow: var(--shadow); }

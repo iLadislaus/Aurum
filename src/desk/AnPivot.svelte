@@ -11,6 +11,7 @@
   const COL = ['#F2D27F', '#D9A542', '#B8862C', '#8F6A22', '#E9A07A', '#7FC29B', '#6E6A5E'];
   const BUILT = [
     { name: 'Категории › магазины', cfg: { rows: ['cat', 'shop'] } },
+    { name: 'Конверты › категории', cfg: { rows: ['env', 'cat'] } },
     { name: 'Счета › категории', cfg: { rows: ['acc', 'cat'] } },
     { name: 'По дням недели', cfg: { rows: ['cat'], cols: 'wd' } },
     { name: 'Средний чек', cfg: { rows: ['cat'], val: 'avg' } },

@@ -172,7 +172,7 @@
           {@const p = Math.min(100, Math.round((m / r.plan) * 100))}
           {@const e = envOf(r.c.env)}
           <div class="dt rw">
-            <div class="nm"><div class="ic"><Icon name={r.c.icon} size={16} /></div><div class="m"><b>{r.c.name}</b><small>✉ {e.name} · {fmt(e.balance)} ₴<span class="lg">&nbsp;в конверте</span></small></div></div>
+            <div class="nm"><div class="ic"><Icon name={r.c.icon} size={16} /></div><div class="m"><b>{r.c.name}</b><small>✉ {e.name} · {fmt(r.c.pocket ?? e.balance)} ₴<span class="lg">&nbsp;{(e.pockets?.length > 1 ? 'в кармашке' : 'в конверте')}</span></small></div></div>
             <span class="mu">{fmt(r.plan)}</span><span>{fmt(m)}</span><span class={left <= 0 ? 'pos' : 'gd'}>{left <= 0 ? 'готово ✓' : fmt(left)}</span>
             <span class="pr pc"><span class="bar"><i class:ok={p >= 100} style:width="{p}%"></i></span><small class="mu">{p}%</small></span>
             <span><input class="am" inputmode="numeric" placeholder="0" value={shown(r.c.id)} oninput={(ev) => ed(r.c.id, ev.currentTarget.value)} onfocus={(ev) => ev.currentTarget.select()} onblur={() => blur(r.c.id)} aria-label="Сумма {r.c.name}" /></span>

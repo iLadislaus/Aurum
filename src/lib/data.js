@@ -5,6 +5,7 @@ import { OP_COLS } from './opcols.js';
 import { offline } from './sync.js';
 import { netDown } from './net.svelte.js';
 import { opsRows, opsFreshSince } from './opsstore.js';
+import { pocketBalances, pocketList } from './pockets.js';
 
 const first = (y, m) => new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
 const MON = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -142,12 +143,16 @@ const nz = (x) => Number(x || 0);
 // Экран «Счета»: карты Monobank одной группой, Wallet и Cash, конверты, валютные счета, долги
 export async function loadAccounts() {
   const now = new Date();
-  const [acc, bal, sum] = await Promise.all([
+  const [acc, bal, sum, cat] = await Promise.all([
     sb.from('accounts').select('id,name,icon,is_budget_source,block,currency,is_foreign,is_monobank,is_debt'),
     sb.from('account_balances').select('id,balance,credit_limit'),
-    sb.rpc('month_summary', { p_month: first(now.getFullYear(), now.getMonth()) })
+    sb.rpc('month_summary', { p_month: first(now.getFullYear(), now.getMonth()) }),
+    sb.from('categories').select('id,name,icon,sort_order,target_account_id').eq('type', 'EXPENSE').not('target_account_id', 'is', null).order('sort_order')
   ]);
-  for (const r of [acc, bal, sum]) if (r.error) throw r.error;
+  for (const r of [acc, bal, sum, cat]) if (r.error) throw r.error;
+  // кармашки конвертов: чьи деньги лежат в общем конверте (операции берём из копии на устройстве)
+  const pcats = cat.data.map((c) => ({ id: c.id, name: clean(c.name), icon: c.icon, env: c.target_account_id }));
+  const pb = await opsRows().then((rows) => pocketBalances(rows, pcats)).catch(() => new Map());
 
   const bm = new Map(bal.data.map((b) => [b.id, b]));
   const rows = acc.data.map((a) => ({
@@ -164,7 +169,8 @@ export async function loadAccounts() {
   // карты Monobank: показываем только с кредитным лимитом или с деньгами (белые без лимита и с нулём скрыты)
   const cards = home.filter((a) => a.mono && (a.limit > 0 || Math.abs(a.balance) > 0.004));
   const cashes = home.filter((a) => !a.mono && a.block === 'card');
-  const envs = home.filter((a) => !a.mono && a.block === 'env').sort((a, b) => b.balance - a.balance);
+  const envs = home.filter((a) => !a.mono && a.block === 'env').sort((a, b) => b.balance - a.balance)
+    .map((a) => ({ ...a, pockets: pocketList(a.id, pcats, pb) }));
 
   // валютные счета по валютам
   const fx = new Map();
@@ -351,7 +357,7 @@ function mapOp(t, cm, am, sc, sp) {
   const dc = tr && c?.is_debt ? c : null; // перевод по долгу: берём долг («Debt taken») или гасим («Debt repayment»)
   return {
     id: t.id, date: t.date, action: t.action, amount, to_amount: t.to_amount == null ? null : Number(t.to_amount),
-    note: t.note || '', category_id: t.category_id, account_id: t.account_id, from_account_id: t.from_account_id, to_account_id: t.to_account_id,
+    note: t.note || '', category_id: t.category_id, account_id: t.account_id, from_account_id: t.from_account_id, to_account_id: t.to_account_id, pocket_id: t.pocket_id ?? null,
     currency: t.currency, return_shop: t.return_shop ?? null, rate: t.rate, mono: !!t.mono_op_id, splits: sc.get(t.id) ?? 0,
     v: dc ? (dc.type === 'EXPENSE' ? -amount : amount) : t.action === 'INCOME' || t.action === 'RETURN' ? amount : t.action === 'EXPENSE' ? -amount : amount,
     foreign, cur, sym: OP_SYM[cur] ?? cur,
@@ -471,9 +477,9 @@ export async function repeatOp(o) {
 
 // Категории для выбора в карточке и создании
 export async function loadCategories() {
-  const r = await sb.from('categories').select('id,name,type,icon,sort_order,is_debt').order('sort_order');
+  const r = await sb.from('categories').select('id,name,type,icon,sort_order,is_debt,target_account_id').order('sort_order');
   if (r.error) throw r.error;
-  return { list: r.data.map((c) => ({ id: c.id, name: clean(c.name), type: c.type, icon: c.icon || 'tag', debt: !!c.is_debt })) };
+  return { list: r.data.map((c) => ({ id: c.id, name: clean(c.name), type: c.type, icon: c.icon || 'tag', debt: !!c.is_debt, env: c.type === 'EXPENSE' ? c.target_account_id : null })) };
 }
 
 // Названия платежей для окна «Логотипы»: каждое один раз, частые первыми; категория — самая частая у названия
@@ -608,7 +614,8 @@ export async function saveOp(id, f) {
     date: f.date, action: f.action, amount: f.amount, note: f.note || null, category_id: f.category_id ?? null,
     account_id: f.action === 'TRANSFER' ? null : f.account_id, from_account_id: f.action === 'TRANSFER' ? f.from_account_id : null,
     to_account_id: f.action === 'TRANSFER' ? f.to_account_id : null, currency: f.currency || 'UAH',
-    to_amount: f.action === 'TRANSFER' ? f.to_amount ?? null : null, rate: f.action === 'TRANSFER' ? f.rate ?? null : null
+    to_amount: f.action === 'TRANSFER' ? f.to_amount ?? null : null, rate: f.action === 'TRANSFER' ? f.rate ?? null : null,
+    pocket_id: f.pocket_id ?? null
   };
   if (id) {
     const chk = await sb.from('transactions').select('mono_op_id').eq('id', id).limit(1);

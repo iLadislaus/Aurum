@@ -14,6 +14,7 @@
   import { refresh, peek } from '../lib/cache.svelte.js';
   import { layer } from '../lib/desktop.svelte.js';
   import { fmt, plural } from '../lib/format.js';
+  import { envGroups } from '../lib/pockets.js';
 
   const ICONS = ['cart', 'eat', 'home', 'car', 'health', 'care', 'cloth', 'digital', 'film', 'family', 'gift', 'sofa', 'sport', 'study', 'bank', 'card', 'cash', 'wallet', 'coin', 'basket', 'chart', 'swap', 'pen', 'tag'];
   const MODES = ['Плавно', 'Разово', 'Частями'];
@@ -55,7 +56,9 @@
 
   const list = $derived.by(() => {
     const s = q.trim().toLowerCase();
-    const base = tab ? inc : exp.filter((c) => !only || (only === 'env' ? envOf(c.env) : !envOf(c.env)));
+    // расходы идут кучками по конвертам: сначала категории каждого конверта, потом из Cash
+    const byEnv = d ? (({ groups, none }) => [...groups.flatMap((g) => g.cats), ...none])(envGroups(exp, d.envs)) : exp;
+    const base = tab ? inc : byEnv.filter((c) => !only || (only === 'env' ? envOf(c.env) : !envOf(c.env)));
     return s ? base.filter((c) => c.name.toLowerCase().includes(s)) : base;
   });
   const modeLine = (c) => (c.income ? `доход · ${c.grp.toLowerCase()}` : c.mode === 'Частями' ? `частями · ${c.parts} в месяц` : c.mode.toLowerCase());
@@ -90,7 +93,7 @@
   }
   const S = $derived(draft && draft.id ? six(draft.id) : null);
   const sMax = $derived(S ? Math.max(1, ...S) : 1);
-  const used = $derived(new Set((d?.cats ?? []).filter((x) => x.id !== draft?.id && x.env).map((x) => x.env)));
+  const mates = (envId) => (d?.cats ?? []).filter((x) => x.id !== draft?.id && x.env === envId).map((x) => x.name);
 </script>
 
 <section class="dp">
@@ -121,7 +124,7 @@
           {@const v = avg(c.id)}
           <button class="ct rw" class:sel={sel === c.id} onclick={() => pick(c)}>
             <span class="nm"><span class="ic"><Icon name={c.icon} size={16} /></span><span class="m"><b>{c.name}{#if c.mand}<i class="md"></i>{/if}</b><small>{modeLine(c)}</small></span></span>
-            <span><span class="tag">{c.income ? c.grp : e ? '✉ ' + e.name : '₴ Из Cash'}</span></span>
+            <span><span class="tag">{c.income ? c.grp : e ? '✉ ' + e.name : '₴ Из Cash'}</span>{#if e}<small class="pk">в кармашке {fmt(c.pocket ?? 0)} ₴</small>{/if}</span>
             <span class="r">{v == null ? '…' : v ? fmt(Math.round(v)) + ' ₴' : '—'}</span>
             <span class="r mu rl">{rules ? rulesOf(c.id) : '…'}</span>
           </button>
@@ -139,7 +142,7 @@
             <div class="fr"><span>Конверт</span>
               <select class="dd" aria-label="Конверт" value={draft.env ?? ''} onchange={(ev) => (draft.env = d.envs.find((x) => String(x.id) === ev.currentTarget.value)?.id ?? null)}>
                 <option value="">₴ Без конверта · из Cash</option>
-                {#each d.envs as e (e.id)}<option value={e.id}>✉ {e.name}{used.has(e.id) ? ' (уже занят)' : ''}</option>{/each}
+                {#each d.envs as e (e.id)}<option value={e.id}>✉ {e.name}{mates(e.id).length ? ` (вместе с ${mates(e.id).join(', ')})` : ''}</option>{/each}
               </select></div>
             <div class="blk"><div class="lb">Как тратится</div><div class="chips">{#each MODES as m (m)}<button class="chip" class:on={draft.mode === m} onclick={() => (draft.mode = m)}>{m}</button>{/each}</div>
               {#if draft.mode === 'Частями'}<div class="st"><span>Частей в месяц</span><button onclick={() => (draft.parts = Math.max(2, draft.parts - 1))}>−</button><b>{draft.parts}</b><button onclick={() => (draft.parts = Math.min(8, draft.parts + 1))}>+</button></div>{/if}</div>
@@ -190,6 +193,7 @@
   .m { min-width: 0; display: block; } .m b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
   .m small { display: block; font-size: 12px; color: #9A917B; margin-top: 2px; }
   .ct .tag { display: inline-block; vertical-align: middle; }
+  .ct .pk { display: block; margin-top: 3px; font-size: 11px; color: var(--muted, #a99366); font-variant-numeric: tabular-nums; }
   .ed { display: flex; flex-direction: column; position: sticky; top: 12px; }
   .cap { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #a99366; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: #E8C277; box-shadow: 0 0 8px #E8C277; }

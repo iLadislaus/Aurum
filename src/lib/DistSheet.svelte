@@ -122,7 +122,7 @@
                 <div class="ic"><Icon name={r.c.icon} size={17} /></div>
                 <div class="m"><b>{r.c.name}</b><small class="pp">план {fmt(r.plan)} · разложено {fmt(r.done + tot(r.c.id))}</small>
                   <div class="bar"><i class:d={lf <= 0} style:width="{Math.min(100, (r.done + tot(r.c.id)) / r.plan * 100)}%"></i></div>
-                  <small class="env"><Icon name="mail" size={12} /><span>{envOf(r.c.env).name} · в конверте {fmt(envOf(r.c.env).balance)} ₴</span></small></div>
+                  <small class="env"><Icon name="mail" size={12} /><span>{envOf(r.c.env).name} · {envOf(r.c.env).pockets?.length > 1 ? 'в кармашке' : 'в конверте'} {fmt(r.c.pocket ?? envOf(r.c.env).balance)} ₴</span></small></div>
                 <div class="rt"><input class="am" inputmode="numeric" placeholder="0" value={shown(r.c.id)} oninput={(e) => ed(r.c.id, e.currentTarget.value)} onfocus={(e) => e.currentTarget.select()} onblur={() => blur(r.c.id)} />
                   <span class="nd" class:ok={lf <= 0}>{lf <= 0 ? 'готово ✓' : 'ещё ' + fmt(lf)}</span></div>
               </div>{/each}</div>

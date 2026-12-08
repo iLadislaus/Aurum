@@ -5,7 +5,7 @@ import { ledger, addDays } from './report.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 export const WHATS = [['exp', 'Расходы'], ['inc', 'Доходы'], ['all', 'Всё']];
-export const DIMS = [['cat', 'Категория'], ['shop', 'Магазин'], ['acc', 'Счёт'], ['mand', 'Обязательность'], ['wd', 'День недели']];
+export const DIMS = [['cat', 'Категория'], ['env', 'Конверт'], ['shop', 'Магазин'], ['acc', 'Счёт'], ['mand', 'Обязательность'], ['wd', 'День недели']];
 export const COLS = [['month', 'Месяцы'], ['week', 'Недели'], ['wd', 'Дни недели'], ['acc', 'Счета'], ['none', 'Итог']];
 export const VALS = [['sum', 'Сумма'], ['cnt', 'Операций'], ['avg', 'Средний чек'], ['share', 'Доля']];
 export const TOTALS = [['both', 'Строк и столбцов'], ['rows', 'Только строк'], ['none', 'Без итогов']];
@@ -68,6 +68,12 @@ export function cube(raw, period, months, cfg) {
   };
   const dim = (d, x) => {
     if (d === 'cat') { const c = cm.get(x.cat); return { key: 'c' + x.cat, name: c?.name || 'Без категории', icon: c?.icon || 'tag', sort: c?.name || '' }; }
+    // конверт категории: в нём лежат деньги на эту категорию; доходы и категории без конверта — своими строками
+    if (d === 'env') {
+      if (x.type === 'inc') return { key: 'ei', name: 'Доходы', icon: 'coin', sort: '~~' };
+      const e = am.get(cm.get(x.cat)?.target_account_id);
+      return e ? { key: 'e' + e.id, name: e.name, icon: 'mail', sort: e.name } : { key: 'e0', name: 'Без конверта', icon: 'cash', sort: '~' };
+    }
     if (d === 'shop') { const n = shopName(x.op); return { key: 's' + n.toLowerCase(), name: n || 'Без названия', icon: 'cart', logo: !!n, sort: n.toLowerCase() }; }
     if (d === 'acc') { const a = am.get(x.op.account_id); return { key: 'a' + (x.op.account_id ?? 0), name: a?.name || 'Без счёта', icon: 'wallet', sort: a?.name || '' }; }
     if (d === 'mand') { const k = x.type === 'inc' ? 'i' : x.mand ? 'm' : 'o'; return { key: 'm' + k, name: { i: 'Доходы', m: 'Обязательные', o: 'Необязательные' }[k], icon: k === 'm' ? 'lock' : 'tag', sort: k }; }

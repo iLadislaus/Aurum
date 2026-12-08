@@ -7,6 +7,7 @@
   import { fmt } from './format.js';
   import { onMount } from 'svelte';
   import CatsHead from './CatsHead.svelte';
+  import { envGroups } from './pockets.js';
 
   const ICONS = ['cart', 'eat', 'home', 'car', 'health', 'care', 'cloth', 'digital', 'film', 'family', 'gift', 'sofa', 'sport', 'study', 'bank', 'card', 'cash', 'wallet', 'coin', 'basket', 'chart', 'swap', 'pen', 'tag'];
   let d = $derived(peek('bcats'));
@@ -77,7 +78,9 @@
     try { await deleteBudgetCat(draft.id, delTo); await load(); view = 1; } catch (e) { err = e.message || 'Не удалось удалить'; }
     busy = false;
   }
-  const used = $derived(new Set((d?.cats ?? []).filter((x) => x.id !== draft?.id && x.env).map((x) => x.env)));
+  // в одном конверте может быть несколько категорий — показываем, с кем он общий
+  const mates = (envId) => (d?.cats ?? []).filter((x) => x.id !== draft?.id && x.env === envId).map((x) => x.name);
+  const eg = $derived(d ? envGroups(withE, d.envs).groups.filter((g) => g.cats.length) : []);
   const subtitle = (c) => (c.income ? 'доход' : (c.mand ? 'обязательная · ' : '') + c.mode.toLowerCase());
   const MODES = ['Плавно', 'Разово', 'Частями'];
   const GRP = ['Аванс', 'Зарплата', 'Другое'];
@@ -98,14 +101,17 @@
         {#if tab === 0}
           <CatsHead nEnv={withE.length} nCash={noE.length} bind:only />
           {#if only !== 'cash'}<h2>С конвертом<span>{withE.length}</span></h2>
-          <div class="grp">{#each withE as c, k (c.id)}{@render row(c, k)}{/each}</div>{/if}
+          {#each eg as g, gi (g.env.id)}
+            <div class="eh"><Icon name={g.env.icon} size={14} /><b>{g.env.name}</b><span>{fmt(g.env.balance)} ₴</span></div>
+            <div class="grp">{#each g.cats as c, k (c.id)}{@render row(c, k + gi)}{/each}</div>
+          {/each}{/if}
           {#if only !== 'env'}<h2>Без конверта · из Cash<span>{noE.length}</span></h2>
           <div class="grp">{#each noE as c, k (c.id)}{@render row(c, k + withE.length)}{/each}</div>{/if}
         {:else}
           <h2>Доходы<span>{inc.length}</span></h2>
           <div class="grp">{#each inc as c, k (c.id)}{@render row(c, k)}{/each}</div>
         {/if}
-        <p class="hint">Конверт показывает, из каких денег платится категория. Суммы и остатки считаются в плане.</p>
+        <p class="hint">Конверт показывает, из каких денег платится категория. В одном конверте может быть несколько категорий: у каждой свой кармашек, сумма справа — сколько в нём лежит.</p>
       {/if}
     </div>
 
@@ -140,7 +146,7 @@
         <div class="nav"><button class="back" aria-label="Назад" onclick={back}><Icon name="chevron" size={22} /></button><b>Конверт</b><span class="sp"></span></div>
         <div class="card"><button class="opt" class:on={!draft.env} onclick={() => { draft.env = null; view = 2; }}><div class="ic"><Icon name="cash" size={17} /></div><div class="m"><b>Без конверта</b><small>платится из Cash</small></div><span class="ck"></span></button></div>
         <div class="fl">Существующие конверты</div>
-        <div class="card">{#each d.envs as e (e.id)}<button class="opt" class:on={draft.env === e.id} onclick={() => { draft.env = e.id; view = 2; }}><div class="ic"><Icon name={e.icon} size={17} /></div><div class="m"><b>{e.name}</b>{#if used.has(e.id)}<small>уже у другой категории</small>{/if}</div><span class="ck"></span></button>{/each}</div>
+        <div class="card">{#each d.envs as e (e.id)}<button class="opt" class:on={draft.env === e.id} onclick={() => { draft.env = e.id; view = 2; }}><div class="ic"><Icon name={e.icon} size={17} /></div><div class="m"><b>{e.name}</b>{#if mates(e.id).length}<small>вместе с {mates(e.id).join(', ')}</small>{/if}</div><span class="ck"></span></button>{/each}</div>
         <p class="hint">Здесь только выбор. Новые конверты создаются в «Счетах».</p>
       {:else if view === 4}
         <div class="nav"><button class="back" aria-label="Назад" onclick={back}><Icon name="chevron" size={22} /></button><b>Удалить</b><button class="done x" disabled={!delTo || busy} onclick={doDelete}>Удалить</button></div>
@@ -158,7 +164,7 @@
   <button class="r" style="--k:{k}" onclick={() => open(c)}>
     <div class="ic"><Icon name={c.icon} size={17} /></div>
     <div class="m"><b>{c.name}</b><small>{c.income ? 'доход' : c.mode.toLowerCase()}</small></div>
-    <div class="ch">{#if c.mand && !c.income}<em class="bdg">обяз.</em>{/if}{#if c.income}<span class="pill no">{c.grp}</span>{:else if e}{#if norm(e.name) !== norm(c.name)}<span class="pill"><Icon name={e.icon} size={14} />{e.name}</span>{/if}{:else}<span class="pill no">Cash</span>{/if}</div>
+    <div class="ch">{#if c.mand && !c.income}<em class="bdg">обяз.</em>{/if}{#if c.income}<span class="pill no">{c.grp}</span>{:else if e}<span class="pill"><Icon name="mail" size={14} />{fmt(c.pocket ?? 0)} ₴</span>{:else}<span class="pill no">Cash</span>{/if}</div>
     <span class="chev"><Icon name="chevron" size={14} /></span>
   </button>
 {/snippet}
@@ -186,6 +192,9 @@
   .warnb b { display: block; font-size: 14px; } .warnb em { font-style: normal; color: var(--muted); }
   h2 { display: flex; justify-content: space-between; margin: 0 14px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); font-weight: 600; }
   h2 span { font-weight: 400; }
+  .eh { display: flex; align-items: center; gap: 6px; margin: 12px 14px 6px; font-size: 13px; color: var(--gold); }
+  .eh b { font-weight: 600; flex: 1; }
+  .eh span { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
   .grp, .card { background: var(--card); border-radius: 16px; margin-bottom: 18px; overflow: hidden; box-shadow: var(--shadow); }
   .card { margin-bottom: 14px; }
   .r, .opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px 9px 14px; text-align: left; position: relative; min-height: 52px; }
