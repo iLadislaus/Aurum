@@ -81,13 +81,29 @@
   const rateMax = $derived(Math.max(25, ...months.map((m) => Math.abs(m.rate ?? 0))));
   const pdMax = $derived(Math.max(1, ...months.map((m) => m.perDay)));
 
-  // траты по дням: последние 31 день периода и лимит в день
+  // траты по дням: последние 31 день периода и лимит в день.
+  // Идущий период показываем неделями (просьба владельца): до конца текущей недели, будущие дни — точки, без всего месяца
+  const nextDay = (d) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+  const kf = (v) => (v >= 1000 ? (v / 1000).toFixed(1).replace('.', ',') + 'k' : String(Math.round(v)));
   const daily = $derived.by(() => {
     const D = r.days.slice(-31);
     if (!D.length) return null;
     const limit = r.plan.any && isMonth ? r.plan.total / N : r.avgDay;
     const mx = Math.max(1, limit, ...D.map((d) => d.value));
-    return { list: D.map((d, i) => ({ h: Math.max(2, (d.value / mx) * 100), over: limit > 0 && d.value > limit, dl: `${i * 18}ms`, t: `${short(d.day)}: ${f(d.value)} ₴` })), limit, ly: (limit / mx) * 100, over: D.filter((d) => limit > 0 && d.value > limit).length, n: D.length, first: short(D[0].day), mid: short(D[Math.floor(D.length / 2)].day), end: short(D.at(-1).day) };
+    const list = D.map((d) => ({ day: d.day, v: d.value, h: d.value > 0 ? Math.max(2.5, (d.value / mx) * 100) : 0, over: limit > 0 && d.value > limit }));
+    // будущие дни до воскресенья текущей недели, но не дальше конца периода
+    const last = D.at(-1).day;
+    if (last < P.to) {
+      let d = last;
+      while ((new Date(d + 'T00:00:00Z').getUTCDay() || 7) !== 7) { d = nextDay(d); if (d > P.to) break; list.push({ day: d, fut: true }); }
+    }
+    const top = Math.max(...D.map((d) => d.value));
+    const n = D.length, step = list.length > 16 ? 7 : list.length > 9 ? 2 : 1;
+    return {
+      list: list.map((d, i) => ({ ...d, base: d.over ? (limit / mx) * 100 : 0, lab: d.over ? kf(d.v) : '', tl: !d.fut && d.v === top && d.v > 0, ax: i === 0 || i === n - 1 || i === list.length - 1 || i % step === 0 ? String(Number(d.day.slice(8, 10))) : '', now: i === n - 1 && last < P.to, dl: `${i * 18}ms`, t: d.fut ? short(d.day) : `${short(d.day)}: ${f(d.v)} ₴` })),
+      limit, ly: (limit / mx) * 100, over: D.filter((d) => limit > 0 && d.value > limit).length, n,
+      fc: isMonth && last < P.to ? Math.round((r.exp / n) * N) : null
+    };
   });
   const week = $derived.by(() => {
     const mx = Math.max(1, ...r.weekdays.map((w) => w.value));
@@ -296,11 +312,20 @@
     <div class="tt"><h2>Расходы по дням</h2>{#if daily}<span class="sm mu">{daily.n} дн · пунктир — {r.plan.any && isMonth ? 'план' : 'среднее'} {f(daily.limit)} ₴ в день</span>{/if}</div>
     {#if daily}
       <div class="dd">
-        {#if daily.limit > 0}<div class="lim" style:bottom="{daily.ly}%"></div>{/if}
-        {#each daily.list as d, i (i)}<i class:ov={d.over} style:height="{d.h}%" style:animation-delay={d.dl} title={d.t}></i>{/each}
+        {#if daily.limit > 0}<div class="lim" style:bottom="{daily.ly}%"><span>{f(daily.limit)}</span></div>{/if}
+        {#each daily.list as d, i (d.day)}
+          <div class="dc2" title={d.t}>
+            {#if d.fut}<em class="fd"></em>
+            {:else if d.h > 0}
+              {#if d.lab}<small class="dv" class:tl={d.tl} style:bottom="calc({d.h}% + 4px)">{d.lab}</small>{/if}
+              <i class:ov={d.over} style:height="{d.h}%" style:--b="{d.base > 0 ? (d.base / d.h) * 100 : 100}%" style:animation-delay={d.dl}></i>
+            {:else}<em class="fd"></em>
+            {/if}
+          </div>
+        {/each}
       </div>
-      <div class="ax sm mu"><span>{daily.first}</span><span>{daily.mid}</span><span>{daily.end}</span></div>
-      <div class="tri"><div><span>В среднем</span><b>{f(r.avgDay)} ₴</b></div><div><span>Самый дорогой</span><b>{r.topDay ? `${f(r.topDay.value)} ₴ · ${short(r.topDay.day)}` : '—'}</b></div><div><span>Дней выше {r.plan.any && isMonth ? 'плана' : 'среднего'}</span><b class:neg={daily.over > daily.n / 3}>{daily.over} из {daily.n}</b></div></div>
+      <div class="ax2">{#each daily.list as d (d.day)}<span class:on={d.now}>{d.ax}</span>{/each}</div>
+      <div class="tri" class:q4={daily.fc != null}><div><span>В среднем за день</span><b>{f(r.avgDay)} ₴</b></div><div><span>Самый дорогой</span><b>{r.topDay ? `${f(r.topDay.value)} ₴ · ${short(r.topDay.day)}` : '—'}</b></div><div><span>Дней выше {r.plan.any && isMonth ? 'плана' : 'среднего'}</span><b class:neg={daily.over > daily.n / 3}>{daily.over} из {daily.n}</b></div>{#if daily.fc != null}<div><span>Прогноз на месяц</span><b>{f(daily.fc)} ₴</b></div>{/if}</div>
     {:else}<p class="mu sm em">Трат по дням нет</p>{/if}
   </section>
 
@@ -475,10 +500,19 @@
   .sp.wh { height: 14px; }
   .sp.wh i { border-radius: 99px; transform-origin: left; animation: svGx 1s cubic-bezier(.3, .8, .2, 1) .4s both; }
 
-  .dd { position: relative; flex: 1; min-height: 140px; display: flex; gap: 4px; align-items: flex-end; margin-top: 6px; }
-  .dd i { flex: 1; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, #F6E3A1, #B8892B); transform-origin: bottom; animation: svGy .7s cubic-bezier(.2, .9, .3, 1) both; }
-  .dd i.ov { background: linear-gradient(180deg, #FF8A7E, #8a3a30); }
-  .lim { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(232, 194, 119, .6); pointer-events: none; z-index: 1; }
+  .dd { position: relative; flex: 1; min-height: 140px; display: flex; gap: 4px; align-items: flex-end; margin-top: 22px; }
+  /* по дням: тонкие капсулы; часть выше плана — красная, над такими днями сумма; будущие дни недели — точки */
+  .dc2 { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+  .dd i { display: block; width: 100%; max-width: 12px; border-radius: 99px; transform-origin: bottom; animation: svGy .7s cubic-bezier(.2, .9, .3, 1) both;
+    background: linear-gradient(180deg, #F6E3A1, #B8892B); }
+  .dd i.ov { background: linear-gradient(180deg, #FF9F93, #D0675A) top / 100% calc(100% - var(--b)) no-repeat, linear-gradient(180deg, #F6E3A1, #B8892B); }
+  .fd { width: 4px; height: 4px; border-radius: 50%; background: rgba(232, 194, 119, .25); }
+  .dv { position: absolute; left: 50%; transform: translateX(-50%); font-size: 10.5px; font-weight: 600; color: #FF9F93; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .dv.tl { color: #F6E3A1; }
+  .lim { position: absolute; left: 0; right: 0; border-top: 1.5px dashed rgba(244, 238, 221, .35); pointer-events: none; z-index: 1; }
+  .lim span { position: absolute; right: 0; top: -17px; padding: 0 4px; font-size: 11px; color: #cfc8b3; background: #0d0c09; border-radius: 4px; }
+  .ax2 { display: flex; gap: 4px; margin: 6px 0 2px; font-size: 10.5px; color: #7D7560; } .ax2 span { flex: 1; min-width: 0; text-align: center; } .ax2 .on { color: #F6E3A1; font-weight: 600; }
+  .tri.q4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ax { display: flex; justify-content: space-between; }
 
   .wk { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; align-items: end; min-height: 170px; }
