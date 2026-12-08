@@ -58,7 +58,7 @@
     const g = gotT[t], dn = doneT[t] + used(t), base = Math.max(g, dn, 1), L = (dn / base) * 100, G = 1.6;
     return L > 0 ? [{ c: rem < 0 ? '#FF8A7E' : '#F6E3A1', da: `${Math.max(0.01, L - G)} ${100 - L + G}`, off: -G / 2 }] : [];
   });
-  const status = $derived(gotT[t] <= 0 ? _t('{a}: в этом месяце на Cash ещё ничего не пришло', { a: _t(TABS[t]) }) : rem < 0 ? _t('Не хватает {a} ₴, уменьши суммы', { a: fmt(-rem) }) : rem === 0 ? _t('{a}: всё разложено ✓', { a: _t(TABS[t]) }) : _t('{a}: свободно для раскладки {b} ₴', { a: TABS[t], b: fmt(rem) }));
+  const status = $derived(gotT[t] <= 0 ? _t('{a}: в этом месяце на Банк ещё ничего не пришло', { a: _t(TABS[t]) }) : rem < 0 ? _t('Не хватает {a} ₴, уменьши суммы', { a: fmt(-rem) }) : rem === 0 ? _t('{a}: всё разложено ✓', { a: _t(TABS[t]) }) : _t('{a}: свободно для раскладки {b} ₴', { a: TABS[t], b: fmt(rem) }));
 
   const srcs = $derived(TABS.map((n, k) => { const dn = doneT[k] + used(k), p = gotT[k] ? Math.min(100, Math.round((dn / gotT[k]) * 100)) : 0; return { n: _t(n), p, t: gotT[k] ? _t('{a} из {b} ₴', { a: fmt(dn), b: fmt(gotT[k]) }) : _t('не приходило') }; }));
   const catName = (id) => d?.cats.find((c) => c.id === id)?.name ?? '—';
@@ -107,7 +107,7 @@
 
 <section class="dp">
   <div class="dh">
-    <div class="t"><button class="bk" onclick={closeDist}><span class="ch">‹</span>{_t('Бюджет')}</button><h1>{_t('Разложить деньги')}</h1><div class="sb">{label} · {_t('из Cash в конверты · считается только раскладка этого месяца')}</div></div>
+    <div class="t"><button class="bk" onclick={closeDist}><span class="ch">‹</span>{_t('Бюджет')}</button><h1>{_t('Разложить деньги')}</h1><div class="sb">{label} · {_t('из Банка в конверты · считается только раскладка этого месяца')}</div></div>
     <div class="sg">{#each TABS as n, k (n)}<button class:on={k === t} onclick={() => { t = k; ask = false; }}>{_t(n)}<span class="fr">· {fmt(freeT[k])} ₴</span></button>{/each}</div>
   </div>
   {#if err}<p class="er">{err}</p>{/if}
@@ -127,7 +127,7 @@
         </div>
         <div class="kvs">
           <div class="cap"><span class="dot"></span>{_t(TABS[t])} · {MON[now.getMonth()]}</div>
-          <div class="kv"><i style="background:#E8C277"></i><span>{_t('Пришло на Cash')}</span><b>{fmt(gotT[t])} ₴</b></div>
+          <div class="kv"><i style="background:#E8C277"></i><span>{_t('Пришло на Банк')}</span><b>{fmt(gotT[t])} ₴</b></div>
           <div class="kv ln"><i style="background:#F6E3A1"></i><span>{_t('Разложено')}</span><b>{fmt(doneT[t] + used(t))} ₴</b></div>
           <div class="kv ln"><i style="background:rgba(232,194,119,.3)"></i><span>{_t('Ещё по плану')}</span><b>{fmt(needAll)} ₴</b></div>
         </div>
@@ -148,7 +148,7 @@
       <h2>{_t('Сейчас уйдёт')}</h2>
       <div class="al">{#each alloc as x, i (i)}<i title={x.n} style:flex={x.f} style:background={x.c}></i>{/each}</div>
       <div class="big">{fmt(allSum)}<small>₴</small></div>
-      <div class="sb">{items.length ? _t('{a} из Cash в конверты', { a: nT(items.length) }) : _t('впиши суммы в таблице или заполни по плану')}</div>
+      <div class="sb">{items.length ? _t('{a} из Банка в конверты', { a: nT(items.length) }) : _t('впиши суммы в таблице или заполни по плану')}</div>
       {#if okMsg}<div class="ok">{okMsg}</div>{/if}
       <div class="acts">
         <button class="btn" disabled={!dist || freeT[t] <= 0} onclick={autoFill}><Icon name="chart" size={15} />{_t('Заполнить по плану')}</button>
@@ -182,7 +182,7 @@
       {/each}
       {#if !groups.length}<p class="msg">{_t('Нет категорий с конвертом и планом на этот месяц. Задай план и привяжи конверты в «Категориях».')}</p>{/if}
     </div>
-    <p class="sb nt">{_t('Накопления в конвертах план не закрывают. Категории без конверта платятся из Cash напрямую и здесь не раскладываются.')}</p>
+    <p class="sb nt">{_t('Накопления в конвертах план не закрывают. Категории без конверта платятся из Банка напрямую и здесь не раскладываются.')}</p>
   {:else if !err}<p class="msg">{_t('Загружаю…')}</p>{/if}
 </section>
 

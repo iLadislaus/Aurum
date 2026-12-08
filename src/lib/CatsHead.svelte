@@ -1,6 +1,6 @@
 <script>
   import { _t } from './i18n.js';
-  // Шапка «Категорий»: пончик «с конвертом / из Cash» прорисовывается при открытии, по орбите бегут огоньки.
+  // Шапка «Категорий»: пончик «с конвертом / из Банка» прорисовывается при открытии, по орбите бегут огоньки.
   // Плитки — фильтр списка: нажатие показывает только эти категории, повторное — снова все
   let { nEnv = 0, nCash = 0, only = $bindable(''), wide = false, children } = $props();
   const tot = $derived(nEnv + nCash);
@@ -30,7 +30,7 @@
     </div>
     <div class="tl">
       <button class="st" class:on={only === 'env'} onclick={() => pick('env')}><span class="ico e">✉</span><span class="t"><b>{_t('С конвертом')}</b><small>{_t('копят заранее')}</small></span><span class="n g">{nEnv}</span></button>
-      <button class="st" class:on={only === 'cash'} onclick={() => pick('cash')}><span class="ico">₴</span><span class="t"><b>{_t('Из Cash')}</b><small>{_t('платятся сразу')}</small></span><span class="n">{nCash}</span></button>
+      <button class="st" class:on={only === 'cash'} onclick={() => pick('cash')}><span class="ico">₴</span><span class="t"><b>{_t('Из Банка')}</b><small>{_t('платятся сразу')}</small></span><span class="n">{nCash}</span></button>
     </div>
     {@render children?.()}
   </div>

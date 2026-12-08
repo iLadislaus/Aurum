@@ -102,7 +102,7 @@
     <div class="ic"><Icon name={c.icon} size={17} /></div>
     <div class="m"><b>{c.name}</b>
       {#if e}<small><Icon name="mail" size={13} />{e.name}</small>
-      {:else}<small class="cash"><Icon name="cash" size={13} />{_t('платится из Cash')}</small>{/if}</div>
+      {:else}<small class="cash"><Icon name="cash" size={13} />{_t('платится из Банка')}</small>{/if}</div>
     <div class="rt"><input class="am" inputmode="numeric" placeholder="0" bind:value={txt[c.id]} onfocus={(ev) => ev.currentTarget.select()} onblur={() => blur(c)} /></div>
   </div>
 {/snippet}
