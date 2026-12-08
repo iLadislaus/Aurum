@@ -157,7 +157,7 @@ export async function loadAccounts() {
 
   const bm = new Map(bal.data.map((b) => [b.id, b]));
   const rows = acc.data.map((a) => ({
-    id: a.id, name: clean(a.name), icon: a.icon, src: a.is_budget_source, block: a.block, currency: a.currency,
+    id: a.id, name: clean(a.name), raw: a.raw_name ?? a.name, icon: a.icon, src: a.is_budget_source, block: a.block, currency: a.currency,
     foreign: a.is_foreign, mono: a.is_monobank, debt: a.is_debt,
     balance: nz(bm.get(a.id)?.balance), limit: nz(bm.get(a.id)?.credit_limit)
   }));

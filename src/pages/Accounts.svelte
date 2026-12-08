@@ -20,6 +20,8 @@
   import { view } from '../lib/desktop.svelte.js';
   import { longpress } from '../lib/longpress.js';
   import { openDist } from '../lib/budget.svelte.js';
+  import WalletPair from '../accounts/WalletPair.svelte';
+  import CashAll from '../accounts/CashAll.svelte';
 
   // Меню по долгому нажатию: «Новая операция» и «Перевод» открывают окно со счётом, с которого нажали; остальное подключим позже
   const op = (id) => ({ t: _t('Новая операция'), icon: 'plus', run: () => openNewOp(null, { acc: id }) });
@@ -54,6 +56,17 @@
   const CUR = { USD: '$', EUR: '€' };
   const uniq = (l) => [...new Set(l)];
   let envList = $derived(d ? d.envs : []);
+  // два кошелька «Он / Она»: «Кошелёк» и «Кошелёк N» показываем парой; остальные наличные — как раньше
+  const isWallet = (c) => /^(кошел[её]к|гаманець|wallet)/i.test(c.raw ?? c.name);
+  let pair = $derived.by(() => {
+    const w = (d?.cashes ?? []).filter(isWallet);
+    if (w.length !== 2) return null;
+    const her = w.find((c) => /\sN\s*$/i.test(c.raw ?? c.name));
+    return her ? { he: w.find((c) => c !== her), she: her } : null;
+  });
+  let boxes = $derived((d?.cashes ?? []).filter((c) => !pair || (c !== pair.he && c !== pair.she)));
+  let walletSum = $derived(pair ? pair.he.balance + pair.she.balance : 0);
+  let boxSum = $derived(boxes.reduce((t, c) => t + c.balance, 0));
   // пустые конверты прячутся под стрелкой, как в iOS
   const isEmpty = (e) => Math.abs(e.balance) < 0.005;
   let envFull = $derived(envList.filter((e) => !isEmpty(e)));
@@ -148,6 +161,8 @@
       {/if}
     </div>
 
+    <div class="rise" style="--i:3"><CashAll box={boxSum} wallets={walletSum} envs={d.envsTotal} /></div>
+
     <div class="sh rise" style="--i:3"><h2>{_t('Карты и наличные')}</h2><span>{cash(d.cardCashTotal)}</span></div>
     <div class="tiles rise" style="--i:3">
       {#each d.cards as c (c.id)}
@@ -156,12 +171,13 @@
           <span class="tb2">{#if c.limit > 0}<small>{_t('лимит')} {cash(c.limit, 0)}</small>{/if}<span class="mid" class:neg={c.balance < 0}>{fmt(c.balance, 0)}<small>₴</small></span></span>
         </button>
       {/each}
-      {#each d.cashes as c (c.id)}
+      {#each boxes as c (c.id)}
         <button class="tile cashc" onclick={() => openAcct({ id: c.id, name: c.name, kind: /cash/i.test(c.name) ? _t('Наличные') : _t('Кошелёк'), balance: c.balance })} use:longpress={(el) => menuCash(el, c)}>
           <span class="tt"><b class="gd">{c.name}</b><span><Icon name={c.icon || (/cash/i.test(c.name) ? 'cash' : 'wallet')} size={16} /></span></span>
           <span class="tb2"><span class="mid" class:neg={c.balance < 0}>{fmt(c.balance, 0)}<small>₴</small></span></span>
         </button>
       {/each}
+      {#if pair}<div class="pw"><WalletPair he={pair.he} she={pair.she} onmenu={(el, a) => menuCash(el, a)} /></div>{/if}
     </div>
 
     <!-- конверты: плитки размером с валютные, кольцо — доля от всех конвертов; общая сумма в заголовке -->
@@ -172,7 +188,7 @@
           {@const sh = d.envsTotal > 0 ? Math.max(0, Math.round((e.balance / d.envsTotal) * 100)) : 0}
           <button class="ev" onclick={() => openAcct({ id: e.id, name: e.name, kind: _t('Конверт'), balance: e.balance })} use:longpress={(el) => menuEnv(el, e)}>
             <span class="top"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="rgba(232,194,119,.2)" stroke-width="3" /><circle class="ra" cx="12" cy="12" r="9.5" fill="none" stroke="#E8C277" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="{Math.max(3, sh)} 200" transform="rotate(-90 12 12)" /></svg><span class="tn">{e.name}</span></span>
-            <span><b class:neg={e.balance < 0}>{cash(e.balance, 0)}</b></span>
+            <span><b class:neg={e.balance < 0}>{cash(e.balance, 0)}</b><small>{sh}%</small></span>
           </button>
         {/each}
       </div>
@@ -227,6 +243,8 @@
   {:else}
     <div class="rise" style="--i:1"><BalanceDetail total={d.total} delta={d.delta} pct={d.pct} cardCash={d.cardCashTotal} envs={d.envsTotal} debt={debtSum} at={d.at} /></div>
 
+    <div class="rise cashw" style="--i:2"><CashAll box={boxSum} wallets={walletSum} envs={d.envsTotal} compact /></div>
+
     <div class="cols">
     <div class="blk">
     <div class="sh rise" style="--i:2"><h2>{_t('Карты и наличные')}</h2><span>{cash(d.cardCashTotal)}</span></div>
@@ -243,10 +261,11 @@
           </div>
         {/if}
       {/if}
-      {#each d.cashes as c, i (c.id)}
+      {#each boxes as c, i (c.id)}
         <SwipeRow id={'ac' + c.id} rlabel={_t('Операция')} rconfirm={false} dlabel={_t('Перевод')} dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: c.id })} ondelete={() => openNewOp(null, { acc: c.id, type: 'TRANSFER' })}><AccRow icon={c.icon || (/cash/i.test(c.name) ? 'cash' : 'wallet')} name={c.name} amount={cash(c.balance)} neg={c.balance < 0} top={d.cards.length > 0 || i > 0} onclick={() => openAcct({ id: c.id, name: c.name, kind: /cash/i.test(c.name) ? _t('Наличные') : _t('Кошелёк'), balance: c.balance })} onlong={(el) => menuCash(el, c)} /></SwipeRow>
       {/each}
     </div>
+    {#if pair}<div class="pw ph rise" style="--i:2"><WalletPair he={pair.he} she={pair.she} compact onmenu={(el, a) => menuCash(el, a)} /></div>{/if}
 
     </div>
 
@@ -276,7 +295,7 @@
     <div class="sh rise" style="--i:4"><h2>{_t('Конверты')}</h2><span>{cash(d.envsTotal, 0)}</span></div>
     <div class="cd rise" style="--i:4">
       {#each envFull as e, i (e.id)}
-        <SwipeRow id={'ac' + e.id} rlabel={_t('Операция')} rconfirm={false} dlabel={_t('Перевод')} dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: e.id })} ondelete={() => openNewOp(null, { acc: e.id, type: 'TRANSFER' })}><AccRow icon={e.icon || envIcon(e.name)} name={e.name} amount={cash(e.balance, 0)} top={i > 0} onclick={() => openAcct({ id: e.id, name: e.name, kind: _t('Конверт'), balance: e.balance })} onlong={(el) => menuEnv(el, e)} /></SwipeRow>
+        <SwipeRow id={'ac' + e.id} rlabel={_t('Операция')} rconfirm={false} dlabel={_t('Перевод')} dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: e.id })} ondelete={() => openNewOp(null, { acc: e.id, type: 'TRANSFER' })}><AccRow icon={e.icon || envIcon(e.name)} name={e.name} sub={d.envsTotal > 0 && e.balance > 0 ? Math.round((e.balance / d.envsTotal) * 100) + '%' : ''} amount={cash(e.balance, 0)} top={i > 0} onclick={() => openAcct({ id: e.id, name: e.name, kind: _t('Конверт'), balance: e.balance })} onlong={(el) => menuEnv(el, e)} /></SwipeRow>
       {/each}
       {#if envEmpty.length}
         <div class="ex" class:o={emptyOpen}>
@@ -356,6 +375,9 @@
   .lh { display: flex; align-items: baseline; gap: 10px; } .lh h3 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; } .lh span { font-size: 13px; font-weight: 600; }
   .hc svg { flex: 1; width: 100%; min-height: 100px; margin-top: 10px; display: block; }
   .hm { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12.5px; color: #9A917B; } .hm .on { color: #F6E3A1; font-weight: 600; }
+  .pw { grid-column: span 2; }
+  .pw.ph { margin-top: 10px; }
+  .cashw { margin-top: 14px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
   .tile { height: 116px; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; color: #F4EEDD; transition: transform .15s, box-shadow .2s; }
   .tile:hover { transform: translateY(-2px); }
