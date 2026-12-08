@@ -129,7 +129,7 @@
           {@const v = avg(c.id)}
           <button class="ct rw" class:sel={sel === c.id} onclick={() => pick(c)}>
             <span class="nm"><span class="ic"><Icon name={c.icon} size={16} /></span><span class="m"><b>{c.name}{#if c.mand}<i class="md"></i>{/if}</b><small>{modeLine(c)}</small></span></span>
-            <span><span class="tag">{c.income ? _t(c.grp) : e ? '✉ ' + e.name : _t('₴ Из Cash')}</span>{#if e}<small class="pk">{_t('в кармашке')} {fmt(c.pocket ?? 0)} ₴</small>{/if}</span>
+            <span><span class="tag">{c.income ? _t(c.grp) : e ? '✉ ' + e.name : _t('₴ Из Cash')}</span></span>
             <span class="r">{v == null ? '…' : v ? fmt(Math.round(v)) + ' ₴' : '—'}</span>
             <span class="r mu rl">{rules ? rulesOf(c.id) : '…'}</span>
           </button>

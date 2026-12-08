@@ -72,7 +72,7 @@
       <div class="grp">{#each mand as c (c.id)}{@render erow(c)}{/each}</div>
       <h2>{_t('Необязательные')}<span><b>{fmt(sum(opt))}</b> ₴</span></h2>
       <div class="grp">{#each opt as c (c.id)}{@render erow(c)}{/each}</div>
-      <p class="hint">{_t('Накопления в конвертах план не уменьшают: остаток конверта виден под категорией. Копишь на цель — ставь в план сумму, которую откладываешь в месяц.')}</p>
+      <p class="hint">{_t('Накопления в конвертах план не уменьшают. Копишь на цель — ставь в план сумму, которую откладываешь в месяц.')}</p>
     {:else}
       {#each [_t('Аванс'), _t('Зарплата'), _t('Другое')] as g (g)}
         {@const l = inc.filter((c) => c.grp === g)}
@@ -101,7 +101,7 @@
   <div class="r">
     <div class="ic"><Icon name={c.icon} size={17} /></div>
     <div class="m"><b>{c.name}</b>
-      {#if e}<small><Icon name="mail" size={13} />{e.name} · {(e.pockets?.length > 1 ? _t('в кармашке') : _t('в конверте'))} {fmt(c.pocket ?? e.balance)} ₴</small>
+      {#if e}<small><Icon name="mail" size={13} />{e.name}</small>
       {:else}<small class="cash"><Icon name="cash" size={13} />{_t('платится из Cash')}</small>{/if}</div>
     <div class="rt"><input class="am" inputmode="numeric" placeholder="0" bind:value={txt[c.id]} onfocus={(ev) => ev.currentTarget.select()} onblur={() => blur(c)} /></div>
   </div>

@@ -173,7 +173,7 @@
           {@const p = Math.min(100, Math.round((m / r.plan) * 100))}
           {@const e = envOf(r.c.env)}
           <div class="dt rw">
-            <div class="nm"><div class="ic"><Icon name={r.c.icon} size={16} /></div><div class="m"><b>{r.c.name}</b><small>✉ {e.name} · {fmt(r.c.pocket ?? e.balance)} ₴<span class="lg">&nbsp;{(e.pockets?.length > 1 ? _t('в кармашке') : _t('в конверте'))}</span></small></div></div>
+            <div class="nm"><div class="ic"><Icon name={r.c.icon} size={16} /></div><div class="m"><b>{r.c.name}</b><small>✉ {e.name}</small></div></div>
             <span class="mu">{fmt(r.plan)}</span><span>{fmt(m)}</span><span class={left <= 0 ? 'pos' : 'gd'}>{left <= 0 ? _t('готово ✓') : fmt(left)}</span>
             <span class="pr pc"><span class="bar"><i class:ok={p >= 100} style:width="{p}%"></i></span><small class="mu">{p}%</small></span>
             <span><input class="am" inputmode="numeric" placeholder="0" value={shown(r.c.id)} oninput={(ev) => ed(r.c.id, ev.currentTarget.value)} onfocus={(ev) => ev.currentTarget.select()} onblur={() => blur(r.c.id)} aria-label={_t('Сумма {a}', { a: r.c.name })} /></span>
@@ -182,7 +182,7 @@
       {/each}
       {#if !groups.length}<p class="msg">{_t('Нет категорий с конвертом и планом на этот месяц. Задай план и привяжи конверты в «Категориях».')}</p>{/if}
     </div>
-    <p class="sb nt">{_t('Накопления в конвертах план не закрывают: они показаны серым под категорией. Категории без конверта платятся из Cash напрямую и здесь не раскладываются.')}</p>
+    <p class="sb nt">{_t('Накопления в конвертах план не закрывают. Категории без конверта платятся из Cash напрямую и здесь не раскладываются.')}</p>
   {:else if !err}<p class="msg">{_t('Загружаю…')}</p>{/if}
 </section>
 
