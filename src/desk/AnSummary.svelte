@@ -271,10 +271,10 @@
           <svg viewBox="0 0 120 120" width="150" height="150" aria-hidden="true">
             <circle cx="60" cy="60" r="44" fill="none" stroke="rgba(232,194,119,.08)" stroke-width="10" />
             <circle cx="60" cy="60" r="35" fill="#15120b" stroke="rgba(232,194,119,.18)" stroke-width=".6" />
-            {#each donut as s, i (s.name)}<circle class="dsg" class:dim={dh >= 0 && dh !== i} cx="60" cy="60" r="44" fill="none" pathLength="100" stroke={s.c} stroke-width="10" stroke-linecap="round" stroke-dashoffset={s.off} stroke-dasharray={s.da} style:animation-delay={s.dl} />{/each}
+            {#each donut as s, i (s.name)}<circle class="dsg" class:dim={dh >= 0 && dh !== i} role="presentation" onmouseenter={() => (dh = i)} onmouseleave={() => (dh = -1)} onclick={() => open?.(`${s.name} · ${r.period.label}`, s.ops)} cx="60" cy="60" r="44" fill="none" pathLength="100" stroke={s.c} stroke-width="10" stroke-linecap="round" stroke-dashoffset={s.off} stroke-dasharray={s.da} style:animation-delay={s.dl} />{/each}
           </svg>
           <!-- без крупной цифры в кольце; при наведении на строку — её доля -->
-          <div class="rc dc"><small>{dh >= 0 ? donut[dh].p + '%' : 'ТОП-' + donut.filter((x) => x.name !== 'Прочее').length}</small><b>{dh >= 0 ? donut[dh].name : 'категорий'}</b></div>
+          <div class="rc dc"><small>{dh >= 0 ? donut[dh].p + '%' : 'ТОП-' + donut.length}</small><b>{dh >= 0 ? donut[dh].name : 'категорий'}</b></div>
         </div>
         <div class="crs">
           {#each donut as c, ci (c.name)}
@@ -461,6 +461,7 @@
   /* сегменты бублика: появляются по очереди (без анимации stroke-dasharray — в Safari она ломает доли) */
   .dsg { transition: opacity .2s; animation: svSeg .6s ease-out both; } .dsg.dim { opacity: .3; }
   @keyframes svSeg { from { opacity: 0; } }
+  .dc { pointer-events: none; } .dsg { cursor: pointer; }
   .dc small { font-size: 9.5px; letter-spacing: .08em; color: #9A917B; margin: 0 0 3px; }
   .dc b { font-size: 11.5px !important; font-weight: 600; color: #E8C277; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cr span { flex: 1; min-width: 0; color: #cfc8b3; overflow: hidden; text-overflow: ellipsis; }
