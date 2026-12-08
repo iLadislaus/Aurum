@@ -1,4 +1,6 @@
 <script>
+  import { _t, lang, namesFull } from './i18n.js';
+  import NameFields from './NameFields.svelte';
   import Sheet from './Sheet.svelte';
   import Icon from './Icon.svelte';
   import { bg, closeCats } from './budget.svelte.js';
@@ -50,6 +52,7 @@
   function open(c) {
     isNew = !c;
     draft = c ? { ...c } : { id: 0, name: '', income: false, icon: 'tag', mand: false, mode: 'Плавно', parts: 4, env: null, grp: 'Другое' };
+    draft.names = { ru: '', uk: '', en: '', ...(c?.names ?? {}), [lang]: c?.names?.[lang] || c?.name || '' };
     err = ''; view = 2; snap = isNew ? '' : key();
   }
   // всё, что меняется в форме, сохраняется само: новая категория создаётся при выходе из формы
@@ -57,9 +60,11 @@
   const key = () => JSON.stringify(draft);
   async function flush() {
     clearTimeout(timer);
-    if (!draft || !draft.name.trim() || key() === snap) return;
+    // новая категория создаётся только с названием на всех трёх языках
+    if (!draft || !draft.names?.[lang]?.trim() || (isNew && !namesFull(draft.names)) || key() === snap) return;
+    draft.name = draft.names[lang].trim();
     const k = key();
-    try { await saveBudgetCat(draft); snap = k; await load(); } catch (e) { err = e.message || 'Не удалось сохранить'; }
+    try { await saveBudgetCat(draft); snap = k; await load(); } catch (e) { err = e.message || _t('Не удалось сохранить'); }
   }
   $effect(() => {
     if (!draft || isNew || (view !== 2 && view !== 3)) return;
@@ -69,88 +74,91 @@
     return () => clearTimeout(timer);
   });
   async function back() {
-    if (view === 2) { await flush(); view = 1; return; }
+    if (view === 2) {
+      if (isNew && draft?.names && Object.values(draft.names).some((v) => v.trim()) && !namesFull(draft.names)) { err = _t('Заполните название на всех трёх языках'); return; }
+      await flush(); view = 1; return;
+    }
     view = 2;
   }
   async function askDelete() { delCount = await countCatOps(draft.id).catch(() => 0); delTo = null; view = 4; }
   async function doDelete() {
     if (!delTo) return; busy = true;
-    try { await deleteBudgetCat(draft.id, delTo); await load(); view = 1; } catch (e) { err = e.message || 'Не удалось удалить'; }
+    try { await deleteBudgetCat(draft.id, delTo); await load(); view = 1; } catch (e) { err = e.message || _t('Не удалось удалить'); }
     busy = false;
   }
   // в одном конверте может быть несколько категорий — показываем, с кем он общий
   const mates = (envId) => (d?.cats ?? []).filter((x) => x.id !== draft?.id && x.env === envId).map((x) => x.name);
   const eg = $derived(d ? envGroups(withE, d.envs).groups.filter((g) => g.cats.length) : []);
-  const subtitle = (c) => (c.income ? 'доход' : (c.mand ? 'обязательная · ' : '') + c.mode.toLowerCase());
+  const subtitle = (c) => (c.income ? _t('доход') : (c.mand ? _t('обязательная · ') : '') + _t(c.mode).toLowerCase());
   const MODES = ['Плавно', 'Разово', 'Частями'];
   const GRP = ['Аванс', 'Зарплата', 'Другое'];
   const idx = (arr, v) => Math.max(0, arr.indexOf(v));
 </script>
 
-<Sheet open={bg.cats} ceil={67} onclose={closeCats} title="Категории" bind:full>
+<Sheet open={bg.cats} ceil={67} onclose={closeCats} title={_t('Категории')} bind:full>
   <div class="vp" bind:this={vp}>
     <div class="vs" class:act={view === 1} style:transform="translateX({view === 1 ? 0 : -100}%)" class:off={view !== 1}>
       <div class="bar">
-        {@render seg([`Расходы · ${exp.length}`, `Доходы · ${inc.length}`], tab, (i) => (tab = i))}
-        <button class="plus" aria-label="Новая категория" onclick={() => open(null)}><Icon name="plus" size={20} /></button>
+        {@render seg([_t('Расходы · {a}', { a: exp.length }), _t('Доходы · {a}', { a: inc.length })], tab, (i) => (tab = i))}
+        <button class="plus" aria-label={_t('Новая категория')} onclick={() => open(null)}><Icon name="plus" size={20} /></button>
       </div>
       {#if swap}
-        <button class="warnb" onclick={fix}><Icon name="care" size={20} /><div><b>Связи нужно проверить</b>{swap.a.name} привязана к конверту {swap.env.name}, а у {swap.b.name} конверта нет. <em>Нажми — поменяю местами.</em></div></button>
+        <button class="warnb" onclick={fix}><Icon name="care" size={20} /><div><b>{_t('Связи нужно проверить')}</b>{swap.a.name} {_t('привязана к конверту')} {swap.env.name}, {_t('а у')} {swap.b.name} {_t('конверта нет.')} <em>{_t('Нажми — поменяю местами.')}</em></div></button>
       {/if}
       {#if d}
         {#if tab === 0}
           <CatsHead nEnv={withE.length} nCash={noE.length} bind:only />
-          {#if only !== 'cash'}<h2>С конвертом<span>{withE.length}</span></h2>
+          {#if only !== 'cash'}<h2>{_t('С конвертом')}<span>{withE.length}</span></h2>
           {#each eg as g, gi (g.env.id)}
             <div class="eh"><Icon name={g.env.icon} size={14} /><b>{g.env.name}</b><span>{fmt(g.env.balance)} ₴</span></div>
             <div class="grp">{#each g.cats as c, k (c.id)}{@render row(c, k + gi)}{/each}</div>
           {/each}{/if}
-          {#if only !== 'env'}<h2>Без конверта · из Cash<span>{noE.length}</span></h2>
+          {#if only !== 'env'}<h2>{_t('Без конверта · из Cash')}<span>{noE.length}</span></h2>
           <div class="grp">{#each noE as c, k (c.id)}{@render row(c, k + withE.length)}{/each}</div>{/if}
         {:else}
-          <h2>Доходы<span>{inc.length}</span></h2>
+          <h2>{_t('Доходы')}<span>{inc.length}</span></h2>
           <div class="grp">{#each inc as c, k (c.id)}{@render row(c, k)}{/each}</div>
         {/if}
-        <p class="hint">Конверт показывает, из каких денег платится категория. В одном конверте может быть несколько категорий: у каждой свой кармашек, сумма справа — сколько в нём лежит.</p>
+        <p class="hint">{_t('Конверт показывает, из каких денег платится категория. В одном конверте может быть несколько категорий: у каждой свой кармашек, сумма справа — сколько в нём лежит.')}</p>
       {/if}
     </div>
 
     {#if draft}
     <div class="vs" class:act={view === 2} style:transform="translateX({view === 1 ? 100 : view === 2 ? 0 : -100}%)" class:off={view !== 2}>
-      <div class="nav"><button class="back" aria-label="Назад" onclick={back}><Icon name="chevron" size={22} /></button><b>{isNew ? 'Новая категория' : 'Категория'}</b><span class="sp"></span></div>
+      <div class="nav"><button class="back" aria-label={_t('Назад')} onclick={back}><Icon name="chevron" size={22} /></button><b>{isNew ? _t('Новая категория') : _t('Категория')}</b><span class="sp"></span></div>
       <div class="card">
-        <label class="fr"><span>Название</span><input bind:value={draft.name} placeholder="Название" maxlength="40" oninput={() => (err = '')} /></label>
-        {#if isNew}<div class="fr"><span>Тип</span>{@render seg(['Расход', 'Доход'], draft.income ? 1 : 0, (i) => (draft.income = i === 1))}</div>{/if}
+        <div class="fr nm"><span>{_t('Название')}</span><NameFields bind:names={draft.names} placeholder={_t('Название')} oninput={() => (err = '')} /></div>
+        {#if isNew}<div class="fr"><span>{_t('Тип')}</span>{@render seg([_t('Расход'), _t('Доход')], draft.income ? 1 : 0, (i) => (draft.income = i === 1))}</div>{/if}
       </div>
       {#if !draft.income}
         <div class="card">
-          <div class="fr"><span>Обязательная</span><button class="tg" class:on={draft.mand} onclick={() => (draft.mand = !draft.mand)} aria-label="Обязательная"></button></div>
-          <button class="fr" onclick={() => (view = 3)}><span>Конверт</span><span class="env" class:no={!envOf(draft.env)}>{#if envOf(draft.env)}<Icon name={envOf(draft.env).icon} size={16} />{envOf(draft.env).name}{:else}Без конверта{/if}<Icon name="chevron" size={14} /></span></button>
-          <div class="fr"><span>Как тратится</span>{@render seg(MODES, idx(MODES, draft.mode), (i) => (draft.mode = MODES[i]))}</div>
+          <div class="fr"><span>{_t('Обязательная')}</span><button class="tg" class:on={draft.mand} onclick={() => (draft.mand = !draft.mand)} aria-label={_t('Обязательная')}></button></div>
+          <button class="fr" onclick={() => (view = 3)}><span>{_t('Конверт')}</span><span class="env" class:no={!envOf(draft.env)}>{#if envOf(draft.env)}<Icon name={envOf(draft.env).icon} size={16} />{envOf(draft.env).name}{:else}{_t('Без конверта')}{/if}<Icon name="chevron" size={14} /></span></button>
+          <div class="fr"><span>{_t('Как тратится')}</span>{@render seg(MODES, idx(MODES, draft.mode), (i) => (draft.mode = MODES[i]))}</div>
           {#if draft.mode === 'Частями'}
-            <div class="fr"><span>Частей в месяц</span><div class="st"><button onclick={() => (draft.parts = Math.max(2, draft.parts - 1))}>−</button><b>{draft.parts}</b><button onclick={() => (draft.parts = Math.min(8, draft.parts + 1))}>+</button></div></div>
+            <div class="fr"><span>{_t('Частей в месяц')}</span><div class="st"><button onclick={() => (draft.parts = Math.max(2, draft.parts - 1))}>−</button><b>{draft.parts}</b><button onclick={() => (draft.parts = Math.min(8, draft.parts + 1))}>+</button></div></div>
           {/if}
         </div>
       {:else}
-        <div class="card"><div class="fr"><span>Группа дохода</span>{@render seg(GRP, idx(GRP, draft.grp), (i) => (draft.grp = GRP[i]))}</div></div>
-        <p class="hint">Пока группа определяется по названию: Advance — аванс, Salary — зарплата, остальное — другое.</p>
+        <div class="card"><div class="fr"><span>{_t('Группа дохода')}</span>{@render seg(GRP, idx(GRP, draft.grp), (i) => (draft.grp = GRP[i]))}</div></div>
+        <p class="hint">{_t('Пока группа определяется по названию: Advance — аванс, Salary — зарплата, остальное — другое.')}</p>
       {/if}
-      <div class="fl">Иконка</div>
+      <div class="fl">{_t('Иконка')}</div>
       <div class="ig">{#each ICONS as i (i)}<button class:on={draft.icon === i} onclick={() => (draft.icon = i)}><Icon name={i} size={20} /></button>{/each}</div>
       {#if err}<p class="er">{err}</p>{/if}
-      {#if !isNew}<button class="dl" onclick={askDelete}>Удалить категорию…</button><p class="hint">Операции и правила перенесутся в категорию, которую выберешь.</p>{/if}
+      {#if !isNew}<button class="dl" onclick={askDelete}>{_t('Удалить категорию…')}</button><p class="hint">{_t('Операции и правила перенесутся в категорию, которую выберешь.')}</p>{/if}
     </div>
 
     <div class="vs" class:act={view >= 3} style:transform="translateX({view >= 3 ? 0 : 100}%)" class:off={view < 3}>
       {#if view === 3}
-        <div class="nav"><button class="back" aria-label="Назад" onclick={back}><Icon name="chevron" size={22} /></button><b>Конверт</b><span class="sp"></span></div>
-        <div class="card"><button class="opt" class:on={!draft.env} onclick={() => { draft.env = null; view = 2; }}><div class="ic"><Icon name="cash" size={17} /></div><div class="m"><b>Без конверта</b><small>платится из Cash</small></div><span class="ck"></span></button></div>
-        <div class="fl">Существующие конверты</div>
-        <div class="card">{#each d.envs as e (e.id)}<button class="opt" class:on={draft.env === e.id} onclick={() => { draft.env = e.id; view = 2; }}><div class="ic"><Icon name={e.icon} size={17} /></div><div class="m"><b>{e.name}</b>{#if mates(e.id).length}<small>вместе с {mates(e.id).join(', ')}</small>{/if}</div><span class="ck"></span></button>{/each}</div>
-        <p class="hint">Здесь только выбор. Новые конверты создаются в «Счетах».</p>
+        <div class="nav"><button class="back" aria-label={_t('Назад')} onclick={back}><Icon name="chevron" size={22} /></button><b>{_t('Конверт')}</b><span class="sp"></span></div>
+        <div class="card"><button class="opt" class:on={!draft.env} onclick={() => { draft.env = null; view = 2; }}><div class="ic"><Icon name="cash" size={17} /></div><div class="m"><b>{_t('Без конверта')}</b><small>{_t('платится из Cash')}</small></div><span class="ck"></span></button></div>
+        <div class="fl">{_t('Существующие конверты')}</div>
+        <div class="card">{#each d.envs as e (e.id)}<button class="opt" class:on={draft.env === e.id} onclick={() => { draft.env = e.id; view = 2; }}><div class="ic"><Icon name={e.icon} size={17} /></div><div class="m"><b>{e.name}</b>{#if mates(e.id).length}<small>{_t('вместе с')} {mates(e.id).join(', ')}</small>{/if}</div><span class="ck"></span></button>{/each}</div>
+        <p class="hint">{_t('Здесь только выбор. Новые конверты создаются в «Счетах».')}</p>
       {:else if view === 4}
-        <div class="nav"><button class="back" aria-label="Назад" onclick={back}><Icon name="chevron" size={22} /></button><b>Удалить</b><button class="done x" disabled={!delTo || busy} onclick={doDelete}>Удалить</button></div>
-        <p class="hint" style="margin:0 0 12px">«{draft.name}»: {fmt(delCount)} операций и правила переедут в выбранную категорию.</p>
+        <div class="nav"><button class="back" aria-label={_t('Назад')} onclick={back}><Icon name="chevron" size={22} /></button><b>{_t('Удалить')}</b><button class="done x" disabled={!delTo || busy} onclick={doDelete}>{_t('Удалить')}</button></div>
+        <p class="hint" style="margin:0 0 12px">«{draft.name}»: {fmt(delCount)} {_t('операций и правила переедут в выбранную категорию.')}</p>
         <div class="card">{#each (d?.cats ?? []).filter((x) => x.id !== draft.id && x.income === draft.income) as c (c.id)}<button class="opt" class:on={delTo === c.id} onclick={() => (delTo = c.id)}><div class="ic"><Icon name={c.icon} size={17} /></div><div class="m"><b>{c.name}</b></div><span class="ck"></span></button>{/each}</div>
         {#if err}<p class="er">{err}</p>{/if}
       {/if}
@@ -163,8 +171,8 @@
   {@const e = envOf(c.env)}
   <button class="r" style="--k:{k}" onclick={() => open(c)}>
     <div class="ic"><Icon name={c.icon} size={17} /></div>
-    <div class="m"><b>{c.name}</b><small>{c.income ? 'доход' : c.mode.toLowerCase()}</small></div>
-    <div class="ch">{#if c.mand && !c.income}<em class="bdg">обяз.</em>{/if}{#if c.income}<span class="pill no">{c.grp}</span>{:else if e}<span class="pill"><Icon name="mail" size={14} />{fmt(c.pocket ?? 0)} ₴</span>{:else}<span class="pill no">Cash</span>{/if}</div>
+    <div class="m"><b>{c.name}</b><small>{c.income ? _t('доход') : _t(c.mode).toLowerCase()}</small></div>
+    <div class="ch">{#if c.mand && !c.income}<em class="bdg">{_t('обяз.')}</em>{/if}{#if c.income}<span class="pill no">{_t(c.grp)}</span>{:else if e}<span class="pill"><Icon name="mail" size={14} />{fmt(c.pocket ?? 0)} ₴</span>{:else}<span class="pill no">Cash</span>{/if}</div>
     <span class="chev"><Icon name="chevron" size={14} /></span>
   </button>
 {/snippet}
@@ -172,11 +180,13 @@
 {#snippet seg(opts, i, set)}
   <div class="seg" style:--n={opts.length} style:--i={i}>
     <i class="th"></i>
-    {#each opts as o, k (o)}<button class:on={k === i} onclick={() => set(k)}>{o}</button>{/each}
+    {#each opts as o, k (o)}<button class:on={k === i} onclick={() => set(k)}>{_t(o)}</button>{/each}
   </div>
 {/snippet}
 
 <style>
+  .fr.nm { flex-direction: column; align-items: stretch; gap: 8px; }
+  .fr.nm > :global(.nf) { width: 100%; }
   .vp { position: relative; overflow: hidden; }
   .vs { position: absolute; top: 0; left: 0; right: 0; background: var(--bg); transition: transform .45s cubic-bezier(.32, .72, 0, 1), opacity .3s; padding: 0 6px 12px; }
   .vs.act { position: relative; }

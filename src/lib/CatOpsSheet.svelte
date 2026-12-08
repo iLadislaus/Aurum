@@ -1,4 +1,6 @@
 <script>
+  import { _t, MONTHS } from './i18n.js';
+  import { LOC } from './i18n.js';
   import { untrack } from 'svelte';
   import Sheet from './Sheet.svelte';
   import OpAvatar from './OpAvatar.svelte';
@@ -9,7 +11,7 @@
   import { openOp } from './opcard.svelte.js';
   import { fmt, cash } from './format.js';
 
-  const MON = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+  const MON = MONTHS;
   let full = $state(false), err = $state('');
   // оставляем последнюю открытую категорию, пока окно закрывается
   let last = $state(null);
@@ -27,16 +29,16 @@
     // untrack: refresh перезаписывает кэш этого месяца, и без него эффект запускал бы сам себя без остановки
     untrack(() => {
       err = '';
-      refresh(k, opsLoader(k)).catch((e) => { if (!peek(k)) err = e.message || 'Не удалось загрузить операции'; });
+      refresh(k, opsLoader(k)).catch((e) => { if (!peek(k)) err = e.message || _t('Не удалось загрузить операции'); });
     });
   });
 
   const dayFmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' });
-  const titleFmt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
+  const titleFmt = new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'long' });
   const dayKey = (iso) => dayFmt.format(new Date(iso));
   function dayTitle(k) {
     const diff = Math.round((new Date(dayKey(new Date().toISOString())) - new Date(k)) / 86400000);
-    return diff <= 0 ? 'Сегодня' : diff === 1 ? 'Вчера' : titleFmt.format(new Date(k + 'T12:00:00'));
+    return diff <= 0 ? _t('Сегодня') : diff === 1 ? _t('Вчера') : titleFmt.format(new Date(k + 'T12:00:00'));
   }
   const list = $derived((data?.ops ?? []).filter((o) => c && o.category_id === c.id));
   const groups = $derived((() => {
@@ -54,7 +56,7 @@
   const amt = (o) => (o.v > 0 ? '+' : '−') + fmt(Math.abs(o.v), Math.abs(o.amount) % 1 ? 2 : 0) + ' ' + o.sym;
 </script>
 
-<Sheet open={!!co.cat} ceil={67} onclose={closeCatOps} title={c?.name ?? ''} sub={c ? `${MON[c.ym % 12]} ${Math.floor(c.ym / 12)} · потрачено ${fmt(Math.max(0, total))} ₴ · ${list.length} оп.` : ''} z={55} bind:full>
+<Sheet open={!!co.cat} ceil={67} onclose={closeCatOps} title={c?.name ?? ''} sub={c ? _t('{a} {b} · потрачено {c} ₴ · {d} оп.', { a: MON[c.ym % 12], b: Math.floor(c.ym / 12), c: fmt(Math.max(0, total)), d: list.length }) : ''} z={55} bind:full>
   <div class="bd">
     {#each groups as g (g.k)}
       <div class="dh"><span>{g.title}</span><b>{g.sum ? (g.sum > 0 ? '+' : '−') + cash(Math.abs(g.sum), 0) : ''}</b></div>
@@ -63,12 +65,12 @@
           <div class="op" class:top={i > 0} role="button" tabindex="0" onclick={() => openOp(o, key)} onkeydown={(e) => e.key === 'Enter' && openOp(o, key)}>
             <OpAvatar icon={o.icon} size={38} name={o.splits ? '' : o.name} cur={o.cur} />
             <div class="nm"><b>{o.name}</b><small>{o.acc || o.cat}</small></div>
-            <span class="ar"><span class="am" class:pos={o.v > 0}>{amt(o)}</span>{#if o.net != null}<small class="nt">итого {fmt(o.net, o.net % 1 ? 2 : 0)} {o.sym}</small>{/if}</span>
+            <span class="ar"><span class="am" class:pos={o.v > 0}>{amt(o)}</span>{#if o.net != null}<small class="nt">{_t('итого')} {fmt(o.net, o.net % 1 ? 2 : 0)} {o.sym}</small>{/if}</span>
           </div>
         {/each}
       </div>
     {:else}
-      <p class="msg">{err || (data ? 'В этом месяце операций по категории нет' : 'Загружаю…')}</p>
+      <p class="msg">{err || (data ? _t('В этом месяце операций по категории нет') : _t('Загружаю…'))}</p>
     {/each}
   </div>
 </Sheet>

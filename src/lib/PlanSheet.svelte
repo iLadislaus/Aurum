@@ -1,4 +1,5 @@
 <script>
+  import { _t, MONTHS_GEN, MONTHS_CAP } from './i18n.js';
   import Sheet from './Sheet.svelte';
   import Icon from './Icon.svelte';
   import { bg, closePlan } from './budget.svelte.js';
@@ -8,8 +9,8 @@
   import { planRing } from './planring.js';
   import PlanHead from './PlanHead.svelte';
 
-  const GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-  const MON = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const GEN = MONTHS_GEN;
+  const MON = MONTHS_CAP;
   const now = new Date();
   // месяц выбирается на экране «Бюджет»
   const ym = $derived(bg.ym);
@@ -30,7 +31,7 @@
       if (s !== seq) return;
       const t = {}; for (const [k, v] of Object.entries(r.plan)) t[k] = v ? fmt(v) : '';
       txt = t; ids = r.ids; prev = r.plan; got = r.got;
-    }).catch((e) => { err = e.message || 'Не удалось загрузить план'; });
+    }).catch((e) => { err = e.message || _t('Не удалось загрузить план'); });
   });
 
   const num = (v) => Number(String(v ?? '').replace(/[^\d]/g, '')) || 0;
@@ -52,47 +53,47 @@
       const vals = {}; for (const c of d.cats) vals[c.id] = pl(c);
       await savePlan(month, vals, ids, prev);
       closePlan();
-    } catch (e) { err = e.message || 'Не удалось сохранить'; }
+    } catch (e) { err = e.message || _t('Не удалось сохранить'); }
     busy = false;
   }
   const blur = (c) => { txt[c.id] = pl(c) ? fmt(pl(c)) : ''; };
 </script>
 
-<Sheet open={bg.plan} ceil={67} onclose={closePlan} title="План на месяц" sub={title} bind:full>
-  <PlanHead {ring} label={"План " + GEN[ym % 12]} />
+<Sheet open={bg.plan} ceil={67} onclose={closePlan} title={_t('План на месяц')} sub={title} bind:full>
+  <PlanHead {ring} label={_t("План ") + GEN[ym % 12]} />
   <div class="hd">
-    <div class="seg" class:inc={tab === 1}><i class="th"></i><button class:on={tab === 0} onclick={() => (tab = 0)}>Расходы</button><button class:on={tab === 1} onclick={() => (tab = 1)}>Доходы</button></div>
+    <div class="seg" class:inc={tab === 1}><i class="th"></i><button class:on={tab === 0} onclick={() => (tab = 0)}>{_t('Расходы')}</button><button class:on={tab === 1} onclick={() => (tab = 1)}>{_t('Доходы')}</button></div>
   </div>
 
   {#if d}
   <div class="tab">
     {#if tab === 0}
-      <h2>Обязательные<span><b>{fmt(sum(mand))}</b> ₴</span></h2>
+      <h2>{_t('Обязательные')}<span><b>{fmt(sum(mand))}</b> ₴</span></h2>
       <div class="grp">{#each mand as c (c.id)}{@render erow(c)}{/each}</div>
-      <h2>Необязательные<span><b>{fmt(sum(opt))}</b> ₴</span></h2>
+      <h2>{_t('Необязательные')}<span><b>{fmt(sum(opt))}</b> ₴</span></h2>
       <div class="grp">{#each opt as c (c.id)}{@render erow(c)}{/each}</div>
-      <p class="hint">Накопления в конвертах план не уменьшают: остаток конверта виден под категорией. Копишь на цель — ставь в план сумму, которую откладываешь в месяц.</p>
+      <p class="hint">{_t('Накопления в конвертах план не уменьшают: остаток конверта виден под категорией. Копишь на цель — ставь в план сумму, которую откладываешь в месяц.')}</p>
     {:else}
-      {#each ['Аванс', 'Зарплата', 'Другое'] as g (g)}
+      {#each [_t('Аванс'), _t('Зарплата'), _t('Другое')] as g (g)}
         {@const l = inc.filter((c) => c.grp === g)}
         {#if l.length}
-          <h2>{g}<span><b>{fmt(sum(l))}</b> ₴ · получено {fmt(l.reduce((s, c) => s + (got[c.id] || 0), 0))}</span></h2>
+          <h2>{g}<span><b>{fmt(sum(l))}</b> ₴ · {_t('получено')} {fmt(l.reduce((s, c) => s + (got[c.id] || 0), 0))}</span></h2>
           <div class="grp">{#each l as c (c.id)}
             {@const gv = got[c.id] || 0}
             <div class="r">
               <div class="ic"><Icon name={c.icon} size={17} /></div>
-              <div class="m"><b>{c.name}</b><small>{gv ? 'получено ' + fmt(gv) + ' ₴' : 'ещё не получено'}</small></div>
+              <div class="m"><b>{c.name}</b><small>{gv ? _t('получено ') + fmt(gv) + ' ₴' : _t('ещё не получено')}</small></div>
               <div class="rt"><input class="am" inputmode="numeric" placeholder="0" bind:value={txt[c.id]} onfocus={(e) => e.currentTarget.select()} onblur={() => blur(c)} />
-                <span class="got" class:ok={gv >= pl(c) && gv > 0}>{gv >= pl(c) && gv > 0 ? 'получено ✓' : gv ? '' : 'ожидается'}</span></div>
+                <span class="got" class:ok={gv >= pl(c) && gv > 0}>{gv >= pl(c) && gv > 0 ? _t('получено ✓') : gv ? '' : _t('ожидается')}</span></div>
             </div>{/each}</div>
         {/if}
       {/each}
-      <p class="hint">Доходы по плану вместе с расходами показывают, сколько денег остаётся свободно.</p>
+      <p class="hint">{_t('Доходы по плану вместе с расходами показывают, сколько денег остаётся свободно.')}</p>
     {/if}
     {#if err}<p class="er">{err}</p>{/if}
   </div>
   {/if}
-  {#snippet footer()}<div class="ft"><button class="sv" disabled={busy} onclick={save}>{busy ? 'Сохраняю…' : 'Сохранить план'}</button></div>{/snippet}
+  {#snippet footer()}<div class="ft"><button class="sv" disabled={busy} onclick={save}>{busy ? _t('Сохраняю…') : _t('Сохранить план')}</button></div>{/snippet}
 </Sheet>
 
 {#snippet erow(c)}
@@ -100,8 +101,8 @@
   <div class="r">
     <div class="ic"><Icon name={c.icon} size={17} /></div>
     <div class="m"><b>{c.name}</b>
-      {#if e}<small><Icon name="mail" size={13} />{e.name} · {(e.pockets?.length > 1 ? 'в кармашке' : 'в конверте')} {fmt(c.pocket ?? e.balance)} ₴</small>
-      {:else}<small class="cash"><Icon name="cash" size={13} />платится из Cash</small>{/if}</div>
+      {#if e}<small><Icon name="mail" size={13} />{e.name} · {(e.pockets?.length > 1 ? _t('в кармашке') : _t('в конверте'))} {fmt(c.pocket ?? e.balance)} ₴</small>
+      {:else}<small class="cash"><Icon name="cash" size={13} />{_t('платится из Cash')}</small>{/if}</div>
     <div class="rt"><input class="am" inputmode="numeric" placeholder="0" bind:value={txt[c.id]} onfocus={(ev) => ev.currentTarget.select()} onblur={() => blur(c)} /></div>
   </div>
 {/snippet}

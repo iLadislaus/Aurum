@@ -1,4 +1,5 @@
 <script>
+  import { _t, MONTHS_CAP } from '../lib/i18n.js';
   // Компьютер: строка фильтров «Операций» по макету — период, счета, категории, сумма. Каждая кнопка открывает свой список
   import { onMount } from 'svelte';
   import Icon from '../lib/Icon.svelte';
@@ -8,7 +9,7 @@
   import { layer } from '../lib/desktop.svelte.js';
   let { accs = [], cats = [] } = $props();
 
-  const FULL = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const FULL = MONTHS_CAP;
   const cy = new Date().getFullYear(), cm = new Date().getMonth();
   let counts = $state(peek('ops.months') ?? {});
   onMount(() => { refresh('ops.months', loadOpsMonths).then((d) => (counts = d)).catch(() => {}); });
@@ -26,12 +27,12 @@
   $effect(() => { if (!open) return; return layer(30, () => (open = '')); });
   const flip = (k) => { open = open === k ? '' : k; cq = ''; };
 
-  const perLabel = $derived(per.mode === 'month' ? `${FULL[per.m]} ${per.y}` : per.mode === 'year' ? `${per.yr} год` : per.mode === 'custom' ? customLabel() : 'Всё время');
+  const perLabel = $derived(per.mode === 'month' ? `${FULL[per.m]} ${per.y}` : per.mode === 'year' ? _t('{a} год', { a: per.yr }) : per.mode === 'custom' ? customLabel() : _t('Всё время'));
   const envOpts = $derived(envOptions(cats, accs));
-  const envLabel = $derived(!fl.envs.length ? 'Конверты' : fl.envs.length === 1 ? '✉ ' + (envOpts.find((e) => e.id === fl.envs[0])?.name ?? 'Конверт') : `Конверты · ${fl.envs.length}`);
-  const accLabel = $derived(!fl.accs.length ? 'Все счета' : fl.accs.length === 1 ? accs.find((a) => a.id === fl.accs[0])?.name ?? 'Счёт' : `Счета · ${fl.accs.length}`);
-  const catLabel = $derived(!fl.cats.length ? 'Категории' : fl.cats.length === 1 ? (fl.cats[0] === 'none' ? 'Без категории' : cats.find((c) => c.id === fl.cats[0])?.name ?? 'Категория') : `Категории · ${fl.cats.length}`);
-  const sumLabel = $derived(fl.sum >= 0 ? SUMR[fl.sum][0] + ' ₴' : 'Сумма');
+  const envLabel = $derived(!fl.envs.length ? _t('Конверты') : fl.envs.length === 1 ? '✉ ' + (envOpts.find((e) => e.id === fl.envs[0])?.name ?? _t('Конверт')) : _t('Конверты · {a}', { a: fl.envs.length }));
+  const accLabel = $derived(!fl.accs.length ? _t('Все счета') : fl.accs.length === 1 ? accs.find((a) => a.id === fl.accs[0])?.name ?? _t('Счёт') : _t('Счета · {a}', { a: fl.accs.length }));
+  const catLabel = $derived(!fl.cats.length ? _t('Категории') : fl.cats.length === 1 ? (fl.cats[0] === 'none' ? _t('Без категории') : cats.find((c) => c.id === fl.cats[0])?.name ?? _t('Категория')) : _t('Категории · {a}', { a: fl.cats.length }));
+  const sumLabel = $derived(fl.sum >= 0 ? SUMR[fl.sum][0] + ' ₴' : _t('Сумма'));
   const catList = $derived(cats.filter((c) => !cq.trim() || c.name.toLowerCase().includes(cq.trim().toLowerCase())));
 
   function mode(k) { if (k === 'custom') { open = ''; cal.open = true; return; } per.mode = k; if (k === 'all') open = ''; }
@@ -47,11 +48,11 @@
     {#if open === 'per'}
       <div class="pp">
         <div class="seg">
-          {#each [['month', 'Месяц'], ['year', 'Год'], ['all', 'Все'], ['custom', 'Период']] as [k, t] (k)}<button class:on={per.mode === k} onclick={() => mode(k)}>{t}</button>{/each}
+          {#each [['month', _t('Месяц')], ['year', _t('Год')], ['all', _t('Все')], ['custom', _t('Период')]] as [k, t] (k)}<button class:on={per.mode === k} onclick={() => mode(k)}>{t}</button>{/each}
         </div>
         <div class="ls">
           {#if per.mode === 'year'}
-            {#each years as x (x.y)}<button class="li" class:on={per.yr === x.y} onclick={() => pickYear(x)}><span>{x.y} год</span><small>{x.n || ''}</small></button>{/each}
+            {#each years as x (x.y)}<button class="li" class:on={per.yr === x.y} onclick={() => pickYear(x)}><span>{x.y} {_t('год')}</span><small>{x.n || ''}</small></button>{/each}
           {:else}
             {#each months as x (x.y * 12 + x.m)}<button class="li" class:on={per.mode === 'month' && per.y === x.y && per.m === x.m} onclick={() => pickMonth(x)}><span>{FULL[x.m]} {x.y}</span><small>{x.n || ''}</small></button>{/each}
           {/if}
@@ -64,7 +65,7 @@
     {#if open === 'acc'}
       <div class="pp">
         <div class="ls">
-          <button class="li" class:on={!fl.accs.length} onclick={() => { fl.accs = []; open = ''; }}><span>Все счета</span></button>
+          <button class="li" class:on={!fl.accs.length} onclick={() => { fl.accs = []; open = ''; }}><span>{_t('Все счета')}</span></button>
           {#each accs as a (a.id)}<button class="li ck" class:on={fl.accs.includes(a.id)} onclick={() => toggle('accs', a.id)}><i>{fl.accs.includes(a.id) ? '✓' : ''}</i><span>{a.name}</span></button>{/each}
         </div>
       </div>
@@ -76,7 +77,7 @@
     {#if open === 'env'}
       <div class="pp">
         <div class="ls">
-          <button class="li" class:on={!fl.envs.length} onclick={() => { fl.envs = []; open = ''; }}><span>Все конверты</span></button>
+          <button class="li" class:on={!fl.envs.length} onclick={() => { fl.envs = []; open = ''; }}><span>{_t('Все конверты')}</span></button>
           {#each envOpts as e (e.id)}<button class="li ck" class:on={fl.envs.includes(e.id)} onclick={() => toggle('envs', e.id)}><i>{fl.envs.includes(e.id) ? '✓' : ''}</i><span>{e.name}</span><small>{e.cats.join(', ')}</small></button>{/each}
         </div>
       </div>
@@ -87,11 +88,11 @@
     <button class="ch" class:set={fl.cats.length} class:on={open === 'cat'} onclick={() => flip('cat')}>{catLabel}<Icon name="chevron" size={13} /></button>
     {#if open === 'cat'}
       <div class="pp r">
-        <label class="cs"><Icon name="search" size={14} /><input placeholder="Найти категорию" bind:value={cq} /></label>
+        <label class="cs"><Icon name="search" size={14} /><input placeholder={_t('Найти категорию')} bind:value={cq} /></label>
         <div class="ls">
-          {#if !cq.trim()}<button class="li" class:on={!fl.cats.length} onclick={() => { fl.cats = []; open = ''; }}><span>Все категории</span></button>
-          <button class="li ck" class:on={fl.cats.includes('none')} onclick={() => toggle('cats', 'none')}><i>{fl.cats.includes('none') ? '✓' : ''}</i><span>Без категории</span></button>{/if}
-          {#each catList as c (c.id)}<button class="li ck" class:on={fl.cats.includes(c.id)} onclick={() => toggle('cats', c.id)}><i>{fl.cats.includes(c.id) ? '✓' : ''}</i><span>{c.name}</span><small>{c.type === 'INCOME' ? 'доход' : ''}</small></button>{/each}
+          {#if !cq.trim()}<button class="li" class:on={!fl.cats.length} onclick={() => { fl.cats = []; open = ''; }}><span>{_t('Все категории')}</span></button>
+          <button class="li ck" class:on={fl.cats.includes('none')} onclick={() => toggle('cats', 'none')}><i>{fl.cats.includes('none') ? '✓' : ''}</i><span>{_t('Без категории')}</span></button>{/if}
+          {#each catList as c (c.id)}<button class="li ck" class:on={fl.cats.includes(c.id)} onclick={() => toggle('cats', c.id)}><i>{fl.cats.includes(c.id) ? '✓' : ''}</i><span>{c.name}</span><small>{c.type === 'INCOME' ? _t('доход') : ''}</small></button>{/each}
         </div>
       </div>
     {/if}
@@ -101,7 +102,7 @@
     {#if open === 'sum'}
       <div class="pp r">
         <div class="ls">
-          <button class="li" class:on={fl.sum < 0} onclick={() => { fl.sum = -1; open = ''; }}><span>Любая сумма</span></button>
+          <button class="li" class:on={fl.sum < 0} onclick={() => { fl.sum = -1; open = ''; }}><span>{_t('Любая сумма')}</span></button>
           {#each SUMR as s, i (i)}<button class="li" class:on={fl.sum === i} onclick={() => { fl.sum = i; open = ''; }}><span>{s[0]} ₴</span></button>{/each}
         </div>
       </div>

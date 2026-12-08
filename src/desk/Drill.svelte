@@ -1,4 +1,5 @@
 <script>
+  import { _t } from '../lib/i18n.js';
   // Из чего сложилась сумма: список операций ячейки отчёта; клик открывает карточку операции
   import Sheet from '../lib/Sheet.svelte';
   import OpAvatar from '../lib/OpAvatar.svelte';
@@ -18,16 +19,16 @@
   }
 </script>
 
-<Sheet open={!!drill} onclose={() => (dr.drill = null)} title={drill?.title ?? ''} sub={drill ? `${list.length} ${list.length % 10 === 1 && list.length % 100 !== 11 ? 'операция' : [2, 3, 4].includes(list.length % 10) && ![12, 13, 14].includes(list.length % 100) ? 'операции' : 'операций'} · ${cash(total, 0)}` : ''} z={57} fit>
+<Sheet open={!!drill} onclose={() => (dr.drill = null)} title={drill?.title ?? ''} sub={drill ? `${list.length} ${list.length % 10 === 1 && list.length % 100 !== 11 ? _t('операция') : [2, 3, 4].includes(list.length % 10) && ![12, 13, 14].includes(list.length % 100) ? _t('операции') : _t('операций')} · ${cash(total, 0)}` : ''} z={57} fit>
   <div class="cd">
     {#each list as o, i (o.id + ':' + i)}
       <button class="op" class:top={i > 0} onclick={() => show(o)}>
         <OpAvatar icon={o.icon || 'tag'} size={34} name={o.splits ? '' : o.name} cur={o.cur} />
-        <span class="nm"><b>{o.name || o.note || 'Операция'}</b><small>{ruDate(dayKey(o.date))} · {o.cat}{o.acc ? ' · ' + o.acc : ''}</small></span>
+        <span class="nm"><b>{o.name || o.note || _t('Операция')}</b><small>{ruDate(dayKey(o.date))} · {o.cat}{o.acc ? ' · ' + o.acc : ''}</small></span>
         <span class="am" class:pos={(o.part ?? 0) > 0 && drill?.signed}>{drill?.signed ? ((o.part ?? 0) >= 0 ? '+' : '−') : ''}{cash(Math.abs(o.part ?? o.amount), 2).replace('−', '')}</span>
       </button>
     {:else}
-      <p class="mu">Операций нет</p>
+      <p class="mu">{_t('Операций нет')}</p>
     {/each}
   </div>
 </Sheet>

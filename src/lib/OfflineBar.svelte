@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Плашка «нет интернета»: экраны показывают последние сохранённые данные, записывать пока нельзя
   import { onMount } from 'svelte';
   import { prefetchAll } from './prefetch.js';
@@ -19,7 +20,7 @@
 </script>
 
 {#if net.down}
-  <div class="ob" role="status"><i></i><span><b>Нет интернета.</b> Показаны сохранённые данные, изменения пока не сохраняются</span></div>
+  <div class="ob" role="status"><i></i><span><b>{_t('Нет интернета.')}</b> {_t('Показаны сохранённые данные, изменения пока не сохраняются')}</span></div>
 {/if}
 
 <style>

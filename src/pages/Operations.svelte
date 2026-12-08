@@ -1,4 +1,6 @@
 <script>
+  import { _t, MONTHS_SHORT, MONTHS_CAP, MONTHS_GEN, lang } from '../lib/i18n.js';
+  import { LOC } from '../lib/i18n.js';
   import { onMount, tick, untrack } from 'svelte';
   import { loadCategories, loadAccList, opsLoader, deleteOp, repeatOp, clearSplits, unmergeOp, setOpCategory } from '../lib/data.js';
   import { SvelteSet } from 'svelte/reactivity';
@@ -53,9 +55,9 @@
   let cats = $state(peek('cats')?.list ?? []);
 
   // данные за выбранный период: Все, месяц, год или свой период
-  const MS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-  let periodText = $derived(per.mode === 'all' ? 'Всё время' : per.mode === 'year' ? `${per.yr} год` : per.mode === 'custom' ? customLabel() : `${MS[per.m]} ${per.y}`);
-  const MF = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const MS = MONTHS_SHORT;
+  let periodText = $derived(per.mode === 'all' ? _t('Всё время') : per.mode === 'year' ? _t('{a} год', { a: per.yr }) : per.mode === 'custom' ? customLabel() : `${MS[per.m]} ${per.y}`);
+  const MF = MONTHS_CAP;
   let periodFull = $derived(per.mode === 'month' ? `${MF[per.m]} ${per.y}` : periodText);
   let key = $derived(perKey());
   let data = $derived(peek(key));
@@ -64,7 +66,7 @@
   async function load(k) {
     err = '';
     try { await refresh(k, opsLoader(k)); }
-    catch (e) { if (!peek(k)) err = e.message || 'Не удалось загрузить операции'; }
+    catch (e) { if (!peek(k)) err = e.message || _t('Не удалось загрузить операции'); }
   }
   $effect(() => { const k = key; untrack(() => { limit = PAGE; onlyUncat = false; load(k); }); });
   onMount(() => {
@@ -110,13 +112,13 @@
     }
     const out = [];
     const mers = [...mm].filter(([n]) => !fl.mers.includes(n) && hit(n)).sort((x, y) => y[1] - x[1]).slice(0, s ? 5 : 4);
-    out.push(...mers.map(([n, c]) => ({ g: 'МАГАЗИНЫ', k: 'mers', v: n, label: n, c, icon: 'cart' })));
-    const cs = [...cm].map(([id, c]) => ({ id, c, name: id === 'none' ? 'Без категории' : cats.find((x) => x.id === id)?.name ?? '' }))
+    out.push(...mers.map(([n, c]) => ({ g: _t('МАГАЗИНЫ'), k: 'mers', v: n, label: n, c, icon: 'cart' })));
+    const cs = [...cm].map(([id, c]) => ({ id, c, name: id === 'none' ? _t('Без категории') : cats.find((x) => x.id === id)?.name ?? '' }))
       .filter((x) => x.name && !fl.cats.includes(x.id) && hit(x.name)).sort((x, y) => y.c - x.c).slice(0, s ? 4 : 3);
-    out.push(...cs.map((x) => ({ g: 'КАТЕГОРИИ', k: 'cats', v: x.id, label: x.name, c: x.c, icon: 'tag' })));
+    out.push(...cs.map((x) => ({ g: _t('КАТЕГОРИИ'), k: 'cats', v: x.id, label: x.name, c: x.c, icon: 'tag' })));
     if (s) {
-      out.push(...TYPES.filter((x) => !fl.types.includes(x[0]) && hit(x[1])).map((x) => ({ g: 'ВИД', k: 'types', v: x[0], label: x[1], icon: x[2] })));
-      out.push(...accs.filter((a) => !fl.accs.includes(a.id) && hit(a.name)).slice(0, 3).map((a) => ({ g: 'СЧЕТА', k: 'accs', v: a.id, label: a.name, icon: 'wallet' })));
+      out.push(...TYPES.filter((x) => !fl.types.includes(x[0]) && hit(x[1])).map((x) => ({ g: _t('ВИД'), k: 'types', v: x[0], label: x[1], icon: x[2] })));
+      out.push(...accs.filter((a) => !fl.accs.includes(a.id) && hit(a.name)).slice(0, 3).map((a) => ({ g: _t('СЧЕТА'), k: 'accs', v: a.id, label: a.name, icon: 'wallet' })));
     }
     return out;
   });
@@ -150,16 +152,16 @@
     return { inc: line(0), exp: line(1), net: line(2), n: { i: found.filter((t) => t.action === 'INCOME' && !t.foreign).length, e: found.filter((t) => t.action === 'EXPENSE' && !t.foreign).length } };
   });
   // компьютер: подписи-капсулы в шапке — ожидаемый доход из плана бюджета и сравнение расходов с прошлым месяцем
-  const MDAT = ['январю', 'февралю', 'марту', 'апрелю', 'маю', 'июню', 'июлю', 'августу', 'сентябрю', 'октябрю', 'ноябрю', 'декабрю'];
+  const MDAT = lang === 'ru' ? ['январю', 'февралю', 'марту', 'апрелю', 'маю', 'июню', 'июлю', 'августу', 'сентябрю', 'октябрю', 'ноябрю', 'декабрю'] : MONTHS_GEN;
   const nowYM = new Date().getFullYear() * 12 + new Date().getMonth();
   let kchips = $derived.by(() => {
     if (!view.desktop || per.mode !== 'month') return { inc: '', exp: '' };
     const b = bd[monthKey(per.y, per.m)];
     let inc = '';
-    if (b) { const l = b.cats.filter((c) => c.income); const want = Math.max(0, l.reduce((s, c) => s + c.plan, 0) - l.reduce((s, c) => s + c.fact, 0)); if (want > 0) inc = `ожидается ${fmt(want)} ₴`; }
+    if (b) { const l = b.cats.filter((c) => c.income); const want = Math.max(0, l.reduce((s, c) => s + c.plan, 0) - l.reduce((s, c) => s + c.fact, 0)); if (want > 0) inc = _t('ожидается {a} ₴', { a: fmt(want) }); }
     let exp = '';
     const ms = peek('home')?.months, ym = per.y * 12 + per.m, idx = ms ? ms.length - 1 - (nowYM - ym) : -1;
-    if (ms && idx >= 1 && idx < ms.length && ms[idx - 1].expense > 0) { const pc = Math.round((tot.exp / ms[idx - 1].expense - 1) * 100); exp = `${pc > 0 ? '+' : pc < 0 ? '−' : ''}${Math.abs(pc)}% к ${MDAT[(ym - 1) % 12]}`; }
+    if (ms && idx >= 1 && idx < ms.length && ms[idx - 1].expense > 0) { const pc = Math.round((tot.exp / ms[idx - 1].expense - 1) * 100); exp = _t('{a}{b}% к {c}', { a: pc > 0 ? '+' : pc < 0 ? '−' : '', b: Math.abs(pc), c: MDAT[(ym - 1) % 12] }); }
     return { inc, exp, up: exp.startsWith('+') };
   });
   // дней периода, прошедших на сегодня: для «… ₴ в день»
@@ -179,7 +181,7 @@
     for (const v of fl.types) o.push({ id: 't' + v, label: TL[v], icon: TYPES.find((x) => x[0] === v)[2], off: () => toggle('types', v) });
     for (const v of fl.accs) o.push({ id: 'a' + v, label: accs.find((a) => a.id === v)?.name ?? '…', icon: 'wallet', off: () => toggle('accs', v) });
     for (const v of fl.envs) o.push({ id: 'e' + v, label: '✉ ' + (accs.find((a) => a.id === v)?.name ?? '…'), icon: 'mail', off: () => toggle('envs', v) });
-    for (const v of fl.cats) o.push({ id: 'c' + v, label: v === 'none' ? 'Без категории' : cats.find((c) => c.id === v)?.name ?? '…', icon: 'tag', off: () => toggle('cats', v) });
+    for (const v of fl.cats) o.push({ id: 'c' + v, label: v === 'none' ? _t('Без категории') : cats.find((c) => c.id === v)?.name ?? '…', icon: 'tag', off: () => toggle('cats', v) });
     for (const v of fl.mers) o.push({ id: 'm' + v, label: v, icon: 'cart', shop: v, off: () => toggle('mers', v) });
     if (fl.sum >= 0) o.push({ id: 's', label: SUMR[fl.sum][0] + ' ₴', icon: 'coin', off: () => (fl.sum = -1) });
     for (const v of fl.src) o.push({ id: 'r' + v, label: SRC.find((x) => x[0] === v)[1], icon: SRC.find((x) => x[0] === v)[2], off: () => toggle('src', v) });
@@ -191,10 +193,10 @@
   function dayTitle(k) {
     const today = dayKey(new Date().toISOString());
     const diff = Math.round((new Date(today) - new Date(k)) / 86400000);
-    if (diff <= 0) return 'Сегодня';
-    if (diff === 1) return 'Вчера';
+    if (diff <= 0) return _t('Сегодня');
+    if (diff === 1) return _t('Вчера');
     const d = new Date(k + 'T12:00:00');
-    return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+    return d.toLocaleDateString(LOC, { day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
   }
   // сортировка таблицы на компьютере: по дате (с днями), иначе одним списком
   let sort = $state({ k: 'date', dir: -1 });
@@ -251,31 +253,31 @@
     const k = key, old = peek(k);
     put(k, { ...old, ops: old.ops.filter((x) => x.id !== t.id) });
     try { await deleteOp(t.id); prefetchAll(true); }
-    catch (e) { put(k, old); err = e.message || 'Не удалось удалить'; }
+    catch (e) { put(k, old); err = e.message || _t('Не удалось удалить'); }
   }
   async function unsplit(t) {
     try { await clearSplits(t.id); await load(key); prefetchAll(true); }
-    catch (e) { err = e.message || 'Не удалось убрать разделение'; }
+    catch (e) { err = e.message || _t('Не удалось убрать разделение'); }
   }
   async function repeat(t) {
     if (t.mono) return;
     busy = true;
     try { await repeatOp(t); await load(key); prefetchAll(true); }
-    catch (e) { err = e.message || 'Не удалось повторить'; }
+    catch (e) { err = e.message || _t('Не удалось повторить'); }
     busy = false;
   }
   // жесты: вправо — разделить, влево — изменить; у банковских операций «Изменить» открывает карточку (категория), удалять и повторять их нельзя
   async function unpair(t) {
-    try { await unmergeOp(t); prefetchAll(true); } catch (e) { err = e.message || 'Не удалось разъединить'; }
+    try { await unmergeOp(t); prefetchAll(true); } catch (e) { err = e.message || _t('Не удалось разъединить'); }
   }
   const editOp = (t) => (t.mono ? openOp(t, key) : openNewOp(t));
   const splitOp = (t) => openOp(t, key, 'split');
   const menuOp = (el, t) => openCtx(el, [
-    { t: 'Изменить', icon: 'pen', run: () => editOp(t) },
-    ...(t.paired ? [{ t: 'Разъединить', icon: 'close', run: () => unpair(t) }] : []),
-    ...(t.action !== 'TRANSFER' ? [{ t: 'Разделить', icon: 'split', run: () => splitOp(t) }] : []),
-    ...(t.splits ? [{ t: 'Убрать разделение', icon: 'close', run: () => unsplit(t) }] : []),
-    ...(!t.mono ? [...(!t.splits ? [{ t: 'Повторить', icon: 'copy', run: () => repeat(t) }] : []), { t: 'Удалить', icon: 'trash', danger: true, sep: true, run: () => (askDel = t) }] : [])
+    { t: _t('Изменить'), icon: 'pen', run: () => editOp(t) },
+    ...(t.paired ? [{ t: _t('Разъединить'), icon: 'close', run: () => unpair(t) }] : []),
+    ...(t.action !== 'TRANSFER' ? [{ t: _t('Разделить'), icon: 'split', run: () => splitOp(t) }] : []),
+    ...(t.splits ? [{ t: _t('Убрать разделение'), icon: 'close', run: () => unsplit(t) }] : []),
+    ...(!t.mono ? [...(!t.splits ? [{ t: _t('Повторить'), icon: 'copy', run: () => repeat(t) }] : []), { t: _t('Удалить'), icon: 'trash', danger: true, sep: true, run: () => (askDel = t) }] : [])
   ]);
   // ---------- компьютер: поиск всегда открыт, выбор нескольких строк, действия над выбранными, экспорт и импорт
   $effect(() => { if (view.desktop) searching = true; else untrack(closeSearch); });
@@ -310,7 +312,7 @@
     work = label;
     let n = 0;
     try { for (const t of list) { await fn(t); n++; } }
-    catch (e) { err = e.message || 'Не получилось'; say(`Сделано ${n} из ${list.length}: ${err}`); }
+    catch (e) { err = e.message || _t('Не получилось'); say(_t('Сделано {a} из {b}: {c}', { a: n, b: list.length, c: err })); }
     sel.clear(); work = '';
     await load(key); prefetchAll(true);
     return n;
@@ -319,39 +321,39 @@
   let delList = $derived(selOps.filter((t) => !t.mono));
   async function bulkDelete() {
     askBulk = false;
-    const n = await bulk('Удаляю…', delList, (t) => deleteOp(t.id));
-    if (n) say(`Удалено: ${n}`);
+    const n = await bulk(_t('Удаляю…'), delList, (t) => deleteOp(t.id));
+    if (n) say(_t('Удалено: {a}', { a: n }));
   }
   async function bulkRepeat() {
     const l = selOps.filter((t) => !t.mono && !t.splits);
-    if (!l.length) { say('Банковские и разделённые операции повторить нельзя'); return; }
-    const n = await bulk('Повторяю…', l, (t) => repeatOp(t));
-    if (n) say(`Повторено с сегодняшней датой: ${n}`);
+    if (!l.length) { say(_t('Банковские и разделённые операции повторить нельзя')); return; }
+    const n = await bulk(_t('Повторяю…'), l, (t) => repeatOp(t));
+    if (n) say(_t('Повторено с сегодняшней датой: {a}', { a: n }));
   }
   function bulkCat() {
     const l = selOps.filter((t) => t.action !== 'TRANSFER' && !t.splits);
-    if (!l.length) { say('У переводов и разделённых операций категорию так не поменять'); return; }
+    if (!l.length) { say(_t('У переводов и разделённых операций категорию так не поменять')); return; }
     const types = new Set(l.map((t) => (t.action === 'INCOME' ? 'INCOME' : 'EXPENSE')));
-    if (types.size > 1) { say('Выберите только расходы или только доходы'); return; }
+    if (types.size > 1) { say(_t('Выберите только расходы или только доходы')); return; }
     openCatPick([...types][0], l.length, async (c) => {
-      const n = await bulk('Меняю категорию…', l, (t) => setOpCategory(t.id, c.id));
-      if (n) say(`Категория «${c.name}»: ${n}`);
+      const n = await bulk(_t('Меняю категорию…'), l, (t) => setOpCategory(t.id, c.id));
+      if (n) say(_t('Категория «{a}»: {b}', { a: c.name, b: n }));
     });
   }
   const exportMenu = (el, list, label) => openCtx(el, [
     { t: 'Excel (.xlsx)', icon: 'down', run: () => exportOps(list, label, 'xlsx') },
-    { t: 'CSV для таблиц', icon: 'down', run: () => exportOps(list, label, 'csv') }
+    { t: _t('CSV для таблиц'), icon: 'down', run: () => exportOps(list, label, 'csv') }
   ]);
   function deskKeys(e) {
     if (!view.desktop || anyLayer() || askBulk || askDel || typing(e.target) || e.altKey) return;
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.code === 'KeyA') { e.preventDefault(); for (const t of found) sel.add(t.id); return; }
-    if (!mod && (e.key === 'Delete' || e.key === 'Backspace') && sel.size) { e.preventDefault(); if (delList.length) askBulk = true; else say('Банковские операции удалить нельзя'); return; }
+    if (!mod && (e.key === 'Delete' || e.key === 'Backspace') && sel.size) { e.preventDefault(); if (delList.length) askBulk = true; else say(_t('Банковские операции удалить нельзя')); return; }
     if (e.key === 'Escape' && sel.size) sel.clear();
   }
-  const COLS = [['name', 'Операция'], ['cat', 'Категория'], ['acc', 'Счёт'], ['amount', 'Сумма']];
-  const hm = (iso) => new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
-  const dm = (iso) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'Europe/Kyiv' });
+  const COLS = [['name', _t('Операция')], ['cat', _t('Категория')], ['acc', _t('Счёт')], ['amount', _t('Сумма')]];
+  const hm = (iso) => new Date(iso).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
+  const dm = (iso) => new Date(iso).toLocaleDateString(LOC, { day: 'numeric', month: 'short', timeZone: 'Europe/Kyiv' });
 
   const sgn = (t) => (t.action === 'TRANSFER' ? '' : t.v > 0 ? '+' : '−');
   const amt = (t) => sgn(t) + fmt(Math.abs(t.action === 'TRANSFER' ? t.amount : t.v), t.foreign ? 2 : Math.abs(t.amount) % 1 ? 2 : 0) + ' ' + t.sym;
@@ -361,18 +363,18 @@
 
 <section>
   <div class="head rise">
-    <div>{#if view.desktop}<div class="sub">{periodFull} · {found.length} {found.length % 10 === 1 && found.length % 100 !== 11 ? 'операция' : [2, 3, 4].includes(found.length % 10) && ![12, 13, 14].includes(found.length % 100) ? 'операции' : 'операций'}</div>{/if}<h1 class="large-title">Операции</h1></div>
+    <div>{#if view.desktop}<div class="sub">{periodFull} · {found.length} {found.length % 10 === 1 && found.length % 100 !== 11 ? _t('операция') : [2, 3, 4].includes(found.length % 10) && ![12, 13, 14].includes(found.length % 100) ? _t('операции') : _t('операций')}</div>{/if}<h1 class="large-title">{_t('Операции')}</h1></div>
     {#if view.desktop}
       <div class="db">
-        <div class="tseg">{#each [['all', 'Все'], ['exp', 'Расходы'], ['inc', 'Доходы']] as [k, t] (k)}<button class:on={typeSeg === k} onclick={() => setType(k)}>{t}</button>{/each}</div>
-        <button class="btn" onclick={openImport} title="Загрузить операции из Excel или CSV">Импорт</button>
-        <button class="btn" disabled={!found.length} onclick={(e) => exportMenu(e.currentTarget, found, periodText)} title="Выгрузить в Excel или CSV">Excel</button>
-        <button class="btn gold" onclick={() => openNewOp()} title="N">+ Операция</button>
+        <div class="tseg">{#each [['all', _t('Все')], ['exp', _t('Расходы')], ['inc', _t('Доходы')]] as [k, t] (k)}<button class:on={typeSeg === k} onclick={() => setType(k)}>{t}</button>{/each}</div>
+        <button class="btn" onclick={openImport} title={_t('Загрузить операции из Excel или CSV')}>{_t('Импорт')}</button>
+        <button class="btn" disabled={!found.length} onclick={(e) => exportMenu(e.currentTarget, found, periodText)} title={_t('Выгрузить в Excel или CSV')}>Excel</button>
+        <button class="btn gold" onclick={() => openNewOp()} title="N">+ {_t('Операция')}</button>
       </div>
     {:else}
     <div class="hb">
-      <button class="rf" class:on={searching || nfil > 0} aria-label="Поиск" onclick={toggleSearch}><Icon name={searching ? 'plus' : 'search'} size={20} />{#if nfil > 0 && !searching}<i class="bd">{nfil}</i>{/if}</button>
-      <button class="rf plus" aria-label="Новая операция" onclick={(e) => flyOpen(e, () => openNewOp())}><Icon name="plus" size={20} /></button>
+      <button class="rf" class:on={searching || nfil > 0} aria-label={_t('Поиск')} onclick={toggleSearch}><Icon name={searching ? 'plus' : 'search'} size={20} />{#if nfil > 0 && !searching}<i class="bd">{nfil}</i>{/if}</button>
+      <button class="rf plus" aria-label={_t('Новая операция')} onclick={(e) => flyOpen(e, () => openNewOp())}><Icon name="plus" size={20} /></button>
     </div>
     {/if}
   </div>
@@ -396,22 +398,22 @@
     {/snippet}
     <div class="kp3 rise">
       <div class="kp">
-        <div class="kt"><span><i style:background="#7ED08A"></i>Доходы</span>{#if kchips.inc}<em class="cg">{kchips.inc}</em>{:else if !tot.inc}<em class="cg cr">доходов пока нет</em>{/if}</div>
+        <div class="kt"><span><i style:background="#7ED08A"></i>{_t('Доходы')}</span>{#if kchips.inc}<em class="cg">{kchips.inc}</em>{:else if !tot.inc}<em class="cg cr">{_t('доходов пока нет')}</em>{/if}</div>
         {#key key}<div class="kv pos">+{fmt(tot.inc, 0)}<small>₴</small></div>{/key}
         {@render kspark(spark?.inc, '#7ED08A', 'kgi')}
-        <div class="kc2">{spark?.n.i ? `${spark.n.i} ${plural(spark.n.i, 'поступление', 'поступления', 'поступлений')}` : 'поступлений за период нет'}</div>
+        <div class="kc2">{spark?.n.i ? `${spark.n.i} ${plural(spark.n.i, _t('поступление'), _t('поступления'), _t('поступлений'))}` : _t('поступлений за период нет')}</div>
       </div>
       <div class="kp">
-        <div class="kt"><span><i style:background="#E8C277"></i>Расходы</span>{#if kchips.exp}<em class="cg" class:cw={!kchips.up} class:cr={kchips.up}>{kchips.exp}</em>{/if}</div>
+        <div class="kt"><span><i style:background="#E8C277"></i>{_t('Расходы')}</span>{#if kchips.exp}<em class="cg" class:cw={!kchips.up} class:cr={kchips.up}>{kchips.exp}</em>{/if}</div>
         {#key key}<div class="kv">{tot.exp ? '−' : ''}{fmt(tot.exp, 0)}<small>₴</small></div>{/key}
         {@render kspark(spark?.exp, '#E8C277', 'kge')}
-        <div class="kc2">{spark?.n.e ?? 0} {plural(spark?.n.e ?? 0, 'операция', 'операции', 'операций')}{pdays ? ` · ${fmt(tot.exp / pdays, 0)} ₴ в день` : ''}</div>
+        <div class="kc2">{spark?.n.e ?? 0} {plural(spark?.n.e ?? 0, _t('операция'), _t('операции'), _t('операций'))}{pdays ? _t(' · {a} ₴ в день', { a: fmt(tot.exp / pdays, 0) }) : ''}</div>
       </div>
       <div class="kp">
-        <div class="kt"><span><i style:background={tot.net < 0 ? '#FF8A7E' : '#F6E3A1'}></i>Накоплено</span>{#if tot.inc > 0 && tot.net >= 0}<em class="cg">{Math.round((tot.net / tot.inc) * 100)}% дохода</em>{:else if tot.inc > 0}<em class="cg cr">расходы больше доходов</em>{:else if tot.exp > 0}<em class="cg cr">доходов пока нет</em>{/if}</div>
+        <div class="kt"><span><i style:background={tot.net < 0 ? '#FF8A7E' : '#F6E3A1'}></i>{_t('Накоплено')}</span>{#if tot.inc > 0 && tot.net >= 0}<em class="cg">{Math.round((tot.net / tot.inc) * 100)}% {_t('дохода')}</em>{:else if tot.inc > 0}<em class="cg cr">{_t('расходы больше доходов')}</em>{:else if tot.exp > 0}<em class="cg cr">{_t('доходов пока нет')}</em>{/if}</div>
         {#key key}<div class="kv" class:neg={tot.net < 0} class:gt={tot.net >= 0}>{tot.net >= 0 ? '+' : '−'}{fmt(Math.abs(tot.net), 0)}<small>₴</small></div>{/key}
         {@render kspark(spark?.net, tot.net < 0 ? '#FF8A7E' : '#F6E3A1', 'kgn')}
-        <div class="kc2">доходы минус расходы<span class="wd">{` · ${periodFull.toLowerCase()}`}</span></div>
+        <div class="kc2">{_t('доходы минус расходы')}<span class="wd">{` · ${periodFull.toLowerCase()}`}</span></div>
       </div>
     </div>
   {/if}
@@ -419,7 +421,7 @@
   <div class:srow={view.desktop}>
   {#if searching}
     <div class="sg">
-      <label><Icon name="search" size={16} /><input id="opq" type="search" placeholder="Название, место, счёт или сумма" autocomplete="off" bind:this={inputEl} bind:value={q} onfocus={() => { focused = true; fpOpen = false; }} /></label>
+      <label><Icon name="search" size={16} /><input id="opq" type="search" placeholder={_t('Название, место, счёт или сумма')} autocomplete="off" bind:this={inputEl} bind:value={q} onfocus={() => { focused = true; fpOpen = false; }} /></label>
       {#if sugg.length}
         <div class="dd" role="listbox">
           {#each sugg as x, i (x.k + x.v)}
@@ -438,11 +440,11 @@
   {#if (searching && !view.desktop) || shownCaps.length}
     <div class="frow">
       {#if searching && !view.desktop}
-        <button class="addf" class:on={fpOpen} onclick={togglePanel}><Icon name="sliders" size={15} />{caps.length ? 'Фильтры' : 'Добавить фильтры'}<span class="cv" class:up={fpOpen}><Icon name="chevron" size={14} /></span></button>
+        <button class="addf" class:on={fpOpen} onclick={togglePanel}><Icon name="sliders" size={15} />{caps.length ? _t('Фильтры') : _t('Добавить фильтры')}<span class="cv" class:up={fpOpen}><Icon name="chevron" size={14} /></span></button>
       {/if}
       {#each shownCaps as c (c.id)}
         {@const pic = c.shop && logoFor(c.shop)}
-        <span class="cap" class:pic>{#if pic}<OpAvatar icon={c.icon} size={24} name={c.shop} />{:else}<Icon name={c.icon} size={14} />{/if}{c.label}<button aria-label="Убрать" onclick={c.off}><Icon name="close" size={14} /></button></span>
+        <span class="cap" class:pic>{#if pic}<OpAvatar icon={c.icon} size={24} name={c.shop} />{:else}<Icon name={c.icon} size={14} />{/if}{c.label}<button aria-label={_t('Убрать')} onclick={c.off}><Icon name="close" size={14} /></button></span>
       {/each}
     </div>
   {/if}
@@ -455,9 +457,9 @@
   {#if !view.desktop}<div hidden={sugg.length > 0}><OpsPeriod /></div>{/if}
   {#if data && !view.desktop}
     <div class="sm" bind:this={card}>
-      <div class="r"><div><span>Расходы</span><b>{tot.exp ? '−' : ''}{cash(tot.exp, 0)}</b></div><div><span>Доходы</span><b class:pos={tot.inc > 0}>{tot.inc > 0 ? '+' : ''}{cash(tot.inc, 0)}</b></div></div>
+      <div class="r"><div><span>{_t('Расходы')}</span><b>{tot.exp ? '−' : ''}{cash(tot.exp, 0)}</b></div><div><span>{_t('Доходы')}</span><b class:pos={tot.inc > 0}>{tot.inc > 0 ? '+' : ''}{cash(tot.inc, 0)}</b></div></div>
       <div class="pb"><i class="e" style:flex={Math.max(tot.exp, 1)}></i><i class="g" style:flex={Math.max(tot.inc, 1)}></i></div>
-      <div class="nt"><span>{nfil || q.trim() ? 'Итого по выбранному · ' + found.length : 'Итого ' + perWord()}</span><b class:pos={tot.net >= 0}>{tot.net >= 0 ? '+' : '−'}{cash(Math.abs(tot.net), 0)}</b></div>
+      <div class="nt"><span>{nfil || q.trim() ? _t('Итого по выбранному · ') + found.length : _t('Итого ') + perWord()}</span><b class:pos={tot.net >= 0}>{tot.net >= 0 ? '+' : '−'}{cash(Math.abs(tot.net), 0)}</b></div>
     </div>
     <!-- тонкая плашка: появляется, когда карточка итогов уехала вверх; высоты не меняет, поэтому ничего не пересчитывается -->
     <div class="pw"><button class="pill" class:on={col} tabindex={col ? 0 : -1} onclick={() => card?.closest('main')?.scrollTo({ top: 0, behavior: 'smooth' })}><span>{periodText}</span><b class:pos={tot.net >= 0}>{tot.net >= 0 ? '+' : '−'}{cash(Math.abs(tot.net), 0)}</b></button></div>
@@ -473,35 +475,35 @@
     {#if view.desktop}
       {#if sel.size}
         <div class="selbar">
-          <b>Выбрано: {sel.size}{selSum ? ' · ' + (selSum > 0 ? '+' : '−') + cash(Math.abs(selSum), 0) : ''}</b>
-          <button class="btn" onclick={bulkCat}>Категория</button>
-          <button class="btn" onclick={bulkRepeat}>Повторить</button>
-          <button class="btn" onclick={(e) => exportMenu(e.currentTarget, selOps, 'выбранные')}>Экспорт</button>
-          <button class="btn red" onclick={() => (delList.length ? (askBulk = true) : say('Банковские операции удалить нельзя'))}>Удалить</button>
-          <button class="btn x" aria-label="Снять выбор" title="Esc" onclick={() => sel.clear()}>✕</button>
+          <b>{_t('Выбрано')}: {sel.size}{selSum ? ' · ' + (selSum > 0 ? '+' : '−') + cash(Math.abs(selSum), 0) : ''}</b>
+          <button class="btn" onclick={bulkCat}>{_t('Категория')}</button>
+          <button class="btn" onclick={bulkRepeat}>{_t('Повторить')}</button>
+          <button class="btn" onclick={(e) => exportMenu(e.currentTarget, selOps, _t('выбранные'))}>{_t('Экспорт')}</button>
+          <button class="btn red" onclick={() => (delList.length ? (askBulk = true) : say(_t('Банковские операции удалить нельзя')))}>{_t('Удалить')}</button>
+          <button class="btn x" aria-label={_t('Снять выбор')} title="Esc" onclick={() => sel.clear()}>✕</button>
         </div>
       {/if}
-      <div class="tb" role="table" aria-label="Операции">
+      <div class="tb" role="table" aria-label={_t('Операции')}>
         <div class="row th" role="row">
-          <span class="ck"><input type="checkbox" checked={allSel} indeterminate={sel.size > 0 && !allSel} onchange={toggleAll} aria-label="Выбрать все" title="⌘/Ctrl+A" /><svg viewBox="0 0 12 12" aria-hidden="true"><path pathLength="1" d="M2.5 6.3 L5 8.6 L9.6 3.6" /></svg><b></b></span>
+          <span class="ck"><input type="checkbox" checked={allSel} indeterminate={sel.size > 0 && !allSel} onchange={toggleAll} aria-label={_t('Выбрать все')} title="⌘/Ctrl+A" /><svg viewBox="0 0 12 12" aria-hidden="true"><path pathLength="1" d="M2.5 6.3 L5 8.6 L9.6 3.6" /></svg><b></b></span>
           {#each COLS as [k, label] (k)}
             <button class="so" class:on={sort.k === k} class:r={k === 'amount'} onclick={() => sortBy(k)}>{label}{#if sort.k === k}<i>{sort.dir < 0 ? '↓' : '↑'}</i>{/if}</button>
           {/each}
         </div>
-        {#if sort.k !== 'date'}<button class="reset" onclick={() => (sort = { k: 'date', dir: -1 })}>Сортировка: {COLS.find((c) => c[0] === sort.k)?.[1].toLowerCase()} · вернуть по дате</button>{/if}
+        {#if sort.k !== 'date'}<button class="reset" onclick={() => (sort = { k: 'date', dir: -1 })}>{_t('Сортировка')}: {COLS.find((c) => c[0] === sort.k)?.[1].toLowerCase()} · {_t('вернуть по дате')}</button>{/if}
         {#each groups as g (g.k)}
           {#if g.title}<div class="row day" role="row"><span></span><span>{g.title}</span><span></span><span></span><b class="r">{g.sum ? (g.sum > 0 ? '+' : '−') + cash(Math.abs(g.sum), 0) : ''}</b></div>{/if}
           {#each g.items as t (t.id)}
             <div class="row ro" class:sel={sel.has(t.id)} class:un={t.uncat} role="row" tabindex="0" use:longpress={(el) => menuOp(el, t)} onclick={(e) => rowClick(e, t)} onkeydown={(e) => { if (e.key === 'Enter') openOp(t, key); else if (e.key === ' ') { e.preventDefault(); pickRow(t, e); } }}>
-              <span class="ck"><input type="checkbox" checked={sel.has(t.id)} onclick={(e) => { e.stopPropagation(); pickRow(t, e); }} aria-label="Выбрать" /><svg viewBox="0 0 12 12" aria-hidden="true"><path pathLength="1" d="M2.5 6.3 L5 8.6 L9.6 3.6" /></svg><b></b></span>
-              <span class="nc">{#if t.uncat}<span class="q">?</span>{:else}<OpAvatar icon={t.icon} size={34} name={t.splits ? '' : t.name} cur={t.cur} />{/if}<span class="nm"><b>{t.name}</b><small>{sort.k === 'date' ? hm(t.date) : dm(t.date) + ', ' + hm(t.date)}{t.mono ? ' · банк' : ''}</small></span></span>
+              <span class="ck"><input type="checkbox" checked={sel.has(t.id)} onclick={(e) => { e.stopPropagation(); pickRow(t, e); }} aria-label={_t('Выбрать')} /><svg viewBox="0 0 12 12" aria-hidden="true"><path pathLength="1" d="M2.5 6.3 L5 8.6 L9.6 3.6" /></svg><b></b></span>
+              <span class="nc">{#if t.uncat}<span class="q">?</span>{:else}<OpAvatar icon={t.icon} size={34} name={t.splits ? '' : t.name} cur={t.cur} />{/if}<span class="nm"><b>{t.name}</b><small>{sort.k === 'date' ? hm(t.date) : dm(t.date) + ', ' + hm(t.date)}{t.mono ? _t(' · банк') : ''}</small></span></span>
               <span class="cc"><span class="tag" class:un={t.uncat}>{t.cat}</span></span>
               <span class="ac">{t.acc}</span>
-              <span class="r"><span class="am" class:pos={t.v > 0 && t.action !== 'TRANSFER'} class:tr={t.action === 'TRANSFER'}>{amt(t)}</span>{#if t.net != null}<small class="nt">итого {fmt(t.net, t.net % 1 ? 2 : 0)} {t.sym}</small>{/if}</span>
+              <span class="r"><span class="am" class:pos={t.v > 0 && t.action !== 'TRANSFER'} class:tr={t.action === 'TRANSFER'}>{amt(t)}</span>{#if t.net != null}<small class="nt">{_t('итого')} {fmt(t.net, t.net % 1 ? 2 : 0)} {t.sym}</small>{/if}</span>
             </div>
           {/each}
         {:else}
-          <p class="msg">{q || onlyUncat || nfil ? 'Ничего не найдено' : per.mode === 'all' ? 'Операций пока нет' : 'В этом периоде операций нет'}</p>
+          <p class="msg">{q || onlyUncat || nfil ? _t('Ничего не найдено') : per.mode === 'all' ? _t('Операций пока нет') : _t('В этом периоде операций нет')}</p>
         {/each}
       </div>
     {:else}
@@ -509,35 +511,35 @@
       <div class="dh"><span>{g.title}</span><b>{g.sum ? (g.sum > 0 ? '+' : '−') + cash(Math.abs(g.sum), 0) : ''}</b></div>
       <div class="cd">
         {#each g.items as t, i (t.id)}
-          <SwipeRow id={t.id} norepeat={t.action === 'TRANSFER' && !t.paired} rlabel={t.paired ? 'Разъединить' : 'Разделить'} rconfirm={!!t.paired} dlabel="Изменить" dconfirm={false} dgold full onrepeat={() => (t.paired ? unpair(t) : splitOp(t))} ondelete={() => editOp(t)}>
+          <SwipeRow id={t.id} norepeat={t.action === 'TRANSFER' && !t.paired} rlabel={t.paired ? _t('Разъединить') : _t('Разделить')} rconfirm={!!t.paired} dlabel={_t('Изменить')} dconfirm={false} dgold full onrepeat={() => (t.paired ? unpair(t) : splitOp(t))} ondelete={() => editOp(t)}>
             <div class="op" class:un={t.uncat} class:top={i > 0} role="button" tabindex="0" use:longpress={(el) => menuOp(el, t)} onclick={() => !sw.id && openOp(t, key)} onkeydown={(e) => e.key === 'Enter' && openOp(t, key)}>
               {#if t.uncat}<span class="q">?</span>{:else}<OpAvatar icon={t.icon} size={38} name={t.splits ? '' : t.name} cur={t.cur} />{/if}
               <div class="nm"><b>{t.name}</b><small>{t.cat}{t.acc ? ' · ' + t.acc : ''}</small></div>
-              <span class="ar"><span class="am" class:pos={t.v > 0 && t.action !== 'TRANSFER'} class:tr={t.action === 'TRANSFER'}>{amt(t)}</span>{#if t.net != null}<small class="nt">итого {fmt(t.net, t.net % 1 ? 2 : 0)} {t.sym}</small>{/if}</span>
+              <span class="ar"><span class="am" class:pos={t.v > 0 && t.action !== 'TRANSFER'} class:tr={t.action === 'TRANSFER'}>{amt(t)}</span>{#if t.net != null}<small class="nt">{_t('итого')} {fmt(t.net, t.net % 1 ? 2 : 0)} {t.sym}</small>{/if}</span>
             </div>
           </SwipeRow>
         {/each}
       </div>
     {:else}
-      <p class="msg">{q || onlyUncat || nfil ? 'Ничего не найдено' : per.mode === 'all' ? 'Операций пока нет' : 'В этом периоде операций нет'}</p>
+      <p class="msg">{q || onlyUncat || nfil ? _t('Ничего не найдено') : per.mode === 'all' ? _t('Операций пока нет') : _t('В этом периоде операций нет')}</p>
     {/each}
     {/if}
-    {#if limit < found.length}<div class="more" bind:this={sentinel}>Подгружаю ещё…</div>{/if}
+    {#if limit < found.length}<div class="more" bind:this={sentinel}>{_t('Подгружаю ещё…')}</div>{/if}
   {/if}
-  {#if busy || work || note}<div class="toast">{work || (busy ? 'Повторяю…' : note)}</div>{/if}
+  {#if busy || work || note}<div class="toast">{work || (busy ? _t('Повторяю…') : note)}</div>{/if}
   {#if askBulk}
     <div class="dbg" role="presentation" onclick={() => (askBulk = false)}>
-      <div class="dlg" role="alertdialog" aria-label="Удалить операции" onclick={(e) => e.stopPropagation()}>
-        <p><b>Удалить {delList.length} {delList.length === 1 ? 'операцию' : delList.length < 5 ? 'операции' : 'операций'}?</b>Вернуть их будет нельзя.{#if delList.length < selOps.length} Банковские ({selOps.length - delList.length}) останутся: их удалить нельзя.{/if}</p>
-        <div><button onclick={() => (askBulk = false)}>Отмена</button><button class="x" onclick={bulkDelete}>Удалить</button></div>
+      <div class="dlg" role="alertdialog" aria-label={_t('Удалить операции')} onclick={(e) => e.stopPropagation()}>
+        <p><b>{_t('Удалить')} {delList.length} {delList.length === 1 ? _t('операцию') : delList.length < 5 ? _t('операции') : _t('операций')}?</b>{_t('Вернуть их будет нельзя.')}{#if delList.length < selOps.length} {_t('Банковские')} ({selOps.length - delList.length}) {_t('останутся: их удалить нельзя.')}{/if}</p>
+        <div><button onclick={() => (askBulk = false)}>{_t('Отмена')}</button><button class="x" onclick={bulkDelete}>{_t('Удалить')}</button></div>
       </div>
     </div>
   {/if}
   {#if askDel}
     <div class="dbg" role="presentation" onclick={() => (askDel = null)}>
-      <div class="dlg" role="alertdialog" aria-label="Удалить операцию" onclick={(e) => e.stopPropagation()}>
-        <p><b>Удалить операцию?</b>Вернуть её будет нельзя.</p>
-        <div><button onclick={() => (askDel = null)}>Отмена</button><button class="x" onclick={confirmDel}>Удалить</button></div>
+      <div class="dlg" role="alertdialog" aria-label={_t('Удалить операцию')} onclick={(e) => e.stopPropagation()}>
+        <p><b>{_t('Удалить операцию?')}</b>{_t('Вернуть её будет нельзя.')}</p>
+        <div><button onclick={() => (askDel = null)}>{_t('Отмена')}</button><button class="x" onclick={confirmDel}>{_t('Удалить')}</button></div>
       </div>
     </div>
   {/if}

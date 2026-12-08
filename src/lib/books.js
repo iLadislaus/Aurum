@@ -1,9 +1,10 @@
 // Учётные отчёты как в 1С: оборотно-сальдовая ведомость по счетам, движение денег (ДДС) и сводная таблица.
 // Чистые функции: на вход данные loadReportData(), на выход строки таблиц (их же берёт выгрузка в Excel)
+import { _t } from './i18n.js';
 import { ledger, dayKey, ymOf, ymStart, ymEnd, MON, addDays } from './report.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
-const isCorr = (name) => /balanc|corect|correct|корректир/i.test(name || '');
+const isCorr = (name) => /balanc|corect|correct|корректир|коригув/i.test(name || '');
 
 // месяцы для таблиц по месяцам: месяц → полгода до него, квартал и год → их месяцы, свой период → его месяцы (не больше 12)
 export function monthsOf(period) {
@@ -31,7 +32,7 @@ function moves(raw) {
   return out;
 }
 
-const GROUPS = [['card', 'Карты и наличные'], ['env', 'Конверты'], ['debt', 'Долги'], ['fx', 'Валютные счета']];
+const GROUPS = [['card', _t('Карты и наличные')], ['env', _t('Конверты')], ['debt', _t('Долги')], ['fx', _t('Валютные счета')]];
 const groupOf = (a) => (a.is_debt ? 'debt' : a.is_foreign ? 'fx' : a.block === 'env' && !a.is_monobank ? 'env' : 'card');
 
 // ОСВ: остаток на начало + приход − расход = остаток на конец. Остатки считаем от сегодняшнего назад
@@ -65,7 +66,7 @@ export function osv(raw, period, today = dayKey(new Date())) {
 // ДДС по месяцам: поступления и выплаты по статьям (категориям), чистый поток, остаток денег на начало и конец месяца
 export function dds(raw, months, today = dayKey(new Date())) {
   const { rows, cm } = ledger(raw);
-  const name = (id) => cm.get(id)?.name || 'Без категории';
+  const name = (id) => cm.get(id)?.name || _t('Без категории');
   const a = months[0].from, z = months.at(-1).to;
   const inR = rows.filter((x) => x.day >= a && x.day <= z);
   const idx = (d) => months.findIndex((m) => d >= m.from && d <= m.to);
@@ -88,8 +89,8 @@ export function dds(raw, months, today = dayKey(new Date())) {
     const values = months.map((_, i) => r2(list.reduce((s, e) => s + e.values[i], 0)));
     return { list, values, total: r2(values.reduce((s, v) => s + v, 0)) };
   };
-  const inflow = block('inc', { type: 'taken', name: 'Взято в долг' });
-  const outflow = block('exp', { type: 'paid', name: 'Возврат долгов' });
+  const inflow = block('inc', { type: 'taken', name: _t('Взято в долг') });
+  const outflow = block('exp', { type: 'paid', name: _t('Возврат долгов') });
   const net = months.map((_, i) => r2(inflow.values[i] - outflow.values[i]));
   // деньги на гривневых счетах (без долгов) на конец каждого месяца
   const am = new Map(raw.accounts.map((x) => [x.id, x]));
@@ -104,13 +105,13 @@ export function dds(raw, months, today = dayKey(new Date())) {
 }
 
 // Сводная: строки — категории, счета или магазины; колонки — месяцы; что считаем — расходы или доходы
-export const PIVOT_ROWS = [['cat', 'Категории'], ['acc', 'Счета'], ['shop', 'Магазины']];
-export const PIVOT_WHAT = [['exp', 'Расходы'], ['inc', 'Доходы']];
+export const PIVOT_ROWS = [['cat', _t('Категории')], ['acc', _t('Счета')], ['shop', _t('Магазины')]];
+export const PIVOT_WHAT = [['exp', _t('Расходы')], ['inc', _t('Доходы')]];
 export function pivot(raw, months, what = 'exp', by = 'cat', limit = 0) {
   const { rows, cm, am } = ledger(raw);
   const a = months[0].from, z = months.at(-1).to;
   const list = rows.filter((x) => x.type === what && x.day >= a && x.day <= z);
-  const shop = (o) => (o.note || '').replace(/^скасування\.\s*/i, '').trim() || 'Без названия';
+  const shop = (o) => (o.note || '').replace(/^скасування\.\s*/i, '').trim() || _t('Без названия');
   const keyOf = (x) => (by === 'cat' ? x.cat : by === 'acc' ? x.op.account_id : shop(x.op));
   const nameOf = (k) => (by === 'cat' ? cm.get(k)?.name || 'Без категории' : by === 'acc' ? am.get(k)?.name || 'Без счёта' : k);
   const m = new Map();
@@ -124,7 +125,7 @@ export function pivot(raw, months, what = 'exp', by = 'cat', limit = 0) {
   if (limit && out.length > limit) {
     const rest = out.slice(limit - 1);
     const values = months.map((_, i) => r2(rest.reduce((s, e) => s + e.values[i], 0)));
-    out = [...out.slice(0, limit - 1), { key: 'rest', name: `Остальное (${rest.length})`, icon: 'tag', values, ops: months.map((_, i) => rest.flatMap((e) => e.ops[i])), total: r2(values.reduce((s, v) => s + v, 0)), rest: true }];
+    out = [...out.slice(0, limit - 1), { key: 'rest', name: _t('Остальное ({a})', { a: rest.length }), icon: 'tag', values, ops: months.map((_, i) => rest.flatMap((e) => e.ops[i])), total: r2(values.reduce((s, v) => s + v, 0)), rest: true }];
   }
   const totals = months.map((_, i) => r2(out.reduce((s, e) => s + e.values[i], 0)));
   const grand = r2(totals.reduce((s, v) => s + v, 0));

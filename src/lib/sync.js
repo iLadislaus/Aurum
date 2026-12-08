@@ -1,5 +1,6 @@
 // Синхронизация операций по изменениям: первый раз грузим всё, дальше только изменённое и удалённое.
 // Здесь нет ничего реактивного и браузерного: клиент базы и хранилище передаются снаружи.
+import { _t } from './i18n.js';
 
 const FORMAT = 2; // 2: у операций появился pocket_id (кармашек конверта)
 const PAGE = 1000; // Supabase отдаёт не больше 1000 строк за раз
@@ -114,7 +115,7 @@ export function createOpsSync({ sb, store, columns, now = Date.now, changes = ()
   // все операции, не старее момента вызова
   async function rows() {
     const r = await sync();
-    if (!r) throw new Error('Выполнен выход из аккаунта');
+    if (!r) throw new Error(_t('Выполнен выход из аккаунта'));
     return Object.values(r.rows);
   }
 

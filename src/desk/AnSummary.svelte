@@ -1,4 +1,5 @@
 <script>
+  import { _t, DAYS } from '../lib/i18n.js';
   // «Сводка» аналитики на компьютере: обзор и бывший «Финансовый отчёт» на одном листе.
   // Итог периода, здоровье, прогноз, месяцы, норма сбережений, траты по дням и категориям, деньги, платежи, выводы, магазины
   import { daysIn, ymOf, ymStart, ymEnd, spanLabel, MON, GEN, ruDate } from '../lib/report.js';
@@ -58,7 +59,7 @@
     const rest = r.cats.slice(4);
     const list = lead.map((c, i) => ({ name: c.name, v: c.value, c: DCOL[i], change: c.change, ops: c.ops }));
     const rv = rest.reduce((s, c) => s + c.value, 0);
-    if (rv > 0) list.push({ name: 'Прочее', v: rv, c: DCOL[4], change: null, ops: rest.flatMap((c) => c.ops) });
+    if (rv > 0) list.push({ name: _t('Прочее'), v: rv, c: DCOL[4], change: null, ops: rest.flatMap((c) => c.ops) });
     const tot = list.reduce((s, x) => s + x.v, 0) || 1;
     let off = 0;
     // как на Главной: скруглённые концы съедают ~3.6 из 100, поэтому зазор 7 и сдвиг на половину зазора
@@ -110,13 +111,12 @@
     return r.weekdays.map((w, i) => ({ ...w, h: Math.max(4, (w.value / mx) * 100), top: w.value === mx && w.value > 0, dl: `${i * 60}ms` }));
   });
   const topWd = $derived(week.find((w) => w.top));
-  const WDG = { Пн: 'понедельник', Вт: 'вторник', Ср: 'среда', Чт: 'четверг', Пт: 'пятница', Сб: 'суббота', Вс: 'воскресенье' };
 
   // где лежат деньги
   const A = $derived(r.accounts);
   const fxUah = $derived(r.savings?.uah ?? 0);
   const where = $derived.by(() => {
-    const parts = [['Карты и наличные', Math.max(0, A.cardsCash), 'linear-gradient(90deg,#F4DDA6,#D9A93F)'], ['Конверты', Math.max(0, A.envs), 'linear-gradient(90deg,#C99A3C,#8f6a22)'], ['Валюта', Math.max(0, fxUah), 'linear-gradient(90deg,#9BE3A6,#3e8a4c)']];
+    const parts = [[_t('Карты и наличные'), Math.max(0, A.cardsCash), 'linear-gradient(90deg,#F4DDA6,#D9A93F)'], [_t('Конверты'), Math.max(0, A.envs), 'linear-gradient(90deg,#C99A3C,#8f6a22)'], [_t('Валюта'), Math.max(0, fxUah), 'linear-gradient(90deg,#9BE3A6,#3e8a4c)']];
     return parts.filter((p) => p[1] > 0);
   });
   const cur = (c) => ({ USD: '$', EUR: '€', UAH: '₴', PLN: 'zł', GBP: '£' })[c] ?? c;
@@ -126,15 +126,15 @@
   const shops = $derived(r.merchants.slice(0, 5));
   const health = $derived(r.health);
   const tipList = $derived([...r.notes].sort((a, b) => (ORDER[a.tone] ?? 4) - (ORDER[b.tone] ?? 4)).slice(0, 6));
-  const hText = (s) => (s >= 80 ? 'Отлично' : s >= 60 ? 'Хорошо' : s >= 40 ? 'Так себе' : 'Слабо');
-  const inDays = (n) => (n === 0 ? 'сегодня' : n === 1 ? 'завтра' : `через ${n} дн`);
+  const hText = (s) => (s >= 80 ? _t('Отлично') : s >= 60 ? _t('Хорошо') : s >= 40 ? _t('Так себе') : _t('Слабо'));
+  const inDays = (n) => (n === 0 ? _t('сегодня') : n === 1 ? _t('завтра') : _t('через {a} дн', { a: n }));
 </script>
 
 <div class="sv">
   <!-- 1. итог и советы, под ними ключевые показатели -->
   <section class="hero c5 col rise">
     <i class="au"></i>
-    <div class="cap"><span class="dot"></span>Итог · {span}</div>
+    <div class="cap"><span class="dot"></span>{_t('Итог')} · {span}</div>
     <div class="hr">
       <div class="rg">
         <svg viewBox="0 0 120 120" width="150" height="150" aria-hidden="true">
@@ -146,41 +146,41 @@
         </svg>
         <div class="orb"><i></i></div>
         <div class="rc">
-          {#if ring.pct != null}<b class:neg={ring.pct > 100}>{ring.pct}%</b><small>от дохода</small>{:else}<b>—</b><small>нет дохода</small>{/if}
+          {#if ring.pct != null}<b class:neg={ring.pct > 100}>{ring.pct}%</b><small>{_t('от дохода')}</small>{:else}<b>—</b><small>{_t('нет дохода')}</small>{/if}
         </div>
       </div>
       <div class="hv">
-        <div class="sm hm">Остаток за период</div>
+        <div class="sm hm">{_t('Остаток за период')}</div>
         <div class="big" class:neg={r.saldo < 0} class:pos={r.saldo > 0}>{sg(r.saldo)} <span>₴</span></div>
-        <div class="kv"><i style:background="#7ED08A"></i><span>Доходы</span><b class="pos">+{f(r.inc)} ₴</b></div>
-        <div class="kv"><i style:background="#E8C277"></i><span>Расходы</span><b>−{f(r.exp)} ₴</b></div>
+        <div class="kv"><i style:background="#7ED08A"></i><span>{_t('Доходы')}</span><b class="pos">+{f(r.inc)} ₴</b></div>
+        <div class="kv"><i style:background="#E8C277"></i><span>{_t('Расходы')}</span><b>−{f(r.exp)} ₴</b></div>
       </div>
     </div>
     {#if r.expChange != null}
-      <div class="ch"><span class="chip" class:dn={r.expChange > 0} class:up={r.expChange <= 0}>{r.expChange > 0 ? '▲' : '▼'} {Math.abs(r.expChange)}%</span><span class="sm">расходы {r.expChange > 0 ? 'выше' : 'ниже'}, чем {r.prevLabel}</span></div>
+      <div class="ch"><span class="chip" class:dn={r.expChange > 0} class:up={r.expChange <= 0}>{r.expChange > 0 ? '▲' : '▼'} {Math.abs(r.expChange)}%</span><span class="sm">{_t('расходы')} {r.expChange > 0 ? _t('выше') : _t('ниже')}, {_t('чем')} {r.prevLabel}</span></div>
     {:else}
-      <div class="ch"><span class="sm">Средний расход в день — {f(r.avgDay)} ₴</span></div>
+      <div class="ch"><span class="sm">{_t('Средний расход в день')} — {f(r.avgDay)} ₴</span></div>
     {/if}
     <div class="hs">
-      <div><span>В день</span><b>{f(r.avgDay)} ₴</b></div>
-      <div><span>Откладываешь</span><b class:pos={(r.rate ?? 0) >= 20} class:neg={(r.rate ?? 0) < 0}>{r.rate == null ? '—' : r.rate + '%'}</b></div>
-      <div><span>{r.forecast ? 'До конца' : 'Дней'}</span><b>{r.forecast ? r.forecast.left : r.days.length} дн</b></div>
+      <div><span>{_t('В день')}</span><b>{f(r.avgDay)} ₴</b></div>
+      <div><span>{_t('Откладываешь')}</span><b class:pos={(r.rate ?? 0) >= 20} class:neg={(r.rate ?? 0) < 0}>{r.rate == null ? '—' : r.rate + '%'}</b></div>
+      <div><span>{r.forecast ? _t('До конца') : _t('Дней')}</span><b>{r.forecast ? r.forecast.left : r.days.length} {_t('дн')}</b></div>
     </div>
   </section>
 
 
 
   <section class="tips c7 rise" style:--d="60ms">
-    <div class="tt"><h2>Советы</h2><span class="sm mu">{span}</span></div>
+    <div class="tt"><h2>{_t('Советы')}</h2><span class="sm mu">{span}</span></div>
     <div class="tg">
       {#each tipList as n, i (i)}
         <div class="tp {n.tone}" style:--d="{200 + i * 90}ms"><span class="ti">{GLYPH[n.tone] ?? '•'}</span><span>{n.text}</span></div>
-      {:else}<p class="mu sm em">Пока без советов: мало операций</p>{/each}
+      {:else}<p class="mu sm em">{_t('Пока без советов: мало операций')}</p>{/each}
     </div>
   </section>
 
   <section class="lux c4 col rise" style:--d="100ms">
-    <div class="tt"><h2>Финансовое здоровье</h2>{#if health.score != null}<span class="sm mu">{hText(health.score)}</span>{/if}</div>
+    <div class="tt"><h2>{_t('Финансовое здоровье')}</h2>{#if health.score != null}<span class="sm mu">{hText(health.score)}</span>{/if}</div>
     {#if health.score != null}
       <div class="gauge">
         <svg viewBox="0 0 200 110" width="190" height="104" aria-hidden="true">
@@ -188,65 +188,65 @@
           <path d="M18 100 A82 82 0 0 1 182 100" fill="none" stroke="rgba(232,194,119,.12)" stroke-width="14" stroke-linecap="round" />
           <path class="arc" d="M18 100 A82 82 0 0 1 182 100" fill="none" stroke="url(#svg-hg)" stroke-width="14" stroke-linecap="round" pathLength="100" stroke-dasharray="{Math.max(0.5, health.score)} 100" />
         </svg>
-        <div class="gv"><b class="gtx">{health.score}</b><span class="sm mu"> из 100</span></div>
+        <div class="gv"><b class="gtx">{health.score}</b><span class="sm mu"> {_t('из 100')}</span></div>
       </div>
       {#each health.parts as p (p.name)}
         <div class="pp" title={p.rule}><span>{p.name}</span><span class="bar"><i class:ok={p.got / p.max >= 0.75} class:w={p.got / p.max < 0.75 && p.got / p.max >= 0.35} class:o={p.got / p.max < 0.35} style:width="{Math.max(3, (p.got / p.max) * 100)}%"></i></span><em>{p.text}</em><b>{p.got}/{p.max}</b></div>
       {/each}
     {:else}
-      <p class="mu sm">Пока мало данных: нужен хотя бы месяц операций</p>
+      <p class="mu sm">{_t('Пока мало данных: нужен хотя бы месяц операций')}</p>
     {/if}
   </section>
   <section class="lux c4 col rise" style:--d="120ms">
     {#if r.forecast}
-      <h2>Прогноз до конца периода</h2>
-      <div class="sm mu">Расходы составят</div>
+      <h2>{_t('Прогноз до конца периода')}</h2>
+      <div class="sm mu">{_t('Расходы составят')}</div>
       <div class="mid">≈ {f(r.forecast.total)} ₴</div>
-      <div class="kv"><span>Останется</span><b class:neg={r.forecast.rest < 0} class:pos={r.forecast.rest > 0}>≈ {sg(r.forecast.rest)} ₴</b></div>
+      <div class="kv"><span>{_t('Останется')}</span><b class:neg={r.forecast.rest < 0} class:pos={r.forecast.rest > 0}>≈ {sg(r.forecast.rest)} ₴</b></div>
       <div class="pulse-box" class:bad={!r.forecast.perDay}>
-        <div class="pl"><span class="pulse"></span>Можно тратить в день</div>
+        <div class="pl"><span class="pulse"></span>{_t('Можно тратить в день')}</div>
         <b>{r.forecast.perDay ? f(r.forecast.perDay) + ' ₴' : '0 ₴'}</b>
       </div>
-      <div class="sm mu">обычно {f(r.forecast.usual)} ₴ в день · осталось {r.forecast.left} дн</div>
+      <div class="sm mu">{_t('обычно')} {f(r.forecast.usual)} ₴ {_t('в день · осталось')} {r.forecast.left} {_t('дн')}</div>
     {:else}
-      <h2>Расход в день</h2>
-      <div class="sm mu">В среднем за период</div>
+      <h2>{_t('Расход в день')}</h2>
+      <div class="sm mu">{_t('В среднем за период')}</div>
       <div class="mid">{f(r.avgDay)} ₴</div>
-      {#if r.topDay}<div class="kv"><span>Самый дорогой день</span><b>{f(r.topDay.value)} ₴</b></div><div class="sm mu">{ruDate(r.topDay.day)}</div>{/if}
-      <div class="pulse-box"><div class="pl"><span class="pulse"></span>Сальдо периода</div><b class:neg={r.saldo < 0}>{sg(r.saldo)} ₴</b></div>
+      {#if r.topDay}<div class="kv"><span>{_t('Самый дорогой день')}</span><b>{f(r.topDay.value)} ₴</b></div><div class="sm mu">{ruDate(r.topDay.day)}</div>{/if}
+      <div class="pulse-box"><div class="pl"><span class="pulse"></span>{_t('Сальдо периода')}</div><b class:neg={r.saldo < 0}>{sg(r.saldo)} ₴</b></div>
     {/if}
   </section>
   <section class="lux c4 col l3 rise" style:--d="180ms">
-    <div class="tt"><h2>Где лежат деньги</h2><span class="sm mu">сейчас</span></div>
+    <div class="tt"><h2>{_t('Где лежат деньги')}</h2><span class="sm mu">{_t('сейчас')}</span></div>
     <div class="mid gtx">{f(r.savings?.all ?? A.homeTotal)} ₴</div>
     {#if where.length}<div class="sp wh">{#each where as w (w[0])}<i style:flex={w[1]} style:background={w[2]}></i>{/each}</div>{/if}
     <div>
-      <div class="kv"><span>Карты и наличные</span><b>{f(A.cardsCash)} ₴</b></div>
-      <div class="kv"><span>Конверты</span><b>{f(A.envs)} ₴</b></div>
-      {#each r.savings?.byCurrency ?? [] as c (c.currency)}<div class="kv"><span>Валюта · {cur(c.currency)} {fmt(c.balance, 0)}</span><b>{r.savings.uah != null ? '≈ ' + f(r.savings.list.filter((x) => x.currency === c.currency).reduce((s, x) => s + (x.uah ?? 0), 0)) + ' ₴' : '—'}</b></div>{/each}
-      {#if A.debts.length}<div class="kv"><span>Долги</span><b class="neg">−{f(A.debtUah)} ₴</b></div>{/if}
+      <div class="kv"><span>{_t('Карты и наличные')}</span><b>{f(A.cardsCash)} ₴</b></div>
+      <div class="kv"><span>{_t('Конверты')}</span><b>{f(A.envs)} ₴</b></div>
+      {#each r.savings?.byCurrency ?? [] as c (c.currency)}<div class="kv"><span>{_t('Валюта')} · {cur(c.currency)} {fmt(c.balance, 0)}</span><b>{r.savings.uah != null ? '≈ ' + f(r.savings.list.filter((x) => x.currency === c.currency).reduce((s, x) => s + (x.uah ?? 0), 0)) + ' ₴' : '—'}</b></div>{/each}
+      {#if A.debts.length}<div class="kv"><span>{_t('Долги')}</span><b class="neg">−{f(A.debtUah)} ₴</b></div>{/if}
     </div>
-    {#if r.savings?.share != null}<div class="sm mu ft">В валюте {r.savings.share}% всех денег. В доходы и расходы валюта не входит</div>{/if}
+    {#if r.savings?.share != null}<div class="sm mu ft">{_t('В валюте')} {r.savings.share}% {_t('всех денег. В доходы и расходы валюта не входит')}</div>{/if}
   </section>
 
   <!-- 2. месяцы и норма сбережений -->
   <section class="lux c7 col rise" style:--d="160ms">
-    <div class="tt"><h2>Доходы и расходы</h2><span class="lgd"><span class="pos">● доходы</span><span class="neg">● расходы</span><span class="gd">● остаток</span></span></div>
+    <div class="tt"><h2>{_t('Доходы и расходы')}</h2><span class="lgd"><span class="pos">● {_t('доходы')}</span><span class="neg">● {_t('расходы')}</span><span class="gd">● {_t('остаток')}</span></span></div>
     <div class="fl" style:--n={months.length}>
       <div class="gl"><i></i><i></i><i></i></div>
       {#each months as m (m.label)}
         <div class="fm">
-          <div class="pr"><i class="gi" style:height="{Math.max(2, m.hi)}px" style:animation-delay={m.dl} title="Доходы: {f(m.inc)} ₴"></i><i class="ge" style:height="{Math.max(2, m.he)}px" style:animation-delay={m.dl} title="Расходы: {f(m.exp)} ₴"></i></div>
+          <div class="pr"><i class="gi" style:height="{Math.max(2, m.hi)}px" style:animation-delay={m.dl} title={_t('Доходы: {a} ₴', { a: f(m.inc) })}></i><i class="ge" style:height="{Math.max(2, m.he)}px" style:animation-delay={m.dl} title={_t('Расходы: {a} ₴', { a: f(m.exp) })}></i></div>
           <span class="nc" class:on={m.last} class:ng={m.net < 0}>{m.net < 0 ? '−' : '+'}{k(m.net)}</span>
           <span class="ml">{m.label}</span>
         </div>
       {/each}
     </div>
-    <div class="tri"><div><span>Доходы за период</span><b class="pos">+{f(r.inc)} ₴</b></div><div><span>Расходы за период</span><b class="neg">−{f(r.exp)} ₴</b></div><div><span>Остаток</span><b class="gd" class:neg={r.saldo < 0}>{sg(r.saldo)} ₴</b></div></div>
+    <div class="tri"><div><span>{_t('Доходы за период')}</span><b class="pos">+{f(r.inc)} ₴</b></div><div><span>{_t('Расходы за период')}</span><b class="neg">−{f(r.exp)} ₴</b></div><div><span>{_t('Остаток')}</span><b class="gd" class:neg={r.saldo < 0}>{sg(r.saldo)} ₴</b></div></div>
   </section>
 
   <section class="lux c5 col rise" style:--d="200ms">
-    <div class="tt"><h2>Норма сбережений</h2><span class="sm gd">цель 20%</span></div>
+    <div class="tt"><h2>{_t('Норма сбережений')}</h2><span class="sm gd">{_t('цель 20')}%</span></div>
     <div class="rt" style:--n={months.length}>
       <div class="goal" style:bottom="calc(24px + {(20 / rateMax) * 110}px)"></div>
       {#each months as m (m.label)}
@@ -257,17 +257,17 @@
         </div>
       {/each}
     </div>
-    <div class="sm mu">Сколько дохода остаётся после трат. 20% и выше — зелёная зона</div>
+    <div class="sm mu">{_t('Сколько дохода остаётся после трат. 20% и выше — зелёная зона')}</div>
   </section>
 
   <!-- 3. расходы нарастающим итогом и категории -->
   <section class="lux c7 col rise" style:--d="240ms">
-    <div class="tt"><h2>Расходы с начала периода</h2><span class="sm mu">нарастающим итогом, ₴</span></div>
+    <div class="tt"><h2>{_t('Расходы с начала периода')}</h2><span class="sm mu">{_t('нарастающим итогом')}, ₴</span></div>
     {#if cum}
       <svg class="cm" viewBox="0 0 640 214" aria-hidden="true">
         <defs><linearGradient id="svg-ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8C277" stop-opacity=".35" /><stop offset="1" stop-color="#E8C277" stop-opacity="0" /></linearGradient></defs>
         <g stroke="rgba(255,255,255,.06)"><line x1="0" y1="50" x2="640" y2="50" /><line x1="0" y1="110" x2="640" y2="110" /><line x1="0" y1="170" x2="640" y2="170" /></g>
-        {#if cum.plan}<path d="M14 192 L614 {cum.plan.y}" stroke="#9A917B" stroke-width="1.5" stroke-dasharray="5 6" fill="none" /><text x="612" y={cum.plan.y - 8} fill="#9A917B" font-size="12" text-anchor="end">план {f(cum.plan.v)}</text>{/if}
+        {#if cum.plan}<path d="M14 192 L614 {cum.plan.y}" stroke="#9A917B" stroke-width="1.5" stroke-dasharray="5 6" fill="none" /><text x="612" y={cum.plan.y - 8} fill="#9A917B" font-size="12" text-anchor="end">{_t('план')} {f(cum.plan.v)}</text>{/if}
         <path class="area" d={cum.area} fill="url(#svg-ar)" />
         <path class="line" d={cum.line} stroke="#F6E3A1" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" pathLength="1000" />
         {#if cum.proj}<path class="fade" d="M{cum.ex} {cum.ey} L{cum.proj.x} {cum.proj.y}" stroke="#FF8A7E" stroke-width="2" stroke-dasharray="2 6" fill="none" stroke-linecap="round" /><text class="fade" x="612" y={Math.max(14, cum.proj.y - 8)} fill="#FF8A7E" font-size="12" text-anchor="end">≈ {f(cum.proj.v)}</text>{/if}
@@ -275,12 +275,12 @@
         <text class="fade" x={cum.right ? cum.ex - 12 : cum.ex + 12} y={cum.ey + 20} fill="#F4EEDD" font-size="13" font-weight="700" text-anchor={cum.right ? 'end' : 'start'}>{cum.label}</text>
         <g fill="#7D7560" font-size="11">{#each cum.ticks as t, i (i)}<text x={t.x} y="211" text-anchor={i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}>{t.t}</text>{/each}</g>
       </svg>
-      <div class="lg"><span><i style:background="#F6E3A1"></i>Факт</span>{#if cum.plan}<span><i style:background="#9A917B"></i>Ровно по плану</span>{/if}{#if cum.proj}<span><i style:background="#FF8A7E"></i>Если тратить так же</span>{/if}</div>
-    {:else}<p class="mu sm em">За этот период трат нет</p>{/if}
+      <div class="lg"><span><i style:background="#F6E3A1"></i>{_t('Факт')}</span>{#if cum.plan}<span><i style:background="#9A917B"></i>{_t('Ровно по плану')}</span>{/if}{#if cum.proj}<span><i style:background="#FF8A7E"></i>{_t('Если тратить так же')}</span>{/if}</div>
+    {:else}<p class="mu sm em">{_t('За этот период трат нет')}</p>{/if}
   </section>
 
   <section class="lux c5 col rise" style:--d="280ms">
-    <div class="tt"><h2>Куда уходят деньги</h2><span class="sm mu">{f(r.exp)} ₴</span></div>
+    <div class="tt"><h2>{_t('Куда уходят деньги')}</h2><span class="sm mu">{f(r.exp)} ₴</span></div>
     {#if donut.length}
       <div class="dn">
         <div class="dr">
@@ -290,26 +290,26 @@
             {#each donut as s, i (s.name)}<circle class="dsg" class:dim={dh >= 0 && dh !== i} role="presentation" onmouseenter={() => (dh = i)} onmouseleave={() => (dh = -1)} onclick={() => open?.(`${s.name} · ${r.period.label}`, s.ops)} cx="60" cy="60" r="44" fill="none" pathLength="100" stroke={s.c} stroke-width="10" stroke-linecap="round" stroke-dashoffset={s.off} stroke-dasharray={s.da} style:animation-delay={s.dl} />{/each}
           </svg>
           <!-- без крупной цифры в кольце; при наведении на строку — её доля -->
-          <div class="rc dc"><small>{dh >= 0 ? donut[dh].p + '%' : 'ТОП-' + donut.length}</small><b>{dh >= 0 ? donut[dh].name : 'категорий'}</b></div>
+          <div class="rc dc"><small>{dh >= 0 ? donut[dh].p + '%' : _t('ТОП-') + donut.length}</small><b>{dh >= 0 ? donut[dh].name : _t('категорий')}</b></div>
         </div>
         <div class="crs">
           {#each donut as c, ci (c.name)}
             <button class="cr" class:dim={dh >= 0 && dh !== ci} onmouseenter={() => (dh = ci)} onmouseleave={() => (dh = -1)} onclick={() => open?.(`${c.name} · ${r.period.label}`, c.ops)}><i style:background={c.c}></i><span>{c.name}</span><b>{f(c.v)} ₴</b>{#if c.change != null}<em class:neg={c.change > 0} class:pos={c.change < 0}>{c.change > 0 ? '+' : c.change < 0 ? '−' : ''}{Math.abs(c.change)}%</em>{:else}<em class="mu">{c.p}%</em>{/if}</button>
           {/each}
-          {#if r.comparable}<div class="sm mu cap2">справа — изменение к прошлому периоду</div>{/if}
+          {#if r.comparable}<div class="sm mu cap2">{_t('справа — изменение к прошлому периоду')}</div>{/if}
         </div>
       </div>
       <div class="kt">
-        <div class="sm mu">Характер трат</div>
+        <div class="sm mu">{_t('Характер трат')}</div>
         <div class="sp"><i class="grow-x" style:flex={Math.max(1, mandP)}></i><i style:flex={Math.max(1, 100 - mandP)}></i></div>
-        <div class="lg"><span><i style:background="#E8C277"></i>Обязательные {mandP}% · {f(r.mand)} ₴</span><span><i style:background="#E07A3C"></i>Необязательные {100 - mandP}% · {f(r.opt)} ₴</span></div>
+        <div class="lg"><span><i style:background="#E8C277"></i>{_t('Обязательные')} {mandP}% · {f(r.mand)} ₴</span><span><i style:background="#E07A3C"></i>{_t('Необязательные')} {100 - mandP}% · {f(r.opt)} ₴</span></div>
       </div>
-    {:else}<p class="mu sm em">Расходов нет</p>{/if}
+    {:else}<p class="mu sm em">{_t('Расходов нет')}</p>{/if}
   </section>
 
   <!-- 4. по дням и по дням недели -->
   <section class="lux c7 col rise" style:--d="320ms">
-    <div class="tt"><h2>Расходы по дням</h2>{#if daily}<span class="sm mu">{daily.n} дн · пунктир — {r.plan.any && isMonth ? 'план' : 'среднее'} {f(daily.limit)} ₴ в день</span>{/if}</div>
+    <div class="tt"><h2>{_t('Расходы по дням')}</h2>{#if daily}<span class="sm mu">{daily.n} {_t('дн · пунктир')} — {r.plan.any && isMonth ? _t('план') : _t('среднее')} {f(daily.limit)} ₴ {_t('в день')}</span>{/if}</div>
     {#if daily}
       <div class="dd">
         {#if daily.limit > 0}<div class="lim" style:bottom="{daily.ly}%"><span>{f(daily.limit)}</span></div>{/if}
@@ -325,16 +325,16 @@
         {/each}
       </div>
       <div class="ax2">{#each daily.list as d (d.day)}<span class:on={d.now}>{d.ax}</span>{/each}</div>
-      <div class="tri" class:q4={daily.fc != null}><div><span>В среднем за день</span><b>{f(r.avgDay)} ₴</b></div><div><span>Самый дорогой</span><b>{r.topDay ? `${f(r.topDay.value)} ₴ · ${short(r.topDay.day)}` : '—'}</b></div><div><span>Дней выше {r.plan.any && isMonth ? 'плана' : 'среднего'}</span><b class:neg={daily.over > daily.n / 3}>{daily.over} из {daily.n}</b></div>{#if daily.fc != null}<div><span>Прогноз на месяц</span><b>{f(daily.fc)} ₴</b></div>{/if}</div>
-    {:else}<p class="mu sm em">Трат по дням нет</p>{/if}
+      <div class="tri" class:q4={daily.fc != null}><div><span>{_t('В среднем за день')}</span><b>{f(r.avgDay)} ₴</b></div><div><span>{_t('Самый дорогой')}</span><b>{r.topDay ? `${f(r.topDay.value)} ₴ · ${short(r.topDay.day)}` : '—'}</b></div><div><span>{_t('Дней выше')} {r.plan.any && isMonth ? _t('плана') : _t('среднего')}</span><b class:neg={daily.over > daily.n / 3}>{daily.over} {_t('из')} {daily.n}</b></div>{#if daily.fc != null}<div><span>{_t('Прогноз на месяц')}</span><b>{f(daily.fc)} ₴</b></div>{/if}</div>
+    {:else}<p class="mu sm em">{_t('Трат по дням нет')}</p>{/if}
   </section>
 
   <section class="lux c5 col rise" style:--d="360ms">
-    <div class="tt"><h2>По дням недели</h2><span class="sm mu">в среднем за день</span></div>
+    <div class="tt"><h2>{_t('По дням недели')}</h2><span class="sm mu">{_t('в среднем за день')}</span></div>
     <div class="wk">
       {#each week as w (w.name)}<div><small class:on={w.top}>{k(w.value)}</small><i class:top={w.top} style:height="{w.h}%" style:animation-delay={w.dl}></i><span class:on={w.top}>{w.name}</span></div>{/each}
     </div>
-    {#if topWd}<div class="sm hm">Самый дорогой день — {WDG[topWd.name]}: {f(topWd.value)} ₴ в среднем</div>{/if}
+    {#if topWd}<div class="sm hm">{_t('Самый дорогой день')} — {DAYS[week.indexOf(topWd)]}: {f(topWd.value)} ₴ {_t('в среднем')}</div>{/if}
   </section>
 
 
@@ -344,19 +344,19 @@
 
   <!-- платежи, магазины, расход в день -->
   <section class="lux c4 col rise" style:--d="440ms">
-    <div class="tt"><h2>Платежи на 30 дней</h2>{#if pays.length}<span class="sm mu">{f(payTotal)} ₴</span>{/if}</div>
+    <div class="tt"><h2>{_t('Платежи на 30 дней')}</h2>{#if pays.length}<span class="sm mu">{f(payTotal)} ₴</span>{/if}</div>
     {#each pays as p (p.name + p.date)}
       <div class="pay"><div class="dt"><b>{p.d}</b><small>{p.m}</small></div><OpAvatar name={p.name} icon="sync" size={28} lazy /><span>{p.name}<em>{inDays(p.in)}</em></span><b>{f(p.amount)} ₴</b></div>
-    {:else}<p class="mu sm em">Регулярных платежей в ближайшие 30 дней нет</p>{/each}
+    {:else}<p class="mu sm em">{_t('Регулярных платежей в ближайшие 30 дней нет')}</p>{/each}
   </section>
   <section class="lux c4 col rise" style:--d="520ms">
-    <div class="tt"><h2>Топ магазинов</h2><span class="sm mu">по сумме</span></div>
+    <div class="tt"><h2>{_t('Топ магазинов')}</h2><span class="sm mu">{_t('по сумме')}</span></div>
     {#each shops as m (m.name)}
-      <div class="mr"><OpAvatar name={m.name} icon="cart" size={32} lazy /><div class="m"><div><span>{m.name} <small>· {m.count} оп.</small></span><b>{f(m.value)} ₴</b></div><div class="bar"><i style:width="{(m.value / shops[0].value) * 100}%"></i></div></div></div>
-    {:else}<p class="mu sm em">Магазинов в операциях нет</p>{/each}
+      <div class="mr"><OpAvatar name={m.name} icon="cart" size={32} lazy /><div class="m"><div><span>{m.name} <small>· {m.count} {_t('оп.')}</small></span><b>{f(m.value)} ₴</b></div><div class="bar"><i style:width="{(m.value / shops[0].value) * 100}%"></i></div></div></div>
+    {:else}<p class="mu sm em">{_t('Магазинов в операциях нет')}</p>{/each}
   </section>
   <section class="lux c4 col l3 rise" style:--d="560ms">
-    <div class="tt"><h2>Средний расход в день</h2><span class="sm mu">по месяцам</span></div>
+    <div class="tt"><h2>{_t('Средний расход в день')}</h2><span class="sm mu">{_t('по месяцам')}</span></div>
     <div class="pd" style:--n={months.length}>
       {#each months as m (m.label)}<div><b class:on={m.last}>{f(m.perDay)}</b><i class:on={m.last} style:height="{Math.max(3, (m.perDay / pdMax) * 100)}%" style:animation-delay={m.dl}></i><span>{m.label}</span></div>{/each}
     </div>

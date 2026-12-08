@@ -1,4 +1,6 @@
 <script>
+  import { _t } from './i18n.js';
+  import { LOC } from './i18n.js';
   import { untrack } from 'svelte';
   import { oc, closeOp } from './opcard.svelte.js';
   import { peek, refresh, put } from './cache.svelte.js';
@@ -31,13 +33,13 @@
       endPick = null;
       if (/^ops\.(m|y|r|all)\b/.test(oc.key ?? '')) refresh(oc.key, opsLoader(oc.key), true).catch(() => {});
       prefetchAll(true);
-    } catch (e) { err = e.message || 'Не удалось сменить счёт'; }
+    } catch (e) { err = e.message || _t('Не удалось сменить счёт'); }
     busy = false;
   }
   // возврат без найденной покупки: магазин можно указать вручную
   let ret = $state(null), shopOpen = $state(false), shopQ = $state('');
   const shops = $derived((ret?.shops ?? []).filter((x) => x.name.toLowerCase().includes(shopQ.trim().toLowerCase())).slice(0, 30));
-  const buyText = (b) => `${fmt(b.amount, b.amount % 1 ? 2 : 0)} ${o?.sym ?? ''} · ${new Date(b.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Kyiv' })}`;
+  const buyText = (b) => `${fmt(b.amount, b.amount % 1 ? 2 : 0)} ${o?.sym ?? ''} · ${new Date(b.date).toLocaleDateString(LOC, { day: 'numeric', month: 'long', timeZone: 'Europe/Kyiv' })}`;
   async function loadRet(id) {
     const r = await loadReturnPick(id);
     if (oc.open && oc.op?.id === id) ret = r;
@@ -52,13 +54,13 @@
       await loadRet(id);
       if (/^ops\.(m|y|r|all)\b/.test(key ?? '')) refresh(key, opsLoader(key), true).catch(() => {});
       prefetchAll(true);
-    } catch (e) { err = e.message || 'Не удалось сохранить'; }
+    } catch (e) { err = e.message || _t('Не удалось сохранить'); }
     busy = false;
   }
   let cats = $derived(peek('cats')?.list ?? []);
   // всегда берём свежую версию операции из списка (после смены категории и т. п.)
   let o = $derived(oc.op ? (peek(oc.key)?.ops.find((x) => x.id === oc.op.id) ?? oc.op) : null);
-  const kind = { EXPENSE: 'Расход', INCOME: 'Доход', RETURN: 'Возврат', TRANSFER: 'Перевод' };
+  const kind = { EXPENSE: _t('Расход'), INCOME: _t('Доход'), RETURN: _t('Возврат'), TRANSFER: _t('Перевод') };
   const tr = $derived(o?.action === 'TRANSFER');
   const amt = $derived(o ? fmt(Math.abs(tr ? o.amount : o.v), o.foreign || Math.abs(o.amount) % 1 ? 2 : 0) : '');
   const ends = $derived(tr ? (o?.acc ?? '').split(' → ') : []);
@@ -101,17 +103,17 @@
         more = await countUncat(was.action, was.note.trim(), was.id);
       }
       prefetchAll(true);
-    } catch (e) { err = e.message || 'Не удалось сохранить'; patch(() => was); }
+    } catch (e) { err = e.message || _t('Не удалось сохранить'); patch(() => was); }
     busy = false;
   }
   async function chooseType(a) {
     if (a === o.action) { typePick = false; return; }
     busy = true; err = ''; const was = o;
     const keep = cats.find((c) => c.id === was.category_id && (a === 'INCOME' ? c.type === 'INCOME' : c.type === 'EXPENSE'));
-    patch((x) => ({ ...x, action: a, v: a === 'EXPENSE' ? -x.amount : x.amount, category_id: keep ? keep.id : null, cat: keep ? keep.name : 'Без категории', icon: keep ? keep.icon : 'tag', uncat: !keep, name: x.note.trim() ? x.name : keep ? keep.name : 'Операция' }));
+    patch((x) => ({ ...x, action: a, v: a === 'EXPENSE' ? -x.amount : x.amount, category_id: keep ? keep.id : null, cat: keep ? keep.name : _t('Без категории'), icon: keep ? keep.icon : 'tag', uncat: !keep, name: x.note.trim() ? x.name : keep ? keep.name : _t('Операция') }));
     typePick = false;
     try { await setOpType(was.id, a, keep ? keep.id : null); ret = null; shopOpen = false; if (a === 'RETURN') loadRet(was.id).catch(() => {}); prefetchAll(true); }
-    catch (e) { err = e.message || 'Не удалось сменить тип'; patch(() => was); }
+    catch (e) { err = e.message || _t('Не удалось сменить тип'); patch(() => was); }
     busy = false;
   }
   const total = $derived(o ? Math.abs(o.amount) : 0);
@@ -140,26 +142,26 @@
       const top = [...ps].sort((a, b) => b.amount - a.amount)[0];
       patch((x) => ({ ...x, splits: ps.length, icon: 'split', cat: ps.map((q) => catOf(q.category_id)?.name ?? '').filter(Boolean).slice(0, 2).join(' + '), category_id: top.category_id, uncat: false }));
       split = false; sparts = [...ps].sort((a, b) => b.amount - a.amount); showParts = true; prefetchAll(true);
-    } catch (e) { err = e.message || 'Не удалось разделить'; }
+    } catch (e) { err = e.message || _t('Не удалось разделить'); }
     busy = false;
   }
   async function undoSplit() {
     busy = true;
-    try { await clearSplits(o.id); const c = catOf(o.category_id); patch((x) => ({ ...x, splits: 0, icon: c?.icon ?? 'tag', cat: c?.name ?? 'Без категории' })); split = false; sparts = []; showParts = false; prefetchAll(true); }
-    catch (e) { err = e.message || 'Не удалось убрать разделение'; }
+    try { await clearSplits(o.id); const c = catOf(o.category_id); patch((x) => ({ ...x, splits: 0, icon: c?.icon ?? 'tag', cat: c?.name ?? _t('Без категории') })); split = false; sparts = []; showParts = false; prefetchAll(true); }
+    catch (e) { err = e.message || _t('Не удалось убрать разделение'); }
     busy = false;
   }
   async function applyMore() {
     const cid = o.category_id; busy = true;
     try { await applyUncat(o.action, o.note.trim(), cid); more = 0; prefetchAll(true); }
-    catch (e) { err = e.message || 'Не удалось применить'; }
+    catch (e) { err = e.message || _t('Не удалось применить'); }
     busy = false;
   }
   const pMoney = $derived(o ? fmt(Math.abs(o.amount), 2) : '');
   async function doMerge() {
     busy = true; err = '';
     try { await mergeBankPair(o, pair); mergeOpen = false; closeOp(); prefetchAll(true); }
-    catch (e) { err = e.message || 'Не удалось объединить'; }
+    catch (e) { err = e.message || _t('Не удалось объединить'); }
     busy = false;
   }
   async function del() {
@@ -173,13 +175,13 @@
   async function rep() {
     if (o?.mono) return;
     busy = true;
-    try { await repeatOp(o); closeOp(); prefetchAll(true); } catch (e) { err = e.message || 'Не удалось повторить'; }
+    try { await repeatOp(o); closeOp(); prefetchAll(true); } catch (e) { err = e.message || _t('Не удалось повторить'); }
     busy = false;
   }
 
 </script>
 
-<Sheet open={oc.open} onclose={closeOp} fit title="Операция" z={56}>
+<Sheet open={oc.open} onclose={closeOp} fit title={_t('Операция')} z={56}>
   {#if o}
     <div class="bd" class:in={oc.open}>
       <CardFace {theme} kind={kind[o.action].toUpperCase()}>
@@ -197,30 +199,30 @@
       <div class="grp">
         <div class="lst">
           {#if !o.mono && !tr}
-            <button class="lr cat" onclick={() => { typePick = !typePick; if (typePick) pick = false; }}><span>Тип</span><b>{kind[o.action]}</b><Icon name="chevron" size={14} /></button>
+            <button class="lr cat" onclick={() => { typePick = !typePick; if (typePick) pick = false; }}><span>{_t('Тип')}</span><b>{kind[o.action]}</b><Icon name="chevron" size={14} /></button>
           {/if}
           {#if !tr}
             <button class="lr cat" onclick={() => { if (o.splits) { showParts = !showParts; pick = false; typePick = false; } else { pick = !pick; if (pick) typePick = false; } }}>
-              <span>Категория</span>
+              <span>{_t('Категория')}</span>
               <b class:red={o.uncat}>{o.cat}</b>
               <Icon name="chevron" size={14} />
             </button>
           {/if}
           {#if tr}
-            {#if canEnd('from')}<button class="lr cat" onclick={() => (endPick = endPick === 'from' ? null : 'from')}><span>Откуда</span><b>{ends[0] ?? '—'}</b><Icon name="chevron" size={14} /></button>
-            {:else}<div class="lr"><span>Откуда</span><b>{ends[0] ?? '—'}</b></div>{/if}
-            {#if canEnd('to')}<button class="lr cat" onclick={() => (endPick = endPick === 'to' ? null : 'to')}><span>Куда</span><b>{ends[1] ?? '—'}</b><Icon name="chevron" size={14} /></button>
-            {:else}<div class="lr"><span>Куда</span><b>{ends[1] ?? '—'}</b></div>{/if}
+            {#if canEnd('from')}<button class="lr cat" onclick={() => (endPick = endPick === 'from' ? null : 'from')}><span>{_t('Откуда')}</span><b>{ends[0] ?? '—'}</b><Icon name="chevron" size={14} /></button>
+            {:else}<div class="lr"><span>{_t('Откуда')}</span><b>{ends[0] ?? '—'}</b></div>{/if}
+            {#if canEnd('to')}<button class="lr cat" onclick={() => (endPick = endPick === 'to' ? null : 'to')}><span>{_t('Куда')}</span><b>{ends[1] ?? '—'}</b><Icon name="chevron" size={14} /></button>
+            {:else}<div class="lr"><span>{_t('Куда')}</span><b>{ends[1] ?? '—'}</b></div>{/if}
           {/if}
-          {#if !tr}<div class="lr"><span>{o.action === 'EXPENSE' ? 'Со счёта' : 'На счёт'}</span><b>{o.acc || '—'}</b></div>{/if}
-          <div class="lr"><span>Дата</span><b>{when}</b></div>
+          {#if !tr}<div class="lr"><span>{o.action === 'EXPENSE' ? _t('Со счёта') : _t('На счёт')}</span><b>{o.acc || '—'}</b></div>{/if}
+          <div class="lr"><span>{_t('Дата')}</span><b>{when}</b></div>
           {#if o.net != null}
-            <div class="lr"><span>Списано</span><b>{fmt(o.amount, o.amount % 1 ? 2 : 0)} {o.sym}</b></div>
-            <div class="lr"><span>Возврат</span><b>+{fmt(o.amount - o.net, 2)} {o.sym}</b></div>
-            <div class="lr"><span>Итого</span><b class="gold">{fmt(o.net, o.net % 1 ? 2 : 0)} {o.sym}</b></div>
+            <div class="lr"><span>{_t('Списано')}</span><b>{fmt(o.amount, o.amount % 1 ? 2 : 0)} {o.sym}</b></div>
+            <div class="lr"><span>{_t('Возврат')}</span><b>+{fmt(o.amount - o.net, 2)} {o.sym}</b></div>
+            <div class="lr"><span>{_t('Итого')}</span><b class="gold">{fmt(o.net, o.net % 1 ? 2 : 0)} {o.sym}</b></div>
           {/if}
-          {#if o.rate}<div class="lr"><span>Курс</span><b>{fmt(Number(o.rate), 2)}</b></div>{/if}
-          {#if o.note.trim() && o.note.trim() !== o.name}<div class="lr"><span>Заметка</span><b>{o.note}</b></div>{/if}
+          {#if o.rate}<div class="lr"><span>{_t('Курс')}</span><b>{fmt(Number(o.rate), 2)}</b></div>{/if}
+          {#if o.note.trim() && o.note.trim() !== o.name}<div class="lr"><span>{_t('Заметка')}</span><b>{o.note}</b></div>{/if}
         </div>
 
         {#if endPick}
@@ -228,7 +230,7 @@
             <div class="chips">
               {#each endList as a (a.id)}
                 <button disabled={busy} onclick={() => chooseEnd(a)}><OpAvatar icon="wallet" size={26} /><span>{a.name}</span></button>
-              {:else}<p class="rn">Нет подходящих счетов</p>{/each}
+              {:else}<p class="rn">{_t('Нет подходящих счетов')}</p>{/each}
             </div>
           </div>
         {/if}
@@ -242,9 +244,9 @@
         {#if showParts && o.splits}
           <div class="pk sps">
             {#each sparts as x, i (i)}
-              <div class="spr"><OpAvatar icon={catOf(x.category_id)?.icon ?? 'tag'} size={28} /><span class="n">{catOf(x.category_id)?.name ?? 'Категория'}{#if i === 0}<em>главная</em>{/if}</span><b>{fmt(x.amount, 2)} {o.sym}</b></div>
+              <div class="spr"><OpAvatar icon={catOf(x.category_id)?.icon ?? 'tag'} size={28} /><span class="n">{catOf(x.category_id)?.name ?? _t('Категория')}{#if i === 0}<em>{_t('главная')}</em>{/if}</span><b>{fmt(x.amount, 2)} {o.sym}</b></div>
             {/each}
-            <div class="spb"><button onclick={openSplit}>Изменить разделение</button><button class="un" disabled={busy} onclick={undoSplit}>Убрать</button></div>
+            <div class="spb"><button onclick={openSplit}>{_t('Изменить разделение')}</button><button class="un" disabled={busy} onclick={undoSplit}>{_t('Убрать')}</button></div>
           </div>
         {/if}
 
@@ -256,7 +258,7 @@
               {/each}
             </div>
             {#if o.note.trim()}
-              <label class="rm"><span>Запомнить для «{o.note.trim().slice(0, 22)}»</span><input type="checkbox" bind:checked={remember} /><i class="tg"></i></label>
+              <label class="rm"><span>{_t('Запомнить для')} «{o.note.trim().slice(0, 22)}»</span><input type="checkbox" bind:checked={remember} /><i class="tg"></i></label>
             {/if}
           </div>
         {/if}
@@ -266,35 +268,35 @@
         <div class="rsw">
           <button class="rs" class:set={ret.shop && ret.buy} aria-expanded={shopOpen} onclick={() => (shopOpen = !shopOpen)}>
             {#if ret.shop}<OpAvatar icon="back" size={34} name={ret.shop} />{:else}<span class="ri"><Icon name="back" size={17} /></span>{/if}
-            <span class="rt"><b>{ret.shop ? ret.shop.split('\n')[0] : 'Указать магазин'}</b><small>{ret.buy ? 'Вычтено из покупки ' + buyText(ret.buy) : ret.shop ? 'Нет покупки на такую сумму' : 'Покупка не найдена'}</small></span>
+            <span class="rt"><b>{ret.shop ? ret.shop.split('\n')[0] : _t('Указать магазин')}</b><small>{ret.buy ? _t('Вычтено из покупки ') + buyText(ret.buy) : ret.shop ? _t('Нет покупки на такую сумму') : _t('Покупка не найдена')}</small></span>
             <span class="rc" class:up={shopOpen}><Icon name="chevron" size={14} /></span>
           </button>
           {#if shopOpen}
             <div class="rl">
-              <input placeholder="Найти магазин" aria-label="Найти магазин" bind:value={shopQ} />
-              {#if ret.shop}<button class="rr un" disabled={busy} onclick={() => chooseShop(null)}>Убрать выбор</button>{/if}
+              <input placeholder={_t('Найти магазин')} aria-label={_t('Найти магазин')} bind:value={shopQ} />
+              {#if ret.shop}<button class="rr un" disabled={busy} onclick={() => chooseShop(null)}>{_t('Убрать выбор')}</button>{/if}
               {#each shops as x, i (x.shop)}
                 <button class="rr" class:off={!x.buy} style:animation-delay="{Math.min(i, 8) * 40}ms" disabled={busy || !x.buy} onclick={() => chooseShop(x.shop)}>
                   <OpAvatar icon="cart" size={34} name={x.shop} />
-                  <span class="rt"><b>{x.name}</b><small>{x.buy ? 'Покупка ' + buyText(x.buy) : 'Нет покупки на такую сумму'}</small></span>
+                  <span class="rt"><b>{x.name}</b><small>{x.buy ? _t('Покупка ') + buyText(x.buy) : _t('Нет покупки на такую сумму')}</small></span>
                 </button>
-              {:else}<p class="rn">Ничего не найдено</p>{/each}
+              {:else}<p class="rn">{_t('Ничего не найдено')}</p>{/each}
             </div>
           {/if}
         </div>
       {/if}
 
-      {#if o.mono}<div class="pill"><Icon name="lock" size={14} />{tr ? (canEnd('from') || canEnd('to') ? 'Из банка: меняется только счёт без банка' : 'Из банка: перевод не меняется') : 'Из банка: меняется только категория'}</div>{/if}
+      {#if o.mono}<div class="pill"><Icon name="lock" size={14} />{tr ? (canEnd('from') || canEnd('to') ? _t('Из банка: меняется только счёт без банка') : _t('Из банка: перевод не меняется')) : _t('Из банка: меняется только категория')}</div>{/if}
 
       {#if split}
         <div class="sp">
           <div class="sbar">{#each eff as v}<i style:width="{Math.min(100, v / total * 100)}%"></i>{/each}</div>
-          <div class="sleft"><span>Сумма {fmt(total, 2)} {o.sym}</span><b class:ok={left === 0}>{left === 0 ? 'Сходится' : left < 0 ? `Больше на ${fmt(-left, 2)}` : `Осталось ${fmt(left, 2)}`}</b></div>
+          <div class="sleft"><span>{_t('Сумма')} {fmt(total, 2)} {o.sym}</span><b class:ok={left === 0}>{left === 0 ? _t('Сходится') : left < 0 ? _t('Больше на {a}', { a: fmt(-left, 2) }) : _t('Осталось {a}', { a: fmt(left, 2) })}</b></div>
           {#each parts as p, i (i)}
             <div class="ptw"><SwipeRow id={'sp' + i} norepeat dconfirm={false} nodelete={i === 0 || parts.length <= 2} ondelete={() => (parts = parts.filter((_, k) => k !== i))}>
             <div class="pt">
-              <label class="pc"><OpAvatar icon={catOf(p.id)?.icon ?? 'tag'} size={30} /><span class:ph={!p.id}>{catOf(p.id)?.name ?? 'Категория'}</span><Icon name="chevron" size={13} />
-                <select value={p.id ?? 0} onchange={(e) => { parts[i].id = Number(e.currentTarget.value) || null; }}><option value={0}>Категория</option>{#each list as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
+              <label class="pc"><OpAvatar icon={catOf(p.id)?.icon ?? 'tag'} size={30} /><span class:ph={!p.id}>{catOf(p.id)?.name ?? _t('Категория')}</span><Icon name="chevron" size={13} />
+                <select value={p.id ?? 0} onchange={(e) => { parts[i].id = Number(e.currentTarget.value) || null; }}><option value={0}>{_t('Категория')}</option>{#each list as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
               {#if i === 0}<input class:au={autoFirst} inputmode="decimal" placeholder="0" value={firstEdit ?? plain(eff[0])}
                 onfocus={() => (firstEdit = plain(eff[0]))}
                 oninput={(e) => { firstEdit = e.currentTarget.value; parts[0].v = parse(firstEdit); autoFirst = firstEdit.trim() === ''; }}
@@ -303,29 +305,29 @@
             </div>
             </SwipeRow></div>
           {/each}
-          <button class="ad" onclick={addPart}>+ Добавить категорию</button>
-          <button class="ap" disabled={busy || left !== 0 || parts.length < 2 || parts.some((p, i) => !p.id || !(eff[i] > 0))} onclick={doSplit}>Сохранить разделение</button>
+          <button class="ad" onclick={addPart}>+ {_t('Добавить категорию')}</button>
+          <button class="ap" disabled={busy || left !== 0 || parts.length < 2 || parts.some((p, i) => !p.id || !(eff[i] > 0))} onclick={doSplit}>{_t('Сохранить разделение')}</button>
         </div>
       {/if}
 
       {#if pair && !tr}
         {#if !mergeOpen}
-          <div class="hint"><span class="hi">🔁</span><div class="ht"><b>Похоже на перевод</b>{o.action === 'EXPENSE' ? '+' : '−'}{pMoney} {o.sym} на {pair.acc}</div><button class="go" onclick={() => (mergeOpen = true)}>Объединить</button></div>
+          <div class="hint"><span class="hi">🔁</span><div class="ht"><b>{_t('Похоже на перевод')}</b>{o.action === 'EXPENSE' ? '+' : '−'}{pMoney} {o.sym} {_t('на')} {pair.acc}</div><button class="go" onclick={() => (mergeOpen = true)}>{_t('Объединить')}</button></div>
         {:else}
           <div class="pair">
             <div class="s"><b>−{pMoney} {o.sym}</b><small>{o.action === 'EXPENSE' ? pair.mine : pair.acc}</small></div>
             <div class="ar">→</div>
             <div class="s r"><b class="gr">+{pMoney} {o.sym}</b><small>{o.action === 'EXPENSE' ? pair.acc : pair.mine}</small></div>
           </div>
-          <p class="pn">Две операции станут одним переводом, в расходах и доходах его не будет</p>
+          <p class="pn">{_t('Две операции станут одним переводом, в расходах и доходах его не будет')}</p>
           <div class="btns">
-            <button class="rb ok" disabled={busy} onclick={doMerge}><span>✓</span>Объединить</button>
-            <button class="rb no" onclick={() => (mergeOpen = false)}><span>✕</span>Отмена</button>
+            <button class="rb ok" disabled={busy} onclick={doMerge}><span>✓</span>{_t('Объединить')}</button>
+            <button class="rb no" onclick={() => (mergeOpen = false)}><span>✕</span>{_t('Отмена')}</button>
           </div>
         {/if}
       {/if}
 
-      {#if more > 0}<button class="ap" onclick={applyMore}>Применить ещё к {more} операциям без категории</button>{/if}
+      {#if more > 0}<button class="ap" onclick={applyMore}>{_t('Применить ещё к')} {more} {_t('операциям без категории')}</button>{/if}
       {#if err}<p class="er">{err}</p>{/if}
 
     </div>

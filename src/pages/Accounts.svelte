@@ -1,4 +1,5 @@
 <script>
+  import { _t, MONTHS_SHORT, MONTHS_GEN, LOC } from '../lib/i18n.js';
   import { onMount } from 'svelte';
   import { loadAccounts } from '../lib/data.js';
   import { loadRates, cachedRates } from '../lib/rate.js';
@@ -21,13 +22,13 @@
   import { openDist } from '../lib/budget.svelte.js';
 
   // Меню по долгому нажатию: «Новая операция» и «Перевод» открывают окно со счётом, с которого нажали; остальное подключим позже
-  const op = (id) => ({ t: 'Новая операция', icon: 'plus', run: () => openNewOp(null, { acc: id }) });
-  const tr = (id) => ({ t: 'Перевод', icon: 'swap', run: () => openNewOp(null, { acc: id, type: 'TRANSFER' }) });
-  const ed = { t: 'Изменить', icon: 'pen' };
-  const del = { t: 'Удалить', icon: 'trash', danger: true, sep: true };
-  const menuCard = (el, id) => openCtx(el, [op(id), tr(id), ed, { t: 'Скрыть счёт', icon: 'eyeoff', sep: true }]);
+  const op = (id) => ({ t: _t('Новая операция'), icon: 'plus', run: () => openNewOp(null, { acc: id }) });
+  const tr = (id) => ({ t: _t('Перевод'), icon: 'swap', run: () => openNewOp(null, { acc: id, type: 'TRANSFER' }) });
+  const ed = { t: _t('Изменить'), icon: 'pen' };
+  const del = { t: _t('Удалить'), icon: 'trash', danger: true, sep: true };
+  const menuCard = (el, id) => openCtx(el, [op(id), tr(id), ed, { t: _t('Скрыть счёт'), icon: 'eyeoff', sep: true }]);
   // «Изменить» у ручных счетов открывает окно с названием, значком и источником бюджета
-  const edit = (a, kind) => ({ t: 'Изменить', icon: 'pen', run: () => openEdit({ id: a.id, name: a.name, icon: a.icon, src: a.src, kind }) });
+  const edit = (a, kind) => ({ t: _t('Изменить'), icon: 'pen', run: () => openEdit({ id: a.id, name: a.name, icon: a.icon, src: a.src, kind }) });
   // «Удалить»: все операции счёта переносятся на другой счёт, потом счёт удаляется
   const rm = (a, kind) => ({ ...del, run: () => openDelete({ id: a.id, name: a.name, kind, balance: a.balance, currency: a.currency }) });
   const menuCash = (el, a, kind = 'cash') => openCtx(el, [op(a.id), tr(a.id), edit(a, kind), rm(a, kind)]);
@@ -46,7 +47,7 @@
     try {
       const [, r] = await Promise.all([refresh('accounts', loadAccounts), loadRates()]);
       if (r) rates = r;
-    } catch (e) { if (!d) { err = e.message || 'Не удалось загрузить данные'; return; } }
+    } catch (e) { if (!d) { err = e.message || _t('Не удалось загрузить данные'); return; } }
     requestAnimationFrame(() => requestAnimationFrame(() => (shown = true)));
   });
 
@@ -84,8 +85,8 @@
   let creditSum = $derived(credits.reduce((t, x) => t + (x.uah ?? 0), 0));
   // «Мне вернули» — перевод из счёта должника на карту; сумма списывается с его долга
   const back = (id) => openNewOp(null, { acc: id, type: 'TRANSFER' });
-  const menuCredit = (el, a) => openCtx(el, [{ t: 'Мне вернули', icon: 'swap', run: () => back(a.id) }, edit(a, 'debt'), rm(a, 'debt')]);
-  const date = new Date().toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+  const menuCredit = (el, a) => openCtx(el, [{ t: _t('Мне вернули'), icon: 'swap', run: () => back(a.id) }, edit(a, 'debt'), rm(a, 'debt')]);
+  const date = new Date().toLocaleDateString(LOC, { month: 'long', year: 'numeric' });
 
   // компьютер: баланс на конец каждого из шести месяцев — от текущего назад по накоплениям с Главной
   const hist = $derived.by(() => {
@@ -101,12 +102,12 @@
     pts.forEach((q, i) => { if (!i) line = `M${q[0]} ${q[1]}`; else { const a = pts[i - 1], mx = (a[0] + q[0]) / 2; line += `C${mx} ${a[1]} ${mx} ${q[1]} ${q[0]} ${q[1]}`; } });
     const first = out[0].v, ch = first ? ((d.total - first) / Math.abs(first)) * 100 : 0;
     // процент считается от баланса на конец первого месяца графика — так и подписываем
-    const from = 'с конца ' + (GEN[ms[0].label?.slice(0, 3).toLowerCase()] ?? ms[0].label);
+    const mi = MONTHS_SHORT.findIndex((x) => x.toLowerCase() === ms[0].label?.toLowerCase());
+    const from = _t('с конца {a}', { a: mi >= 0 ? MONTHS_GEN[mi] : ms[0].label });
     return { out, pts, line, area: `${line}L${pts.at(-1)[0]} ${H}L${pts[0][0]} ${H}Z`, W, H, ch, from, first };
   });
   const envMax = $derived(Math.max(1, ...envFull.map((e) => e.balance)));
   const k = (v) => (Math.abs(v) >= 1000 ? (v / 1000).toFixed(0) + 'k' : String(Math.round(v)));
-  const GEN = { 'янв': 'января', 'фев': 'февраля', 'мар': 'марта', 'апр': 'апреля', 'май': 'мая', 'мая': 'мая', 'июн': 'июня', 'июл': 'июля', 'авг': 'августа', 'сен': 'сентября', 'окт': 'октября', 'ноя': 'ноября', 'дек': 'декабря' };
   // рядом с логотипом monobank слово «Monobank» лишнее: «Monobank BLACK» → «Black» (название счёта в базе не меняется)
   const cardName = (n) => (n.replace(/^\s*monobank\s*/i, '') || n).replace(/\p{Lu}{2,}/gu, (w) => w[0] + w.slice(1).toLowerCase());
 </script>
@@ -114,31 +115,31 @@
 <section>
   <div class="head rise">
     <div>
-      <div class="d">Счета и конверты</div>
-      <h1 class="large-title">Счета</h1>
+      <div class="d">{_t('Счета и конверты')}</div>
+      <h1 class="large-title">{_t('Счета')}</h1>
     </div>
     {#if view.desktop}
       <div class="hb">
-        <button class="btn" onclick={() => openNewOp(null, { type: 'TRANSFER' })}><Icon name="swap" size={16} />Перевод</button>
-        <button class="btn gold" onclick={openNew}>+ Счёт</button>
+        <button class="btn" onclick={() => openNewOp(null, { type: 'TRANSFER' })}><Icon name="swap" size={16} />{_t('Перевод')}</button>
+        <button class="btn gold" onclick={openNew}>+ {_t('Счёт')}</button>
       </div>
     {:else}
-    <button class="plus" aria-label="Новый счёт" onclick={(e) => flyOpen(e, openNew)}><Icon name="plus" size={20} /></button>
+    <button class="plus" aria-label={_t('Новый счёт')} onclick={(e) => flyOpen(e, openNew)}><Icon name="plus" size={20} /></button>
     {/if}
   </div>
 
   {#if err}
     <p class="msg">{err}</p>
   {:else if !d}
-    <p class="msg">Загружаю…</p>
+    <p class="msg">{_t('Загружаю…')}</p>
   {:else if view.desktop}
     <!-- компьютер: по утверждённому макету — баланс и график, карты плитками, конверты карточками -->
     <div class="top2">
       <div class="rise tb" style="--i:1"><BalanceDetail total={d.total} delta={d.delta} pct={d.pct} cardCash={d.cardCashTotal} envs={d.envsTotal} debt={debtSum} at={d.at} /></div>
       {#if hist}
         <div class="lux hc rise" style="--i:2">
-          <div class="lh"><h3>Баланс за полгода</h3><span class:neg={hist.ch < 0} class="gd" title="{k(hist.first)} → {k(d.total)}">{hist.ch >= 0 ? '+' : '−'}{Math.abs(Math.round(hist.ch))}%<small>{hist.from}</small></span></div>
-          <svg viewBox="0 0 {hist.W} {hist.H}" preserveAspectRatio="none" aria-label="Баланс по месяцам" role="img">
+          <div class="lh"><h3>{_t('Баланс за полгода')}</h3><span class:neg={hist.ch < 0} class="gd" title="{k(hist.first)} → {k(d.total)}">{hist.ch >= 0 ? '+' : '−'}{Math.abs(Math.round(hist.ch))}%<small>{hist.from}</small></span></div>
+          <svg viewBox="0 0 {hist.W} {hist.H}" preserveAspectRatio="none" aria-label={_t('Баланс по месяцам')} role="img">
             <defs><linearGradient id="abg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8C277" stop-opacity=".35" /><stop offset="1" stop-color="#E8C277" stop-opacity="0" /></linearGradient></defs>
             <path d={hist.area} fill="url(#abg)" />
             <path d={hist.line} fill="none" stroke="#E8C277" stroke-width="2.4" vector-effect="non-scaling-stroke" />
@@ -148,16 +149,16 @@
       {/if}
     </div>
 
-    <div class="sh rise" style="--i:3"><h2>Карты и наличные</h2><span>{cash(d.cardCashTotal)}</span></div>
+    <div class="sh rise" style="--i:3"><h2>{_t('Карты и наличные')}</h2><span>{cash(d.cardCashTotal)}</span></div>
     <div class="tiles rise" style="--i:3">
       {#each d.cards as c (c.id)}
-        <button class="tile mono" class:white={/white|біл|бел/i.test(c.name)} onclick={() => openAcct({ id: c.id, name: c.name, kind: 'Карта Monobank', balance: c.balance, limit: c.limit })} use:longpress={(el) => menuCard(el, c.id)}>
+        <button class="tile mono" class:white={/white|біл|бел/i.test(c.name)} onclick={() => openAcct({ id: c.id, name: c.name, kind: _t('Карта Monobank'), balance: c.balance, limit: c.limit })} use:longpress={(el) => menuCard(el, c.id)}>
           <span class="tt"><b>monobank</b><span>{cardName(c.name)}</span></span>
-          <span class="tb2">{#if c.limit > 0}<small>лимит {cash(c.limit, 0)}</small>{/if}<span class="mid" class:neg={c.balance < 0}>{fmt(c.balance, 0)}<small>₴</small></span></span>
+          <span class="tb2">{#if c.limit > 0}<small>{_t('лимит')} {cash(c.limit, 0)}</small>{/if}<span class="mid" class:neg={c.balance < 0}>{fmt(c.balance, 0)}<small>₴</small></span></span>
         </button>
       {/each}
       {#each d.cashes as c (c.id)}
-        <button class="tile cashc" onclick={() => openAcct({ id: c.id, name: c.name, kind: /cash/i.test(c.name) ? 'Наличные' : 'Кошелёк', balance: c.balance })} use:longpress={(el) => menuCash(el, c)}>
+        <button class="tile cashc" onclick={() => openAcct({ id: c.id, name: c.name, kind: /cash/i.test(c.name) ? _t('Наличные') : _t('Кошелёк'), balance: c.balance })} use:longpress={(el) => menuCash(el, c)}>
           <span class="tt"><b class="gd">{c.name}</b><span><Icon name={c.icon || (/cash/i.test(c.name) ? 'cash' : 'wallet')} size={16} /></span></span>
           <span class="tb2"><span class="mid" class:neg={c.balance < 0}>{fmt(c.balance, 0)}<small>₴</small></span></span>
         </button>
@@ -165,28 +166,28 @@
     </div>
 
     <!-- конверты: плитки размером с валютные, кольцо — доля от всех конвертов; общая сумма в заголовке -->
-    <div class="sh2 rise" style="--i:4"><h2>Конверты <span class="gs">{cash(d.envsTotal, 0)}</span></h2><button class="lnk" onclick={openDist}>Разложить деньги</button></div>
+    <div class="sh2 rise" style="--i:4"><h2>{_t('Конверты')} <span class="gs">{cash(d.envsTotal, 0)}</span></h2><button class="lnk" onclick={openDist}>{_t('Разложить деньги')}</button></div>
     {#if envFull.length}
       <div class="g6 rise" style="--i:4">
         {#each envFull as e (e.id)}
           {@const sh = d.envsTotal > 0 ? Math.max(0, Math.round((e.balance / d.envsTotal) * 100)) : 0}
-          <button class="ev" onclick={() => openAcct({ id: e.id, name: e.name, kind: 'Конверт', balance: e.balance })} use:longpress={(el) => menuEnv(el, e)}>
+          <button class="ev" onclick={() => openAcct({ id: e.id, name: e.name, kind: _t('Конверт'), balance: e.balance })} use:longpress={(el) => menuEnv(el, e)}>
             <span class="top"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="rgba(232,194,119,.2)" stroke-width="3" /><circle class="ra" cx="12" cy="12" r="9.5" fill="none" stroke="#E8C277" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="{Math.max(3, sh)} 200" transform="rotate(-90 12 12)" /></svg><span class="tn">{e.name}</span></span>
-            <span><b class:neg={e.balance < 0}>{cash(e.balance, 0)}</b><small class:pk={e.pockets?.length > 1}>{e.pockets?.length > 1 ? pk(e) : sh + '% от конвертов'}</small></span>
+            <span><b class:neg={e.balance < 0}>{cash(e.balance, 0)}</b><small class:pk={e.pockets?.length > 1}>{e.pockets?.length > 1 ? pk(e) : sh + _t('% от конвертов')}</small></span>
           </button>
         {/each}
       </div>
     {:else}
-      <p class="empty">Конвертов пока нет</p>
+      <p class="empty">{_t('Конвертов пока нет')}</p>
     {/if}
     {#if envEmpty.length}
-      <button class="tg2" onclick={() => (emptyOpen = !emptyOpen)}>{emptyOpen ? 'Скрыть пустые' : 'Показать пустые · ' + envEmpty.length}</button>
+      <button class="tg2" onclick={() => (emptyOpen = !emptyOpen)}>{emptyOpen ? _t('Скрыть пустые') : _t('Показать пустые · ') + envEmpty.length}</button>
       {#if emptyOpen}
         <div class="g6">
           {#each envEmpty as e (e.id)}
-            <button class="ev z" onclick={() => openAcct({ id: e.id, name: e.name, kind: 'Конверт', balance: e.balance })} use:longpress={(el) => menuEnv(el, e)}>
+            <button class="ev z" onclick={() => openAcct({ id: e.id, name: e.name, kind: _t('Конверт'), balance: e.balance })} use:longpress={(el) => menuEnv(el, e)}>
               <span class="top"><span class="ei2"><Icon name={e.icon || envIcon(e.name)} size={14} /></span><span class="tn">{e.name}</span></span>
-              <span><b>{cash(e.balance, 0)}</b><small>пусто</small></span>
+              <span><b>{cash(e.balance, 0)}</b><small>{_t('пусто')}</small></span>
             </button>
           {/each}
         </div>
@@ -197,13 +198,13 @@
     {#if d.foreign.length}
       {@const fxSum = d.foreign.reduce((t, f) => t + (rates?.[f.currency] ? f.balance * rates[f.currency] : 0), 0)}
       {@const fxl = d.foreign.flatMap((f) => [...(f.list ?? [])].sort((x, y) => y.balance - x.balance || x.name.localeCompare(y.name)).map((a) => ({ ...a, cur: f.currency })))}
-      <div class="sh2 fxh rise" style="--i:5"><h2>Валютные счета</h2><div class="rate">{#each d.foreign as f (f.currency)}{#if rates?.[f.currency]}<span>{CUR[f.currency] ?? f.currency} {fmt(rates[f.currency], 2)} ₴</span>{/if}{/each}{#if fxSum}<span class="tot">≈ {cash(Math.round(fxSum), 0)}</span>{/if}</div></div>
+      <div class="sh2 fxh rise" style="--i:5"><h2>{_t('Валютные счета')}</h2><div class="rate">{#each d.foreign as f (f.currency)}{#if rates?.[f.currency]}<span>{CUR[f.currency] ?? f.currency} {fmt(rates[f.currency], 2)} ₴</span>{/if}{/each}{#if fxSum}<span class="tot">≈ {cash(Math.round(fxSum), 0)}</span>{/if}</div></div>
       <div class="g6 rise" style="--i:5">
         {#each fxl as a (a.id)}
           {@const z = Math.abs(a.balance) < 0.005}
-          <button class="fx" class:eu={a.cur === 'EUR'} class:z onclick={() => openAcct({ id: a.id, name: a.name, kind: 'Валютный счёт · ' + (a.cur === 'USD' ? 'доллары' : a.cur === 'EUR' ? 'евро' : a.cur), balance: a.balance, currency: a.cur })} use:longpress={(el) => menuCash(el, { ...a, currency: a.cur }, 'fx')}>
+          <button class="fx" class:eu={a.cur === 'EUR'} class:z onclick={() => openAcct({ id: a.id, name: a.name, kind: _t('Валютный счёт · ') + (a.cur === 'USD' ? _t('доллары') : a.cur === 'EUR' ? _t('евро') : a.cur), balance: a.balance, currency: a.cur })} use:longpress={(el) => menuCash(el, { ...a, currency: a.cur }, 'fx')}>
             <span class="top"><span class="coin">{CUR[a.cur] ?? a.cur[0]}</span><span class="tn">{a.name}</span></span>
-            <span><b>{cash(a.balance, 2, a.cur)}</b><small>{z ? 'пусто' : rates?.[a.cur] ? '≈ ' + cash(Math.round(a.balance * rates[a.cur]), 0) : ''}</small></span>
+            <span><b>{cash(a.balance, 2, a.cur)}</b><small>{z ? _t('пусто') : rates?.[a.cur] ? '≈ ' + cash(Math.round(a.balance * rates[a.cur]), 0) : ''}</small></span>
           </button>
         {/each}
       </div>
@@ -211,16 +212,16 @@
 
     <!-- долги и займы: одна строка — слева «Я должен», справа «Мне должны», между ними соотношение -->
     {#if debts.length || credits.length}
-      <div class="sh2 fxh rise" style="--i:6"><h2>Долги и займы</h2><span>итог <b class:neg={creditSum - debtSum < 0} class:pos={creditSum - debtSum > 0}>{creditSum - debtSum < 0 ? '−' : creditSum - debtSum > 0 ? '+' : ''}{cash(Math.abs(Math.round(creditSum - debtSum)), 0)}</b></span></div>
+      <div class="sh2 fxh rise" style="--i:6"><h2>{_t('Долги и займы')}</h2><span>{_t('итог')} <b class:neg={creditSum - debtSum < 0} class:pos={creditSum - debtSum > 0}>{creditSum - debtSum < 0 ? '−' : creditSum - debtSum > 0 ? '+' : ''}{cash(Math.abs(Math.round(creditSum - debtSum)), 0)}</b></span></div>
       <div class="lux dbs rise" style="--i:6">
         <div class="dl">
-          <span class="lb2"><i style:background="#FF8A7E"></i>Я должен</span><b class="neg">{debts.length ? '−' + cash(Math.round(debtSum), 0) : '0 ₴'}</b>
-          <span class="pps">{#each debts as x (x.id)}<button class="pp" title={x.small || x.name} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Долг', balance: x.balance, currency: x.currency })} use:longpress={(el) => menuDebt(el, x)}><span class="av">{x.name.trim()[0]?.toUpperCase()}</span>{x.name} <b class="neg">{x.amount}</b></button>{/each}</span>
+          <span class="lb2"><i style:background="#FF8A7E"></i>{_t('Я должен')}</span><b class="neg">{debts.length ? '−' + cash(Math.round(debtSum), 0) : '0 ₴'}</b>
+          <span class="pps">{#each debts as x (x.id)}<button class="pp" title={x.small || x.name} onclick={() => openAcct({ id: x.id, name: x.name, kind: _t('Долг'), balance: x.balance, currency: x.currency })} use:longpress={(el) => menuDebt(el, x)}><span class="av">{x.name.trim()[0]?.toUpperCase()}</span>{x.name} <b class="neg">{x.amount}</b></button>{/each}</span>
         </div>
         <div class="scl"><i style:flex={Math.max(debtSum, 0.0001)} style:background="linear-gradient(90deg,#B4574A,#FF9F93)"></i><i style:flex={Math.max(creditSum, 0.0001)} style:background="linear-gradient(90deg,#9BE3A6,#3F9A57)"></i></div>
         <div class="dl r">
-          <span class="pps">{#each credits as x (x.id)}<button class="pp" title={x.small || x.name} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Мне должны', balance: x.balance, currency: x.currency })} use:longpress={(el) => menuCredit(el, x)}><span class="av">{x.name.trim()[0]?.toUpperCase()}</span>{x.name} <b class="pos">{x.amount}</b></button>{/each}</span>
-          <b class="pos">{credits.length ? '+' + cash(Math.round(creditSum), 0) : '0 ₴'}</b><span class="lb2"><i style:background="#7ED08A"></i>Мне должны</span>
+          <span class="pps">{#each credits as x (x.id)}<button class="pp" title={x.small || x.name} onclick={() => openAcct({ id: x.id, name: x.name, kind: _t('Мне должны'), balance: x.balance, currency: x.currency })} use:longpress={(el) => menuCredit(el, x)}><span class="av">{x.name.trim()[0]?.toUpperCase()}</span>{x.name} <b class="pos">{x.amount}</b></button>{/each}</span>
+          <b class="pos">{credits.length ? '+' + cash(Math.round(creditSum), 0) : '0 ₴'}</b><span class="lb2"><i style:background="#7ED08A"></i>{_t('Мне должны')}</span>
         </div>
       </div>
     {/if}
@@ -229,22 +230,22 @@
 
     <div class="cols">
     <div class="blk">
-    <div class="sh rise" style="--i:2"><h2>Карты и наличные</h2><span>{cash(d.cardCashTotal)}</span></div>
+    <div class="sh rise" style="--i:2"><h2>{_t('Карты и наличные')}</h2><span>{cash(d.cardCashTotal)}</span></div>
     <div class="cd rise" style="--i:2">
       {#if d.cards.length}
-        <AccRow icon="card" name="Monobank" sub="на всех картах" amount={cash(d.cardsTotal)} neg={d.cardsTotal < 0} top={false} onclick={toggleMono}>
+        <AccRow icon="card" name="Monobank" sub={_t('на всех картах')} amount={cash(d.cardsTotal)} neg={d.cardsTotal < 0} top={false} onclick={toggleMono}>
           <span class="cp">{d.cards.length} {d.cards.length === 1 ? 'card' : 'cards'}<span class="ch" class:o={monoOpen}><Icon name="chevron" size={13} /></span></span>
         </AccRow>
         {#if monoOpen}
           <div class="sub">
             {#each d.cards as c, i (c.id)}
-              <AccRow icon="card" indent name={c.name} sub={c.limit > 0 ? 'кредитный лимит ' + cash(c.limit, 0) : ''} amount={cash(c.balance)} neg={c.balance < 0} top={true} onclick={() => openAcct({ id: c.id, name: c.name, kind: 'Карта Monobank', balance: c.balance, limit: c.limit })} onlong={(el) => menuCard(el, c.id)} />
+              <AccRow icon="card" indent name={c.name} sub={c.limit > 0 ? _t('кредитный лимит ') + cash(c.limit, 0) : ''} amount={cash(c.balance)} neg={c.balance < 0} top={true} onclick={() => openAcct({ id: c.id, name: c.name, kind: _t('Карта Monobank'), balance: c.balance, limit: c.limit })} onlong={(el) => menuCard(el, c.id)} />
             {/each}
           </div>
         {/if}
       {/if}
       {#each d.cashes as c, i (c.id)}
-        <SwipeRow id={'ac' + c.id} rlabel="Операция" rconfirm={false} dlabel="Перевод" dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: c.id })} ondelete={() => openNewOp(null, { acc: c.id, type: 'TRANSFER' })}><AccRow icon={c.icon || (/cash/i.test(c.name) ? 'cash' : 'wallet')} name={c.name} amount={cash(c.balance)} neg={c.balance < 0} top={d.cards.length > 0 || i > 0} onclick={() => openAcct({ id: c.id, name: c.name, kind: /cash/i.test(c.name) ? 'Наличные' : 'Кошелёк', balance: c.balance })} onlong={(el) => menuCash(el, c)} /></SwipeRow>
+        <SwipeRow id={'ac' + c.id} rlabel={_t('Операция')} rconfirm={false} dlabel={_t('Перевод')} dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: c.id })} ondelete={() => openNewOp(null, { acc: c.id, type: 'TRANSFER' })}><AccRow icon={c.icon || (/cash/i.test(c.name) ? 'cash' : 'wallet')} name={c.name} amount={cash(c.balance)} neg={c.balance < 0} top={d.cards.length > 0 || i > 0} onclick={() => openAcct({ id: c.id, name: c.name, kind: /cash/i.test(c.name) ? _t('Наличные') : _t('Кошелёк'), balance: c.balance })} onlong={(el) => menuCash(el, c)} /></SwipeRow>
       {/each}
     </div>
 
@@ -252,10 +253,10 @@
 
     {#if debts.length}
       <div class="blk">
-      <div class="sh rise" style="--i:3"><h2>Долги</h2></div>
+      <div class="sh rise" style="--i:3"><h2>{_t('Долги')}</h2></div>
       <div class="cd rise" style="--i:3">
         {#each debts as x, i (x.id)}
-          <SwipeRow id={'ac' + x.id} rlabel="Операция" rconfirm={false} dlabel="Перевод" dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: x.id })} ondelete={() => openNewOp(null, { acc: x.id, type: 'TRANSFER' })}><AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} neg top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Долг', balance: x.balance, currency: x.currency })} onlong={(el) => menuDebt(el, x)} /></SwipeRow>
+          <SwipeRow id={'ac' + x.id} rlabel={_t('Операция')} rconfirm={false} dlabel={_t('Перевод')} dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: x.id })} ondelete={() => openNewOp(null, { acc: x.id, type: 'TRANSFER' })}><AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} neg top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: _t('Долг'), balance: x.balance, currency: x.currency })} onlong={(el) => menuDebt(el, x)} /></SwipeRow>
         {/each}
       </div>
       </div>
@@ -263,34 +264,34 @@
 
     {#if credits.length}
       <div class="blk">
-      <div class="sh rise" style="--i:3"><h2>Мне должны</h2><span>{cash(creditSum, 0)}</span></div>
+      <div class="sh rise" style="--i:3"><h2>{_t('Мне должны')}</h2><span>{cash(creditSum, 0)}</span></div>
       <div class="cd rise" style="--i:3">
         {#each credits as x, i (x.id)}
-          <SwipeRow id={'ac' + x.id} rlabel="Мне вернули" rconfirm={false} nodelete full onrepeat={() => back(x.id)}><AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} pos top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: 'Мне должны', balance: x.balance, currency: x.currency })} onlong={(el) => menuCredit(el, x)} /></SwipeRow>
+          <SwipeRow id={'ac' + x.id} rlabel={_t('Мне вернули')} rconfirm={false} nodelete full onrepeat={() => back(x.id)}><AccRow icon={x.icon || 'user'} name={x.name} amount={x.amount} small={x.small} pos top={i > 0} onclick={() => openAcct({ id: x.id, name: x.name, kind: _t('Мне должны'), balance: x.balance, currency: x.currency })} onlong={(el) => menuCredit(el, x)} /></SwipeRow>
         {/each}
       </div>
       </div>
     {/if}
 
     <div class="blk">
-    <div class="sh rise" style="--i:4"><h2>Конверты</h2><span>{cash(d.envsTotal, 0)}</span></div>
+    <div class="sh rise" style="--i:4"><h2>{_t('Конверты')}</h2><span>{cash(d.envsTotal, 0)}</span></div>
     <div class="cd rise" style="--i:4">
       {#each envFull as e, i (e.id)}
-        <SwipeRow id={'ac' + e.id} rlabel="Операция" rconfirm={false} dlabel="Перевод" dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: e.id })} ondelete={() => openNewOp(null, { acc: e.id, type: 'TRANSFER' })}><AccRow icon={e.icon || envIcon(e.name)} name={e.name} sub={e.pockets?.length > 1 ? pk(e) : ''} amount={cash(e.balance, 0)} top={i > 0} onclick={() => openAcct({ id: e.id, name: e.name, kind: 'Конверт', balance: e.balance })} onlong={(el) => menuEnv(el, e)} /></SwipeRow>
+        <SwipeRow id={'ac' + e.id} rlabel={_t('Операция')} rconfirm={false} dlabel={_t('Перевод')} dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: e.id })} ondelete={() => openNewOp(null, { acc: e.id, type: 'TRANSFER' })}><AccRow icon={e.icon || envIcon(e.name)} name={e.name} sub={e.pockets?.length > 1 ? pk(e) : ''} amount={cash(e.balance, 0)} top={i > 0} onclick={() => openAcct({ id: e.id, name: e.name, kind: _t('Конверт'), balance: e.balance })} onlong={(el) => menuEnv(el, e)} /></SwipeRow>
       {/each}
       {#if envEmpty.length}
         <div class="ex" class:o={emptyOpen}>
           <div>
             {#each envEmpty as e, i (e.id)}
-              <div class="exr" style="--d:{i * 35}ms"><SwipeRow id={'ac' + e.id} rlabel="Операция" rconfirm={false} dlabel="Перевод" dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: e.id })} ondelete={() => openNewOp(null, { acc: e.id, type: 'TRANSFER' })}><AccRow icon={e.icon || envIcon(e.name)} name={e.name} amount={cash(e.balance, 0)} dim top={envFull.length > 0 || i > 0} onclick={() => openAcct({ id: e.id, name: e.name, kind: 'Конверт', balance: e.balance })} onlong={(el) => menuEnv(el, e)} /></SwipeRow></div>
+              <div class="exr" style="--d:{i * 35}ms"><SwipeRow id={'ac' + e.id} rlabel={_t('Операция')} rconfirm={false} dlabel={_t('Перевод')} dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: e.id })} ondelete={() => openNewOp(null, { acc: e.id, type: 'TRANSFER' })}><AccRow icon={e.icon || envIcon(e.name)} name={e.name} amount={cash(e.balance, 0)} dim top={envFull.length > 0 || i > 0} onclick={() => openAcct({ id: e.id, name: e.name, kind: _t('Конверт'), balance: e.balance })} onlong={(el) => menuEnv(el, e)} /></SwipeRow></div>
             {/each}
           </div>
         </div>
         <button class="tg" class:t={envFull.length > 0 || emptyOpen} class:o={emptyOpen} onclick={() => (emptyOpen = !emptyOpen)}>
-          <span>{emptyOpen ? 'Скрыть пустые' : 'Показать пустые · ' + envEmpty.length}</span><span class="tc"><Icon name="chevron" size={16} /></span>
+          <span>{emptyOpen ? _t('Скрыть пустые') : _t('Показать пустые · ') + envEmpty.length}</span><span class="tc"><Icon name="chevron" size={16} /></span>
         </button>
       {:else if !envFull.length}
-        <p class="empty">Конвертов пока нет</p>
+        <p class="empty">{_t('Конвертов пока нет')}</p>
       {/if}
     </div>
     </div>
@@ -298,12 +299,12 @@
     {#if d.foreign.length}
       {@const fxSum = d.foreign.reduce((t, f) => t + (rates?.[f.currency] ? f.balance * rates[f.currency] : 0), 0)}
       <div class="blk">
-      <div class="sh rise" style="--i:5"><h2>Валютные счета</h2><span>{fxSum ? '≈ ' + cash(Math.round(fxSum), 0) : ''}</span></div>
+      <div class="sh rise" style="--i:5"><h2>{_t('Валютные счета')}</h2><span>{fxSum ? '≈ ' + cash(Math.round(fxSum), 0) : ''}</span></div>
       <div class="cd rise" style="--i:5">
         {#each d.foreign as f, gi (f.currency)}
-          <div class="cap" class:t={gi > 0}><span>{f.currency === 'USD' ? 'Доллары' : f.currency === 'EUR' ? 'Евро' : f.currency}</span>{#if rates?.[f.currency]}<small>≈ {cash(Math.round(f.balance * rates[f.currency]), 0)}</small>{/if}</div>
+          <div class="cap" class:t={gi > 0}><span>{f.currency === 'USD' ? _t('Доллары') : f.currency === 'EUR' ? _t('Евро') : f.currency}</span>{#if rates?.[f.currency]}<small>≈ {cash(Math.round(f.balance * rates[f.currency]), 0)}</small>{/if}</div>
           {#each [...(f.list ?? [])].sort((x, y) => y.balance - x.balance || x.name.localeCompare(y.name)) as a, i (a.id)}
-            <SwipeRow id={'ac' + a.id} rlabel="Операция" rconfirm={false} dlabel="Перевод" dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: a.id })} ondelete={() => openNewOp(null, { acc: a.id, type: 'TRANSFER' })}><AccRow icon={a.icon && a.icon !== 'coin' ? a.icon : f.currency === 'EUR' ? 'euro' : 'dollar'} name={a.name} amount={cash(a.balance, 2, f.currency)} dim={Math.abs(a.balance) < 0.005} top={i > 0} onclick={() => openAcct({ id: a.id, name: a.name, kind: 'Валютный счёт · ' + (f.currency === 'USD' ? 'доллары' : f.currency === 'EUR' ? 'евро' : f.currency), balance: a.balance, currency: f.currency })} onlong={(el) => menuCash(el, { ...a, currency: f.currency }, 'fx')} /></SwipeRow>
+            <SwipeRow id={'ac' + a.id} rlabel={_t('Операция')} rconfirm={false} dlabel={_t('Перевод')} dconfirm={false} dgold full onrepeat={() => openNewOp(null, { acc: a.id })} ondelete={() => openNewOp(null, { acc: a.id, type: 'TRANSFER' })}><AccRow icon={a.icon && a.icon !== 'coin' ? a.icon : f.currency === 'EUR' ? 'euro' : 'dollar'} name={a.name} amount={cash(a.balance, 2, f.currency)} dim={Math.abs(a.balance) < 0.005} top={i > 0} onclick={() => openAcct({ id: a.id, name: a.name, kind: _t('Валютный счёт · ') + (f.currency === 'USD' ? _t('доллары') : f.currency === 'EUR' ? _t('евро') : f.currency), balance: a.balance, currency: f.currency })} onlong={(el) => menuCash(el, { ...a, currency: f.currency }, 'fx')} /></SwipeRow>
           {/each}
         {/each}
       </div>

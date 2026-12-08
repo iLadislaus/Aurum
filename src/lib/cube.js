@@ -1,16 +1,17 @@
 // Конструктор сводной: строки в один или два уровня (категория, магазин, счёт, обязательность, день недели),
 // столбцы (месяцы, недели, дни недели, счета или один итог), значение (сумма, операций, средний чек, доля) и фильтры.
 // Чистая функция: на вход данные loadReportData(), на выход дерево строк (его же берёт выгрузка в Excel)
+import { _t, lang, DAYS, DAYS_SHORT } from './i18n.js';
 import { ledger, addDays } from './report.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
-export const WHATS = [['exp', 'Расходы'], ['inc', 'Доходы'], ['all', 'Всё']];
-export const DIMS = [['cat', 'Категория'], ['env', 'Конверт'], ['shop', 'Магазин'], ['acc', 'Счёт'], ['mand', 'Обязательность'], ['wd', 'День недели']];
-export const COLS = [['month', 'Месяцы'], ['week', 'Недели'], ['wd', 'Дни недели'], ['acc', 'Счета'], ['none', 'Итог']];
-export const VALS = [['sum', 'Сумма'], ['cnt', 'Операций'], ['avg', 'Средний чек'], ['share', 'Доля']];
-export const TOTALS = [['both', 'Строк и столбцов'], ['rows', 'Только строк'], ['none', 'Без итогов']];
-export const WD = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
-const WDS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+export const WHATS = [['exp', _t('Расходы')], ['inc', _t('Доходы')], ['all', _t('Всё')]];
+export const DIMS = [['cat', _t('Категория')], ['env', _t('Конверт')], ['shop', _t('Магазин')], ['acc', _t('Счёт')], ['mand', _t('Обязательность')], ['wd', _t('День недели')]];
+export const COLS = [['month', _t('Месяцы')], ['week', _t('Недели')], ['wd', _t('Дни недели')], ['acc', _t('Счета')], ['none', _t('Итог')]];
+export const VALS = [['sum', _t('Сумма')], ['cnt', _t('Операций')], ['avg', _t('Средний чек')], ['share', _t('Доля')]];
+export const TOTALS = [['both', _t('Строк и столбцов')], ['rows', _t('Только строк')], ['none', _t('Без итогов')]];
+export const WD = lang !== 'ru' ? DAYS.map((x) => x[0].toUpperCase() + x.slice(1)) : ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
+const WDS = lang !== 'ru' ? DAYS_SHORT : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
 export const DEF = { what: 'exp', rows: ['cat', 'shop'], cols: 'month', val: 'sum', sort: 'sum', totals: 'both', heat: true, f: { cats: [], accs: [], shop: '', min: '', max: '', mand: '' } };
 
@@ -32,9 +33,9 @@ function columns(cfg, months, from, to, am, facts) {
   if (cfg.cols === 'acc') {
     const m = new Map();
     for (const x of facts) { const id = x.op.account_id ?? 0; m.set(id, (m.get(id) ?? 0) + Math.abs(x.v)); }
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => ({ key: id, label: am.get(id)?.name || 'Без счёта' }));
+    return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => ({ key: id, label: am.get(id)?.name || _t('Без счёта') }));
   }
-  return [{ key: 'all', label: 'Сумма' }];
+  return [{ key: 'all', label: _t('Сумма') }];
 }
 
 export function cube(raw, period, months, cfg) {
@@ -67,16 +68,16 @@ export function cube(raw, period, months, cfg) {
     return 0;
   };
   const dim = (d, x) => {
-    if (d === 'cat') { const c = cm.get(x.cat); return { key: 'c' + x.cat, name: c?.name || 'Без категории', icon: c?.icon || 'tag', sort: c?.name || '' }; }
+    if (d === 'cat') { const c = cm.get(x.cat); return { key: 'c' + x.cat, name: c?.name || _t('Без категории'), icon: c?.icon || 'tag', sort: c?.name || '' }; }
     // конверт категории: в нём лежат деньги на эту категорию; доходы и категории без конверта — своими строками
     if (d === 'env') {
-      if (x.type === 'inc') return { key: 'ei', name: 'Доходы', icon: 'coin', sort: '~~' };
+      if (x.type === 'inc') return { key: 'ei', name: _t('Доходы'), icon: 'coin', sort: '~~' };
       const e = am.get(cm.get(x.cat)?.target_account_id);
-      return e ? { key: 'e' + e.id, name: e.name, icon: 'mail', sort: e.name } : { key: 'e0', name: 'Без конверта', icon: 'cash', sort: '~' };
+      return e ? { key: 'e' + e.id, name: e.name, icon: 'mail', sort: e.name } : { key: 'e0', name: _t('Без конверта'), icon: 'cash', sort: '~' };
     }
-    if (d === 'shop') { const n = shopName(x.op); return { key: 's' + n.toLowerCase(), name: n || 'Без названия', icon: 'cart', logo: !!n, sort: n.toLowerCase() }; }
-    if (d === 'acc') { const a = am.get(x.op.account_id); return { key: 'a' + (x.op.account_id ?? 0), name: a?.name || 'Без счёта', icon: 'wallet', sort: a?.name || '' }; }
-    if (d === 'mand') { const k = x.type === 'inc' ? 'i' : x.mand ? 'm' : 'o'; return { key: 'm' + k, name: { i: 'Доходы', m: 'Обязательные', o: 'Необязательные' }[k], icon: k === 'm' ? 'lock' : 'tag', sort: k }; }
+    if (d === 'shop') { const n = shopName(x.op); return { key: 's' + n.toLowerCase(), name: n || _t('Без названия'), icon: 'cart', logo: !!n, sort: n.toLowerCase() }; }
+    if (d === 'acc') { const a = am.get(x.op.account_id); return { key: 'a' + (x.op.account_id ?? 0), name: a?.name || _t('Без счёта'), icon: 'wallet', sort: a?.name || '' }; }
+    if (d === 'mand') { const k = x.type === 'inc' ? 'i' : x.mand ? 'm' : 'o'; return { key: 'm' + k, name: { i: _t('Доходы'), m: _t('Обязательные'), o: _t('Необязательные') }[k], icon: k === 'm' ? 'lock' : 'tag', sort: k }; }
     const w = wdOf(x.day); return { key: 'w' + w, name: WD[w], icon: 'calendar', sort: w };
   };
   const n = cols.length;
@@ -112,18 +113,18 @@ export function cube(raw, period, months, cfg) {
     return [...list.slice(0, lim - 1), r];
   };
   const shape = (e) => ({ key: e.key, name: e.name, icon: e.icon, logo: e.logo, rest: e.rest, cells: e.cells.map(out), total: out(e.total), share: Math.round((Math.abs(e.total.s) / G) * 100) });
-  const rows = fold(order([...top.values()]), 40, 'Остальное').map((e) => ({ ...shape(e), kids: d2 ? fold(order([...e.kids.values()]), 12, 'Остальные').map(shape) : [] }));
+  const rows = fold(order([...top.values()]), 40, _t('Остальное')).map((e) => ({ ...shape(e), kids: d2 ? fold(order([...e.kids.values()]), 12, _t('Остальные')).map(shape) : [] }));
   const top1 = Math.max(0, ...rows.flatMap((e) => e.cells.map((c) => Math.abs(c.v))));
   const kmax = Math.max(0, ...rows.flatMap((e) => e.kids.flatMap((k) => k.cells.map((c) => Math.abs(c.v)))));
   return { cols, rows, totals: tot.map(out), grand: out(grand), max: top1, kmax, count: facts.length, from, to };
 }
 
 // подпись столбцов для заголовка: «× месяц», «× неделя»…
-export const COLNAME = { month: 'месяц', week: 'неделя', wd: 'день недели', acc: 'счёт', none: 'итог' };
+export const COLNAME = { month: _t('месяц'), week: _t('неделя'), wd: _t('день недели'), acc: _t('счёт'), none: _t('итог') };
 
 // заголовок таблицы: «Расходы: категория › магазин × месяц, ₴»
 const nm = (list, k) => list.find((x) => x[0] === k)?.[1] ?? '';
-export const titleOf = (cfg) => `${nm(WHATS, cfg.what)}: ${cfg.rows.map((d) => nm(DIMS, d).toLowerCase()).join(' › ')} × ${COLNAME[cfg.cols]}${cfg.val === 'sum' || cfg.val === 'avg' ? ', ₴' : ''}${cfg.val === 'cnt' ? ', операций' : cfg.val === 'avg' ? ' (средний чек)' : cfg.val === 'share' ? ', доля' : ''}`;
+export const titleOf = (cfg) => _t('{a}: {b} × {c}{d}{e}', { a: nm(WHATS, cfg.what), b: cfg.rows.map((d) => nm(DIMS, d).toLowerCase()).join(' › '), c: COLNAME[cfg.cols], d: cfg.val === 'sum' || cfg.val === 'avg' ? ', ₴' : '', e: cfg.val === 'cnt' ? ', операций' : cfg.val === 'avg' ? ' (средний чек)' : cfg.val === 'share' ? ', доля' : '' });
 
 // настройки конструктора и «Мои отчёты» живут в браузере
 export const KEY = 'aurum.pivot.v1';
@@ -154,10 +155,10 @@ export function cubeSheet(raw, period, months, cfg) {
     rows.push({ kind: two ? 'group' : undefined, cells: line(e), fmt: fm });
     if (two) for (const k of e.kids) rows.push({ cells: line(k, '    '), fmt: fm });
   }
-  if (cfg.totals === 'both') rows.push({ kind: 'total', cells: ['Итого', ...C.totals.map((c) => num(c.v)), ...(showTot ? [num(C.grand.v)] : []), ...(showShare ? [1] : [])], fmt: fm });
+  if (cfg.totals === 'both') rows.push({ kind: 'total', cells: [_t('Итого'), ...C.totals.map((c) => num(c.v)), ...(showTot ? [num(C.grand.v)] : []), ...(showShare ? [1] : [])], fmt: fm });
   const f = cfg.f || {};
   const cn = (id) => raw.cats.find((c) => c.id === id)?.name ?? '?', an = (id) => raw.accounts.find((a) => a.id === id)?.name ?? '?';
-  const flt = [f.cats?.length && 'категории: ' + f.cats.map(cn).join(', '), f.accs?.length && 'счета: ' + f.accs.map(an).join(', '), f.shop && `текст: «${f.shop}»`,
-    f.min !== '' && f.min != null && `от ${f.min} ₴`, f.max !== '' && f.max != null && `до ${f.max} ₴`, f.mand && (f.mand === 'm' ? 'только обязательные' : 'только необязательные')].filter(Boolean);
-  return { title: `Сводная: ${titleOf(cfg)}`, sub: period.label + (flt.length ? ' · фильтры: ' + flt.join('; ') : ''), head, rows, widths: [280, ...C.cols.map(() => 92), ...(showTot ? [110] : []), ...(showShare ? [70] : [])] };
+  const flt = [f.cats?.length && _t('категории: ') + f.cats.map(cn).join(', '), f.accs?.length && _t('счета: ') + f.accs.map(an).join(', '), f.shop && _t('текст: «{a}»', { a: f.shop }),
+    f.min !== '' && f.min != null && _t('от {a} ₴', { a: f.min }), f.max !== '' && f.max != null && _t('до {a} ₴', { a: f.max }), f.mand && (f.mand === 'm' ? _t('только обязательные') : _t('только необязательные'))].filter(Boolean);
+  return { title: _t('Сводная: {a}', { a: titleOf(cfg) }), sub: period.label + (flt.length ? _t(' · фильтры: ') + flt.join('; ') : ''), head, rows, widths: [280, ...C.cols.map(() => 92), ...(showTot ? [110] : []), ...(showShare ? [70] : [])] };
 }

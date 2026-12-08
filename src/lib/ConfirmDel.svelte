@@ -1,13 +1,14 @@
 <script>
+  import { _t } from './i18n.js';
   // Окно «Удалить операцию?»: возврата нет
   let { open = false, onyes, onno } = $props();
 </script>
 
 {#if open}
   <div class="dbg" role="presentation" onclick={() => onno?.()}>
-    <div class="dlg" role="alertdialog" aria-label="Удалить операцию" tabindex="-1" onclick={(e) => e.stopPropagation()}>
-      <p><b>Удалить операцию?</b>Вернуть её будет нельзя.</p>
-      <div><button onclick={() => onno?.()}>Отмена</button><button class="x" onclick={() => onyes?.()}>Удалить</button></div>
+    <div class="dlg" role="alertdialog" aria-label={_t('Удалить операцию')} tabindex="-1" onclick={(e) => e.stopPropagation()}>
+      <p><b>{_t('Удалить операцию?')}</b>{_t('Вернуть её будет нельзя.')}</p>
+      <div><button onclick={() => onno?.()}>{_t('Отмена')}</button><button class="x" onclick={() => onyes?.()}>{_t('Удалить')}</button></div>
     </div>
   </div>
 {/if}

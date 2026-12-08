@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Новое правило из окна «Правила». Если правило с таким названием уже есть, у него меняется категория
   import { untrack } from 'svelte';
   import { rl, closeNewRule } from './rules.svelte.js';
@@ -7,7 +8,7 @@
   import FloatWin from './FloatWin.svelte';
   import OpAvatar from './OpAvatar.svelte';
 
-  const KINDS = [['EXPENSE', 'Расход'], ['INCOME', 'Доход'], ['RETURN', 'Возврат']];
+  const KINDS = [['EXPENSE', _t('Расход')], ['INCOME', _t('Доход')], ['RETURN', _t('Возврат')]];
 
   let kind = $state('EXPENSE'), name = $state(''), cat = $state(null), busy = $state(false), err = $state('');
   const cats = $derived((peek('cats')?.list ?? []).filter((c) => (kind === 'INCOME' ? c.type === 'INCOME' : c.type === 'EXPENSE')));
@@ -19,30 +20,30 @@
 
   async function save() {
     if (busy) return;
-    if (!name.trim()) { err = 'Введите название'; return; }
-    if (!cat) { err = 'Выберите категорию'; return; }
+    if (!name.trim()) { err = _t('Введите название'); return; }
+    if (!cat) { err = _t('Выберите категорию'); return; }
     busy = true; err = '';
     try {
       await rememberRule(kind, name, cat);
       await refresh('rules', loadRules, true);
       closeNewRule();
-    } catch (e) { err = e.message || 'Не удалось сохранить'; }
+    } catch (e) { err = e.message || _t('Не удалось сохранить'); }
     busy = false;
   }
 </script>
 
-<FloatWin open={rl.add} onclose={closeNewRule} title="Новое правило" top={150} z={57}>
+<FloatWin open={rl.add} onclose={closeNewRule} title={_t('Новое правило')} top={150} z={57}>
   <div class="bd">
     <div class="seg">{#each KINDS as [k, t] (k)}<button class:on={kind === k} onclick={() => { kind = k; cat = null; }}>{t}</button>{/each}</div>
-    <div class="grp"><label class="r"><span>Название</span><input placeholder="Как в операции" bind:value={name} oninput={() => (err = '')} /></label></div>
-    <div class="lb">Категория</div>
+    <div class="grp"><label class="r"><span>{_t('Название')}</span><input placeholder={_t('Как в операции')} bind:value={name} oninput={() => (err = '')} /></label></div>
+    <div class="lb">{_t('Категория')}</div>
     <div class="strip">
       {#each cats as c (c.id)}
         <button class:on={cat === c.id} onclick={() => { cat = c.id; err = ''; }}><OpAvatar icon={c.icon} size={24} /><span>{c.name}</span></button>
       {/each}
     </div>
     {#if err}<p class="er">{err}</p>{/if}
-    <button class="go" disabled={busy} onclick={save}>{busy ? 'Сохраняю…' : 'Сохранить'}</button>
+    <button class="go" disabled={busy} onclick={save}>{busy ? _t('Сохраняю…') : _t('Сохранить')}</button>
   </div>
 </FloatWin>
 

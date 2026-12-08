@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Боковое меню десктопа: то же золотое стекло, что у нижнего меню телефона
   import { nav } from './nav.svelte.js';
   import { go } from './hotkeys.js';
@@ -11,21 +12,24 @@
   import { openApps } from './appswin.svelte.js';
   import { peek, refresh } from './cache.svelte.js';
   import { loadRules } from './data.js';
+  import { openLang } from './langwin.svelte.js';
+  import { LANGS, lang } from './i18n.js';
 
   const items = [
-    { id: 'home', label: 'Главная' },
-    { id: 'ops', label: 'Операции' },
-    { id: 'accounts', label: 'Счета' },
-    { id: 'budget', label: 'Бюджет' },
-    { id: 'analytics', label: 'Аналитика' }
+    { id: 'home', label: _t('Главная') },
+    { id: 'ops', label: _t('Операции') },
+    { id: 'accounts', label: _t('Счета') },
+    { id: 'budget', label: _t('Бюджет') },
+    { id: 'analytics', label: _t('Аналитика') }
   ];
   // бывшая страница «Ещё»: на компьютере эти окна открываются прямо из меню
   const tools = [
-    { id: 'rules', label: 'Правила', icon: 'sliders', open: openRules },
-    { id: 'logos', label: 'Логотипы', icon: 'tag', open: openLogos },
-    { id: 'notify', label: 'Уведомления', icon: 'bell', open: openNotify },
+    { id: 'rules', label: _t('Правила'), icon: 'sliders', open: openRules },
+    { id: 'logos', label: _t('Логотипы'), icon: 'tag', open: openLogos },
+    { id: 'notify', label: _t('Уведомления'), icon: 'bell', open: openNotify },
     { id: 'mono', label: 'Monobank', icon: 'bank', open: openMono },
-    { id: 'apps', label: 'Приложения', icon: 'car', open: openApps }
+    { id: 'apps', label: _t('Приложения'), icon: 'car', open: openApps },
+    { id: 'lang', label: _t('Язык'), icon: 'globe', open: openLang }
   ];
   $effect(() => { refresh('rules', loadRules).catch(() => {}); });
   const ruleCount = $derived(peek('rules')?.list.length ?? null);
@@ -42,7 +46,7 @@
   </defs>
 </svg>
 
-<nav class="sb" aria-label="Основное меню">
+<nav class="sb" aria-label={_t('Основное меню')}>
   <div class="logo">Aurum</div>
   {#each items as it, i (it.id)}
     <button class="it" class:on={isOn(it.id)} onclick={() => pick(it.id)} aria-current={isOn(it.id) ? 'page' : undefined}>
@@ -57,19 +61,19 @@
       <span>{it.label}</span><kbd>{i + 1}</kbd>
     </button>
   {/each}
-  <div class="sep">Настройки</div>
+  <div class="sep">{_t('Настройки')}</div>
   {#each tools as t (t.id)}
     <button class="it tl" onclick={t.open}>
       <Icon name={t.icon} size={18} /><span>{t.label}</span>
-      {#if t.id === 'rules' && ruleCount}<i class="pill">{ruleCount}</i>{/if}
+      {#if t.id === 'rules' && ruleCount}<i class="pill">{ruleCount}</i>{/if}{#if t.id === 'lang'}<i class="lv">{lang.toUpperCase()}</i>{/if}
     </button>
   {/each}
   {#if !inst.done && inst.prompt}
-    <button class="inst" onclick={install}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg><span>Установить приложение</span></button>
+    <button class="inst" onclick={install}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg><span>{_t('Установить приложение')}</span></button>
   {:else if !inst.done && safariMac()}
-    <div class="inst tip">Установить: в Safari меню «Файл» → «Добавить в Dock»</div>
+    <div class="inst tip">{_t('Установить: в Safari меню «Файл» → «Добавить в Dock»')}</div>
   {/if}
-  <div class="keys"><span><kbd>N</kbd> новая операция</span><span><kbd>/</kbd> поиск</span><span><kbd>Esc</kbd> закрыть окно</span></div>
+  <div class="keys"><span><kbd>N</kbd> {_t('новая операция')}</span><span><kbd>/</kbd> {_t('поиск')}</span><span><kbd>Esc</kbd> {_t('закрыть окно')}</span></div>
   <!-- знак приложения внизу меню: столбики растут, по орбите бежит огонёк, по золоту проходит блик -->
   <div class="mark" aria-hidden="true">
     <svg viewBox="0 0 120 96">
@@ -107,6 +111,7 @@
   .sep { margin: 14px 14px 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--tab-muted); opacity: .8; }
   .tl { height: 38px; font-size: 14px; gap: 14px; padding: 0 16px; }
   .tl :global(svg) { width: 18px; height: 18px; }
+  .lv { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--tab-muted); }
   .pill { font-style: normal; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--gold-soft); color: var(--gold); }
   kbd { font: 600 11px/1 inherit; font-family: inherit; color: var(--tab-muted); opacity: 0; padding: 4px 6px; border-radius: 6px; background: var(--fill); transition: opacity .2s; }
   .it:hover kbd { opacity: .8; }

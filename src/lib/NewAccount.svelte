@@ -1,4 +1,6 @@
 <script>
+  import { _t, lang, namesFull, emptyNames, trimNames } from './i18n.js';
+  import NameFields from './NameFields.svelte';
   import { na, closeNew } from './newacct.svelte.js';
   import { createAccount, loadAccounts } from './data.js';
   import { refresh } from './cache.svelte.js';
@@ -6,24 +8,24 @@
   import Sheet from './Sheet.svelte';
 
   const TYPES = [
-    { k: 'cash', t: 'Наличные', s: 'Кошелёк, касса, заначка', icon: 'wallet' },
-    { k: 'env', t: 'Конверт', s: 'Деньги под цель или категорию', icon: 'mail' },
-    { k: 'fx', t: 'Валютный счёт', s: 'USD, EUR, вне общего баланса', icon: 'dollar' },
-    { k: 'debt', t: 'Долг', s: 'Вы должны или должны вам', icon: 'user' }
+    { k: 'cash', t: _t('Наличные'), s: _t('Кошелёк, касса, заначка'), icon: 'wallet' },
+    { k: 'env', t: _t('Конверт'), s: _t('Деньги под цель или категорию'), icon: 'mail' },
+    { k: 'fx', t: _t('Валютный счёт'), s: _t('USD, EUR, вне общего баланса'), icon: 'dollar' },
+    { k: 'debt', t: _t('Долг'), s: _t('Вы должны или должны вам'), icon: 'user' }
   ];
   const PICK = ['wallet', 'cash', 'coin', 'bank', 'gift', 'car', 'home', 'health', 'study', 'sofa', 'family', 'sport', 'film', 'digital', 'cart', 'basket', 'care', 'cloth', 'card'];
   const CURS = [{ c: 'USD', s: '$' }, { c: 'EUR', s: '€' }];
   const DCURS = [{ c: 'UAH', s: '₴' }, { c: 'USD', s: '$' }, { c: 'EUR', s: '€' }];
-  const KIND = { cash: 'Наличные', env: 'Конверт', fx: 'Валютный счёт · вне общего баланса', debt: 'Долг' };
+  const KIND = { cash: _t('Наличные'), env: _t('Конверт'), fx: _t('Валютный счёт · вне общего баланса'), debt: _t('Долг') };
 
   let type = $state(null);
-  let name = $state(''), icon = $state('wallet'), bal = $state(''), cur = $state('USD'), src = $state(false);
+  let name = $state(''), names = $state(emptyNames()), icon = $state('wallet'), bal = $state(''), cur = $state('USD'), src = $state(false);
   let busy = $state(false), err = $state('');
   // направление долга: 'owe' — я должен (баланс уходит в минус), 'owed' — должны мне (баланс в плюс)
   let dir = $state('owe');
 
   $effect(() => {
-    if (na.open) { type = null; name = ''; icon = 'wallet'; bal = ''; cur = 'USD'; src = false; busy = false; err = ''; dir = 'owe'; }
+    if (na.open) { type = null; name = ''; names = emptyNames(); icon = 'wallet'; bal = ''; cur = 'USD'; src = false; busy = false; err = ''; dir = 'owe'; }
   });
 
   const sym = $derived(type === 'fx' ? CURS.find((x) => x.c === cur).s : type === 'debt' ? DCURS.find((x) => x.c === cur).s : '₴');
@@ -33,20 +35,21 @@
 
   async function create() {
     if (busy) return;
-    if (!name.trim()) { err = type === 'debt' ? (dir === 'owed' ? 'Укажите, кто вам должен' : 'Укажите, кому вы должны') : 'Введите название'; return; }
-    if (type === 'debt' && !amount) { err = 'Введите сумму долга'; return; }
+    if (type === 'debt' && !name.trim()) { err = dir === 'owed' ? _t('Укажите, кто вам должен') : _t('Укажите, кому вы должны'); return; }
+    if (type !== 'debt' && !namesFull(names)) { err = _t('Заполните название на всех трёх языках'); return; }
+    if (type === 'debt' && !amount) { err = _t('Введите сумму долга'); return; }
     busy = true; err = '';
     try {
-      await createAccount({ type, name: name.trim(), icon: type === 'debt' ? 'user' : icon, currency: type === 'fx' || type === 'debt' ? cur : 'UAH', budgetSource: type !== 'fx' && type !== 'debt' && src, balance: type === 'debt' ? (dir === 'owed' ? Math.abs(amount) : -Math.abs(amount)) : amount });
+      await createAccount({ type, name: type === 'debt' ? name.trim() : names[lang].trim(), names: type === 'debt' ? { ru: name.trim(), uk: name.trim(), en: name.trim() } : trimNames(names), icon: type === 'debt' ? 'user' : icon, currency: type === 'fx' || type === 'debt' ? cur : 'UAH', budgetSource: type !== 'fx' && type !== 'debt' && src, balance: type === 'debt' ? (dir === 'owed' ? Math.abs(amount) : -Math.abs(amount)) : amount });
       await refresh('accounts', loadAccounts);
       closeNew();
-    } catch (e) { err = e.message || 'Не удалось создать счёт'; busy = false; }
+    } catch (e) { err = e.message || _t('Не удалось создать счёт'); busy = false; }
   }
 </script>
 
-<Sheet open={na.open} onclose={closeNew} fit title={type ? TYPES.find((x) => x.k === type).t : 'Новый счёт'} z={56}>
+<Sheet open={na.open} onclose={closeNew} fit title={type ? TYPES.find((x) => x.k === type).t : _t('Новый счёт')} z={56}>
   {#snippet lead()}
-    <button class="bk" class:on={type} aria-label="Назад" onclick={() => (type = null)}><Icon name="chevron" size={20} /></button>
+    <button class="bk" class:on={type} aria-label={_t('Назад')} onclick={() => (type = null)}><Icon name="chevron" size={20} /></button>
   {/snippet}
   <div class="stg">
     <div class="s1" class:out={type} class:show={na.open && !type}>
@@ -60,40 +63,41 @@
     <div class="s2" class:in={type}>
       <div class="pv">
         <span class="ci"><Icon name={icon} size={20} /></span>
-        <span class="pm"><b>{name.trim() || 'Новый счёт'}</b><small>{type === 'debt' && dir === 'owed' ? 'Мне должны' : type ? KIND[type] : ''}</small></span>
+        <span class="pm"><b>{(type === 'debt' ? name : names[lang]).trim() || _t('Новый счёт')}</b><small>{type === 'debt' && dir === 'owed' ? _t('Мне должны') : type ? KIND[type] : ''}</small></span>
         <em class:pos={type === 'debt' && dir === 'owed' && amount}>{type === 'debt' && amount ? (dir === 'owed' ? '+' : '−') : ''}{amount ? Math.abs(amount).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0,00'} {sym}</em>
       </div>
       {#if type === 'debt'}
         <div class="dir">
-          <button class:s={dir === 'owe'} onclick={() => (dir = 'owe')}>Я должен</button>
-          <button class:s={dir === 'owed'} onclick={() => (dir = 'owed')}>Мне должны</button>
+          <button class:s={dir === 'owe'} onclick={() => (dir = 'owe')}>{_t('Я должен')}</button>
+          <button class:s={dir === 'owed'} onclick={() => (dir = 'owed')}>{_t('Мне должны')}</button>
         </div>
       {/if}
-      <div class="lb">{type === 'debt' ? (dir === 'owed' ? 'Кто должен' : 'Кому должны') : 'Название'}</div>
-      <input class="in" placeholder={type === 'debt' ? 'Например, Nana' : 'Например, Заначка'} maxlength="24" bind:value={name} oninput={() => (err = '')} />
+      <div class="lb">{type === 'debt' ? (dir === 'owed' ? _t('Кто должен') : _t('Кому должны')) : _t('Название')}</div>
+      {#if type === 'debt'}<input class="in" placeholder={_t('Например, Nana')} maxlength="24" bind:value={name} oninput={() => (err = '')} />
+      {:else}<NameFields bind:names placeholder={_t('Например, Заначка')} max={24} oninput={() => (err = '')} />{/if}
       {#if type !== 'debt'}
-        <div class="lb">Значок</div>
+        <div class="lb">{_t('Значок')}</div>
         <div class="strip">
           {#each PICK as k (k)}<button class:s={icon === k} aria-label={k} onclick={() => (icon = k)}><Icon name={k} size={19} /></button>{/each}
         </div>
       {/if}
       {#if type === 'fx'}
-        <div class="lb">Валюта</div>
+        <div class="lb">{_t('Валюта')}</div>
         <div class="cur">{#each CURS as x (x.c)}<button class:s={cur === x.c} onclick={() => (cur = x.c)}>{x.c} {x.s}</button>{/each}</div>
       {:else if type === 'debt'}
-        <div class="lb">Валюта</div>
+        <div class="lb">{_t('Валюта')}</div>
         <div class="cur">{#each DCURS as x (x.c)}<button class:s={cur === x.c} onclick={() => (cur = x.c)}>{x.c} {x.s}</button>{/each}</div>
       {/if}
-      <div class="lb">{type === 'debt' ? 'Сумма долга' : 'Начальный остаток'}</div>
+      <div class="lb">{type === 'debt' ? _t('Сумма долга') : _t('Начальный остаток')}</div>
       <input class="in big" inputmode="decimal" placeholder="0,00" bind:value={bal} oninput={() => (err = '')} />
       {#if type !== 'fx' && type !== 'debt'}
-        <button class="tg" class:on={src} onclick={() => (src = !src)}><span>Источник бюджета</span><i></i></button>
+        <button class="tg" class:on={src} onclick={() => (src = !src)}><span>{_t('Источник бюджета')}</span><i></i></button>
       {/if}
       {#if err}<p class="er">{err}</p>{/if}
     </div>
   </div>
   {#snippet footer()}
-    {#if type}<button class="go" disabled={busy} onclick={create}>{busy ? 'Создаю…' : type === 'debt' ? 'Добавить долг' : 'Создать счёт'}</button>{/if}
+    {#if type}<button class="go" disabled={busy} onclick={create}>{busy ? _t('Создаю…') : type === 'debt' ? _t('Добавить долг') : _t('Создать счёт')}</button>{/if}
   {/snippet}
 </Sheet>
 
@@ -105,7 +109,7 @@
   .s1 { max-height: 460px; padding-bottom: calc(18px + var(--safe-b)); }
   .s2 { max-height: 0; transform: translateX(40px); opacity: 0; visibility: hidden; }
   .s1.out { max-height: 0; padding-bottom: 0; transform: translateX(-40px); opacity: 0; visibility: hidden; }
-  .s2.in { max-height: 760px; transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
+  .s2.in { max-height: 900px; transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
   .tl { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--card); border-radius: 16px; padding: 9px 12px; margin-bottom: 7px; box-shadow: var(--shadow); transition: transform .15s; }
   .tl:active { transform: scale(.97); }
   .s1.show .tl { animation: tin .5s cubic-bezier(.2, .9, .25, 1.1) both; }

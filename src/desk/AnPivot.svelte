@@ -1,4 +1,5 @@
 <script>
+  import { _t } from '../lib/i18n.js';
   // «По категориям» на компьютере: конструктор сводной. Строки в один или два уровня (например категория › магазин),
   // столбцы, значение, порядок, итоги и фильтры. Настройки можно сохранить в «Мои отчёты», таблица уходит в Excel как на экране
   import Icon from '../lib/Icon.svelte';
@@ -10,12 +11,12 @@
 
   const COL = ['#F2D27F', '#D9A542', '#B8862C', '#8F6A22', '#E9A07A', '#7FC29B', '#6E6A5E'];
   const BUILT = [
-    { name: 'Категории › магазины', cfg: { rows: ['cat', 'shop'] } },
-    { name: 'Конверты › категории', cfg: { rows: ['env', 'cat'] } },
-    { name: 'Счета › категории', cfg: { rows: ['acc', 'cat'] } },
-    { name: 'По дням недели', cfg: { rows: ['cat'], cols: 'wd' } },
-    { name: 'Средний чек', cfg: { rows: ['cat'], val: 'avg' } },
-    { name: 'Обязательные и нет', cfg: { rows: ['mand', 'cat'] } },
+    { name: _t('Категории › магазины'), cfg: { rows: ['cat', 'shop'] } },
+    { name: _t('Конверты › категории'), cfg: { rows: ['env', 'cat'] } },
+    { name: _t('Счета › категории'), cfg: { rows: ['acc', 'cat'] } },
+    { name: _t('По дням недели'), cfg: { rows: ['cat'], cols: 'wd' } },
+    { name: _t('Средний чек'), cfg: { rows: ['cat'], val: 'avg' } },
+    { name: _t('Обязательные и нет'), cfg: { rows: ['mand', 'cat'] } },
   ].map((p) => ({ ...p, cfg: { ...DEF, ...p.cfg, f: { ...DEF.f } } }));
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const saved = readCfg();
@@ -41,7 +42,7 @@
   const sign = (v) => (cfg.what === 'all' && v < 0 ? '−' : cfg.what === 'all' && v > 0 ? '+' : '');
   const show = (v) => (!v ? '–' : cfg.val === 'cnt' ? String(v) : cfg.val === 'share' ? `${String(Math.abs(v)).replace('.', ',')}%` : sign(v) + fmt(Math.abs(v), 0));
   const heatBg = (v) => (cfg.heat && C?.max > 0 && v ? `rgba(226, 178, 80, ${(0.07 + 0.5 * (Math.abs(v) / C.max)).toFixed(3)})` : 'transparent');
-  const KIDS = { cat: ['категория', 'категории', 'категорий'], shop: ['магазин', 'магазина', 'магазинов'], acc: ['счёт', 'счёта', 'счетов'], mand: ['группа', 'группы', 'групп'], wd: ['день', 'дня', 'дней'] };
+  const KIDS = { cat: [_t('категория'), _t('категории'), _t('категорий')], shop: [_t('магазин'), _t('магазина'), _t('магазинов')], acc: [_t('счёт'), _t('счёта'), _t('счетов')], mand: [_t('группа'), _t('группы'), _t('групп')], wd: [_t('день'), _t('дня'), _t('дней')] };
   const kidsLabel = (e) => { const n = e.kids.filter((k) => !k.rest).length + e.kids.filter((k) => k.rest).reduce((t, k) => t + Number(k.name.match(/\((\d+)\)/)?.[1] || 0), 0); const w = KIDS[cfg.rows[1]]; return `${n} ${plural(n, ...w)}`; };
   const title = $derived(titleOf(cfg));
   const colsN = $derived(C ? C.cols.length : 1);
@@ -57,13 +58,13 @@
   const accName = (id) => raw?.accounts.find((a) => a.id === id)?.name ?? '?';
   const short = (list) => (list.length > 2 ? `${list.slice(0, 2).join(', ')} +${list.length - 2}` : list.join(', '));
   const chips = $derived([
-    cfg.f.cats.length && { k: 'cats', l: 'Категория', v: short(cfg.f.cats.map(catName)) },
-    cfg.f.accs.length && { k: 'accs', l: 'Счёт', v: short(cfg.f.accs.map(accName)) },
-    cfg.f.shop && { k: 'shop', l: 'Магазин или текст', v: `«${cfg.f.shop}»` },
-    (cfg.f.min !== '' || cfg.f.max !== '') && { k: 'sum', l: 'Сумма', v: [cfg.f.min !== '' && `от ${fmt(Number(cfg.f.min), 0)} ₴`, cfg.f.max !== '' && `до ${fmt(Number(cfg.f.max), 0)} ₴`].filter(Boolean).join(' ') },
-    cfg.f.mand && { k: 'mand', l: 'Траты', v: cfg.f.mand === 'm' ? 'обязательные' : 'необязательные' },
+    cfg.f.cats.length && { k: 'cats', l: _t('Категория'), v: short(cfg.f.cats.map(catName)) },
+    cfg.f.accs.length && { k: 'accs', l: _t('Счёт'), v: short(cfg.f.accs.map(accName)) },
+    cfg.f.shop && { k: 'shop', l: _t('Магазин или текст'), v: `«${cfg.f.shop}»` },
+    (cfg.f.min !== '' || cfg.f.max !== '') && { k: 'sum', l: _t('Сумма'), v: [cfg.f.min !== '' && _t('от {a} ₴', { a: fmt(Number(cfg.f.min), 0) }), cfg.f.max !== '' && _t('до {a} ₴', { a: fmt(Number(cfg.f.max), 0) })].filter(Boolean).join(' ') },
+    cfg.f.mand && { k: 'mand', l: _t('Траты'), v: cfg.f.mand === 'm' ? _t('обязательные') : _t('необязательные') },
   ].filter(Boolean));
-  const FT = [['cats', 'категория'], ['shop', 'магазин или текст'], ['accs', 'счёт'], ['sum', 'сумма'], ['mand', 'обязательность']];
+  const FT = [['cats', _t('категория')], ['shop', _t('магазин или текст')], ['accs', _t('счёт')], ['sum', _t('сумма')], ['mand', _t('обязательность')]];
   const clear = (k) => { if (k === 'sum') { cfg.f.min = ''; cfg.f.max = ''; } else cfg.f[k] = k === 'cats' || k === 'accs' ? [] : ''; if (edit === k) edit = ''; };
   const flip = (k, id) => { const l = cfg.f[k]; cfg.f[k] = l.includes(id) ? l.filter((x) => x !== id) : [...l, id]; };
   const openEdit = (k) => { edit = edit === k ? '' : k; q = ''; };
@@ -82,10 +83,10 @@
       const tot = C.totals[i].s;
       const segs = lead.map((r, k) => ({ name: r.name, v: r.cells[i].s, c: COL[k] }));
       const rest = tot - segs.reduce((s, x) => s + x.v, 0);
-      if (rest > 0.5) segs.push({ name: 'Остальное', v: rest, c: COL[6] });
+      if (rest > 0.5) segs.push({ name: _t('Остальное'), v: rest, c: COL[6] });
       return { label: c.label, tot, segs: segs.filter((x) => x.v > 0).map((x) => ({ ...x, p: tot > 0 ? (x.v / tot) * 100 : 0 })) };
     });
-    const legend = [...lead.map((r, k) => ({ name: r.name, c: COL[k] })), ...(C.rows.length > 6 ? [{ name: 'Остальное', c: COL[6] }] : [])];
+    const legend = [...lead.map((r, k) => ({ name: r.name, c: COL[k] })), ...(C.rows.length > 6 ? [{ name: _t('Остальное'), c: COL[6] }] : [])];
     return { cols, legend };
   });
   const span = $derived(`${C?.from.split('-').reverse().join('.').slice(0, 5) ?? ''} – ${C?.to.split('-').reverse().join('.') ?? ''}`);
@@ -98,69 +99,69 @@
 
 <div class="kc lux">
   <div class="kr">
-    <div class="fd"><span>Что считаем</span><div class="sg">{#each WHATS as [k, t] (k)}<button class:on={cfg.what === k} onclick={() => { cfg.what = k; cfg.f.cats = []; }}>{t}</button>{/each}</div></div>
+    <div class="fd"><span>{_t('Что считаем')}</span><div class="sg">{#each WHATS as [k, t] (k)}<button class:on={cfg.what === k} onclick={() => { cfg.what = k; cfg.f.cats = []; }}>{t}</button>{/each}</div></div>
     <i class="sep"></i>
-    <div class="fd"><span>Строки</span>
+    <div class="fd"><span>{_t('Строки')}</span>
       <div class="lv">
-        <label class="pill"><select value={cfg.rows[0]} onchange={(e) => setDim(0, e.currentTarget.value)} aria-label="Первый уровень">{#each DIMS as [k, t] (k)}<option value={k}>{t}</option>{/each}</select><i>▾</i></label>
+        <label class="pill"><select value={cfg.rows[0]} onchange={(e) => setDim(0, e.currentTarget.value)} aria-label={_t('Первый уровень')}>{#each DIMS as [k, t] (k)}<option value={k}>{t}</option>{/each}</select><i>▾</i></label>
         {#if two}
           <span class="arw">›</span>
-          <label class="pill"><select value={cfg.rows[1]} onchange={(e) => setDim(1, e.currentTarget.value)} aria-label="Второй уровень">{#each DIMS.filter(([k]) => k !== cfg.rows[0]) as [k, t] (k)}<option value={k}>{t}</option>{/each}<option value="">— убрать уровень</option></select><i>▾</i></label>
+          <label class="pill"><select value={cfg.rows[1]} onchange={(e) => setDim(1, e.currentTarget.value)} aria-label={_t('Второй уровень')}>{#each DIMS.filter(([k]) => k !== cfg.rows[0]) as [k, t] (k)}<option value={k}>{t}</option>{/each}<option value="">— {_t('убрать уровень')}</option></select><i>▾</i></label>
         {:else}
-          <button class="pill dash" onclick={addLevel}>+ уровень</button>
+          <button class="pill dash" onclick={addLevel}>+ {_t('уровень')}</button>
         {/if}
       </div>
     </div>
     <i class="sep"></i>
-    <div class="fd"><span>Столбцы</span><div class="sg">{#each COLS as [k, t] (k)}<button class:on={cfg.cols === k} onclick={() => (cfg.cols = k)}>{t}</button>{/each}</div></div>
+    <div class="fd"><span>{_t('Столбцы')}</span><div class="sg">{#each COLS as [k, t] (k)}<button class:on={cfg.cols === k} onclick={() => (cfg.cols = k)}>{t}</button>{/each}</div></div>
   </div>
   <div class="kr">
-    <div class="fd"><span>Значение</span><div class="sg">{#each VALS as [k, t] (k)}<button class:on={cfg.val === k} onclick={() => (cfg.val = k)}>{t}</button>{/each}</div></div>
+    <div class="fd"><span>{_t('Значение')}</span><div class="sg">{#each VALS as [k, t] (k)}<button class:on={cfg.val === k} onclick={() => (cfg.val = k)}>{t}</button>{/each}</div></div>
     <i class="sep"></i>
-    <div class="fd"><span>Порядок</span><div class="sg"><button class:on={cfg.sort === 'sum'} onclick={() => (cfg.sort = 'sum')}>По сумме</button><button class:on={cfg.sort === 'az'} onclick={() => (cfg.sort = 'az')}>А–Я</button></div></div>
+    <div class="fd"><span>{_t('Порядок')}</span><div class="sg"><button class:on={cfg.sort === 'sum'} onclick={() => (cfg.sort = 'sum')}>{_t('По сумме')}</button><button class:on={cfg.sort === 'az'} onclick={() => (cfg.sort = 'az')}>{_t('А–Я')}</button></div></div>
     <i class="sep"></i>
-    <div class="fd"><span>Итоги</span><div class="sg">{#each TOTALS as [k, t] (k)}<button class:on={cfg.totals === k} onclick={() => (cfg.totals = k)}>{t}</button>{/each}</div></div>
+    <div class="fd"><span>{_t('Итоги')}</span><div class="sg">{#each TOTALS as [k, t] (k)}<button class:on={cfg.totals === k} onclick={() => (cfg.totals = k)}>{t}</button>{/each}</div></div>
   </div>
-  <div class="fd"><span>Фильтры</span>
+  <div class="fd"><span>{_t('Фильтры')}</span>
     <div class="fl">
       {#each chips as c (c.k)}
-        <span class="chip" class:act={edit === c.k}><button class="cv" onclick={() => openEdit(c.k)}>{c.l}: <b>{c.v}</b></button><button class="x" aria-label="Убрать фильтр" onclick={() => clear(c.k)}>✕</button></span>
+        <span class="chip" class:act={edit === c.k}><button class="cv" onclick={() => openEdit(c.k)}>{c.l}: <b>{c.v}</b></button><button class="x" aria-label={_t('Убрать фильтр')} onclick={() => clear(c.k)}>✕</button></span>
       {/each}
       {#each FT.filter(([k]) => !chips.some((c) => c.k === k)) as [k, t] (k)}
         <button class="chip ad" class:act={edit === k} onclick={() => openEdit(k)}>+ {t}</button>
       {/each}
-      {#if chips.length}<button class="clr" onclick={() => { for (const c of chips) clear(c.k); }}>Сбросить все</button>{/if}
+      {#if chips.length}<button class="clr" onclick={() => { for (const c of chips) clear(c.k); }}>{_t('Сбросить все')}</button>{/if}
     </div>
   </div>
   {#if edit}
     <div class="ed">
       {#if edit === 'cats' || edit === 'accs'}
         {@const list = edit === 'cats' ? catsList : accsList}
-        <div class="eh"><input class="inp" placeholder="Найти…" bind:value={q} /><button class="lk" onclick={() => (cfg.f[edit] = [])}>Снять все</button><button class="done" onclick={() => (edit = '')}>Готово</button></div>
+        <div class="eh"><input class="inp" placeholder={_t('Найти…')} bind:value={q} /><button class="lk" onclick={() => (cfg.f[edit] = [])}>{_t('Снять все')}</button><button class="done" onclick={() => (edit = '')}>{_t('Готово')}</button></div>
         <div class="cbx">
           {#each list.filter((x) => !q || x.name.toLowerCase().includes(q.toLowerCase())) as x (x.id)}
             <label class="ck"><input type="checkbox" checked={cfg.f[edit].includes(x.id)} onchange={() => flip(edit, x.id)} /><span>{x.name}</span></label>
           {/each}
         </div>
       {:else if edit === 'shop'}
-        <div class="eh"><input class="inp wide" placeholder="Название магазина или слово из комментария" bind:value={cfg.f.shop} /><button class="done" onclick={() => (edit = '')}>Готово</button></div>
+        <div class="eh"><input class="inp wide" placeholder={_t('Название магазина или слово из комментария')} bind:value={cfg.f.shop} /><button class="done" onclick={() => (edit = '')}>{_t('Готово')}</button></div>
       {:else if edit === 'sum'}
-        <div class="eh"><span class="lb">от</span><input class="inp num" type="number" min="0" placeholder="0" bind:value={cfg.f.min} /><span class="lb">до</span><input class="inp num" type="number" min="0" placeholder="∞" bind:value={cfg.f.max} /><span class="lb">₴ за операцию</span><button class="done" onclick={() => (edit = '')}>Готово</button></div>
+        <div class="eh"><span class="lb">{_t('от')}</span><input class="inp num" type="number" min="0" placeholder="0" bind:value={cfg.f.min} /><span class="lb">{_t('до')}</span><input class="inp num" type="number" min="0" placeholder="∞" bind:value={cfg.f.max} /><span class="lb">₴ {_t('за операцию')}</span><button class="done" onclick={() => (edit = '')}>{_t('Готово')}</button></div>
       {:else if edit === 'mand'}
-        <div class="eh"><div class="sg"><button class:on={!cfg.f.mand} onclick={() => (cfg.f.mand = '')}>Все</button><button class:on={cfg.f.mand === 'm'} onclick={() => (cfg.f.mand = 'm')}>Обязательные</button><button class:on={cfg.f.mand === 'o'} onclick={() => (cfg.f.mand = 'o')}>Необязательные</button></div><button class="done" onclick={() => (edit = '')}>Готово</button></div>
+        <div class="eh"><div class="sg"><button class:on={!cfg.f.mand} onclick={() => (cfg.f.mand = '')}>{_t('Все')}</button><button class:on={cfg.f.mand === 'm'} onclick={() => (cfg.f.mand = 'm')}>{_t('Обязательные')}</button><button class:on={cfg.f.mand === 'o'} onclick={() => (cfg.f.mand = 'o')}>{_t('Необязательные')}</button></div><button class="done" onclick={() => (edit = '')}>{_t('Готово')}</button></div>
       {/if}
     </div>
   {/if}
   <div class="ps">
-    <span>Мои отчёты</span>
+    <span>{_t('Мои отчёты')}</span>
     {#each [...BUILT, ...mine] as p (p.name)}
-      <span class="pr" class:on={same(p.cfg, cfg)}><button onclick={() => usePreset(p)}>{p.name}</button>{#if mine.includes(p)}<button class="x" aria-label="Удалить отчёт" onclick={() => drop(p.name)}>✕</button>{/if}</span>
+      <span class="pr" class:on={same(p.cfg, cfg)}><button onclick={() => usePreset(p)}>{p.name}</button>{#if mine.includes(p)}<button class="x" aria-label={_t('Удалить отчёт')} onclick={() => drop(p.name)}>✕</button>{/if}</span>
     {/each}
     {#if naming !== null}
       <!-- svelte-ignore a11y_autofocus -->
-      <span class="pr sv"><input class="pn" placeholder="Название отчёта" bind:value={naming} autofocus onkeydown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') naming = null; }} /><button onclick={save}>Сохранить</button></span>
+      <span class="pr sv"><input class="pn" placeholder={_t('Название отчёта')} bind:value={naming} autofocus onkeydown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') naming = null; }} /><button onclick={save}>{_t('Сохранить')}</button></span>
     {:else}
-      <button class="pr sv" onclick={() => (naming = '')}>★ Сохранить текущий</button>
+      <button class="pr sv" onclick={() => (naming = '')}>★ {_t('Сохранить текущий')}</button>
     {/if}
   </div>
 </div>
@@ -169,20 +170,20 @@
   <div class="tb">
     <div class="tbar">
       <h2>{title}</h2>
-      <span class="hint">{two ? '▸ раскрыть · ' : ''}клик по сумме — операции</span>
-      <label class="hc"><input type="checkbox" bind:checked={cfg.heat} /> Тепловая карта</label>
-      {#if two}<button class="bt" onclick={() => (opened = allOpen ? new Set() : new Set(C.rows.map((r) => r.key)))}>{allOpen ? 'Свернуть всё' : 'Раскрыть всё'}</button>{/if}
+      <span class="hint">{two ? _t('▸ раскрыть · ') : ''}{_t('клик по сумме — операции')}</span>
+      <label class="hc"><input type="checkbox" bind:checked={cfg.heat} /> {_t('Тепловая карта')}</label>
+      {#if two}<button class="bt" onclick={() => (opened = allOpen ? new Set() : new Set(C.rows.map((r) => r.key)))}>{allOpen ? _t('Свернуть всё') : _t('Раскрыть всё')}</button>{/if}
     </div>
     <div class="pt th" style:--n={colsN} class:nt={!showTot} class:ns={!showShare} class:one={cfg.cols === 'none'}>
-      <span>{cfg.rows.map((d) => nm(DIMS, d)).join(' › ')}</span>{#each C.cols as c (c.key)}<span>{c.label}</span>{/each}{#if showTot}<span>Итого</span>{/if}{#if showShare}<span>Доля</span>{/if}
+      <span>{cfg.rows.map((d) => nm(DIMS, d)).join(' › ')}</span>{#each C.cols as c (c.key)}<span>{c.label}</span>{/each}{#if showTot}<span>{_t('Итого')}</span>{/if}{#if showShare}<span>{_t('Доля')}</span>{/if}
     </div>
     {#each C.rows as e (e.key)}
       {@const op = two && opened.has(e.key)}
       <div class="pt l1" class:op class:two style:--n={colsN} class:nt={!showTot} class:ns={!showShare} class:one={cfg.cols === 'none'}>
         <span class="nm">
-          {#if two}<button class="tg" aria-label={op ? 'Свернуть' : 'Раскрыть'} onclick={() => toggle(e.key)}>{op ? '▾' : '▸'}</button>{/if}
+          {#if two}<button class="tg" aria-label={op ? _t('Свернуть') : _t('Раскрыть')} onclick={() => toggle(e.key)}>{op ? '▾' : '▸'}</button>{/if}
           {@render av(e, two ? 26 : 24)}
-          <button class="nb" title="Все операции: {e.name}" onclick={() => open(`${e.name} · ${span}`, e.total.ops)}>{e.name}{#if two}<small>· {kidsLabel(e)}</small>{:else}<small>· {e.total.n} оп.</small>{/if}</button>
+          <button class="nb" title={_t('Все операции: {a}', { a: e.name })} onclick={() => open(`${e.name} · ${span}`, e.total.ops)}>{e.name}{#if two}<small>· {kidsLabel(e)}</small>{:else}<small>· {e.total.n} {_t('оп.')}</small>{/if}</button>
         </span>
         {#each e.cells as c, i (i)}<span><button class="cl" style:background={heatBg(c.v)} class:neg={cfg.what === 'all' && c.v < 0} disabled={!c.n} onclick={() => open(cellTitle(e, i), c.ops)}>{show(c.v)}</button></span>{/each}
         {#if showTot}<span><button class="tl" disabled={!e.total.n} onclick={() => open(`${e.name} · ${span}`, e.total.ops)}>{show(e.total.v)}</button></span>{/if}
@@ -191,7 +192,7 @@
       {#if op}
         {#each e.kids as k (k.key)}
           <div class="pt l2" style:--n={colsN} class:nt={!showTot} class:ns={!showShare} class:one={cfg.cols === 'none'}>
-            <span class="nm">{@render av(k, 22)}<button class="nb" title="Все операции: {k.name}" onclick={() => open(`${e.name} › ${k.name} · ${span}`, k.total.ops)}>{k.name}<small>· {k.total.n} оп.</small></button></span>
+            <span class="nm">{@render av(k, 22)}<button class="nb" title={_t('Все операции: {a}', { a: k.name })} onclick={() => open(`${e.name} › ${k.name} · ${span}`, k.total.ops)}>{k.name}<small>· {k.total.n} {_t('оп.')}</small></button></span>
             {#each k.cells as c, i (i)}<span><button class="cl" class:neg={cfg.what === 'all' && c.v < 0} disabled={!c.n} onclick={() => open(`${e.name} › ${cellTitle(k, i)}`, c.ops)}>{show(c.v)}</button></span>{/each}
             {#if showTot}<span><button class="tl" disabled={!k.total.n} onclick={() => open(`${e.name} › ${k.name} · ${span}`, k.total.ops)}>{show(k.total.v)}</button></span>{/if}
             {#if showShare}<span class="mu">{k.share}%</span>{/if}
@@ -199,17 +200,17 @@
         {/each}
       {/if}
     {:else}
-      <p class="msg">По этим настройкам операций нет. Попробуйте убрать фильтр или выбрать другой период.</p>
+      <p class="msg">{_t('По этим настройкам операций нет. Попробуйте убрать фильтр или выбрать другой период.')}</p>
     {/each}
     {#if C.rows.length && cfg.totals === 'both'}
       <div class="pt tot" style:--n={colsN} class:nt={!showTot} class:ns={!showShare} class:one={cfg.cols === 'none'}>
-        <span>Итого</span>{#each C.totals as c, i (i)}<span><button disabled={!c.n} onclick={() => open(`Итого · ${cfg.cols === 'none' ? span : C.cols[i].label}`, c.ops)}>{show(c.v)}</button></span>{/each}{#if showTot}<b>{show(C.grand.v)}</b>{/if}{#if showShare}<span>100%</span>{/if}
+        <span>{_t('Итого')}</span>{#each C.totals as c, i (i)}<span><button disabled={!c.n} onclick={() => open(_t('Итого · {a}', { a: cfg.cols === 'none' ? span : C.cols[i].label }), c.ops)}>{show(c.v)}</button></span>{/each}{#if showTot}<b>{show(C.grand.v)}</b>{/if}{#if showShare}<span>100%</span>{/if}
       </div>
     {/if}
   </div>
   {#if stack}
     <div class="kc lux">
-      <div class="tbar in"><h2>Структура по столбцам</h2><span class="hint">каждый столбец = 100%</span></div>
+      <div class="tbar in"><h2>{_t('Структура по столбцам')}</h2><span class="hint">{_t('каждый столбец = 100')}%</span></div>
       <div class="stk" style:--n={stack.cols.length}>
         {#each stack.cols as m, j (j)}
           <div class="sc"><div class="st">{#each m.segs as s (s.name)}<i style:height="{s.p}%" style:background={s.c} title="{s.name}: {fmt(s.v, 0)} ₴"></i>{/each}</div><span>{m.label}</span><small>{fmt(m.tot, 0)}</small></div>

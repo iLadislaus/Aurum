@@ -1,4 +1,5 @@
 <script>
+  import { _t, MONTHS_CAP } from './i18n.js';
   // Период «Операций»: переключатель Месяц · Год · Все · Период и название периода.
   // Тап по названию открывает список месяцев (или лет) с числом операций.
   import { onMount } from 'svelte';
@@ -8,7 +9,7 @@
   import { loadOpsMonths } from './data.js';
   import { per, cal, customLabel } from './opsfilter.svelte.js';
 
-  const FULL = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const FULL = MONTHS_CAP;
   const cy = new Date().getFullYear(), cm = new Date().getMonth();
 
   let open = $state(false);
@@ -27,7 +28,7 @@
   });
 
   const idx = $derived(per.mode === 'month' ? 0 : per.mode === 'year' ? 1 : per.mode === 'all' ? 2 : 3);
-  const label = $derived(per.mode === 'month' ? `${FULL[per.m]} ${per.y}` : per.mode === 'year' ? `${per.yr} год` : per.mode === 'custom' ? customLabel() : '');
+  const label = $derived(per.mode === 'month' ? `${FULL[per.m]} ${per.y}` : per.mode === 'year' ? _t('{a} год', { a: per.yr }) : per.mode === 'custom' ? customLabel() : '');
 
   function setMode(k) {
     open = false;
@@ -44,10 +45,10 @@
 <div class="perbar">
   <div class="seg" style:--k={idx}>
     <i></i>
-    <button class:on={idx === 0} onclick={() => setMode('month')}>Месяц</button>
-    <button class:on={idx === 1} onclick={() => setMode('year')}>Год</button>
-    <button class:on={idx === 2} onclick={() => setMode('all')}>Все</button>
-    <button class:on={idx === 3} onclick={() => setMode('custom')}>Период</button>
+    <button class:on={idx === 0} onclick={() => setMode('month')}>{_t('Месяц')}</button>
+    <button class:on={idx === 1} onclick={() => setMode('year')}>{_t('Год')}</button>
+    <button class:on={idx === 2} onclick={() => setMode('all')}>{_t('Все')}</button>
+    <button class:on={idx === 3} onclick={() => setMode('custom')}>{_t('Период')}</button>
   </div>
   {#if per.mode !== 'all'}
     <button class="lb" onclick={tapLabel}>{label}{#if per.mode !== 'custom'}<span class="cv" class:up={open}><Icon name="chevron" size={13} /></span>{/if}</button>

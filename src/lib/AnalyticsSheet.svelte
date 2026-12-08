@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   import { untrack } from 'svelte';
   import Sheet from './Sheet.svelte';
   import Icon from './Icon.svelte';
@@ -12,8 +13,8 @@
   import { oc, openOp } from './opcard.svelte.js';
   import { fmt, cash } from './format.js';
 
-  const KINDS = [['m', 'Месяц'], ['q', 'Квартал'], ['y', 'Год'], ['r', 'Свой']];
-  const TABS = ['Сводка', 'Расходы', 'Доходы', 'Динамика', 'План и факт', 'Счета'];
+  const KINDS = [['m', _t('Месяц')], ['q', _t('Квартал')], ['y', _t('Год')], ['r', _t('Свой')]];
+  const TABS = [_t('Сводка'), _t('Расходы'), _t('Доходы'), _t('Динамика'), _t('План и факт'), _t('Счета')];
   const COL = ['#E3B85C', '#F7DC9A', '#A87C2D', '#FF8A65', '#4FCF8A', '#8E8E93'];
   const OPS_KEY = 'rep.ops';
   const today = dayKey(new Date());
@@ -23,12 +24,12 @@
   let kind = $state('m'), tab = $state(0), pick = $state({ m: nowYm, q: 0, y: 0 });
   let from = $state(today.slice(0, 8) + '01'), to = $state(today);
   let openCat = $state(null), help = $state(false), savOpen = $state(false), xl = $state('');
-  const CUR = { USD: 'доллары', EUR: 'евро' };
+  const CUR = { USD: _t('доллары'), EUR: _t('евро') };
 
   async function load() {
     err = '';
     try { raw = await loadReportData(); }
-    catch (e) { if (!raw) err = e.message || 'Не удалось загрузить'; }
+    catch (e) { if (!raw) err = e.message || _t('Не удалось загрузить'); }
   }
   // при каждом открытии: выбранный на «Бюджете» месяц и свежие данные
   $effect(() => {
@@ -52,8 +53,8 @@
     const list = [];
     if (kind === 'm') for (let v = nowYm; v >= firstYm; v--) list.push([v, `${FULL[v % 12]} ${Math.floor(v / 12)}`]);
     const q = (ym) => Math.floor(ym / 12) * 4 + Math.floor((ym % 12) / 3);
-    if (kind === 'q') for (let v = q(nowYm); v >= q(firstYm); v--) list.push([v, `${(v % 4) + 1} квартал ${Math.floor(v / 4)}`]);
-    if (kind === 'y') for (let v = Math.floor(nowYm / 12); v >= Math.floor(firstYm / 12); v--) list.push([v, `${v} год`]);
+    if (kind === 'q') for (let v = q(nowYm); v >= q(firstYm); v--) list.push([v, _t('{a} квартал {b}', { a: (v % 4) + 1, b: Math.floor(v / 4) })]);
+    if (kind === 'y') for (let v = Math.floor(nowYm / 12); v >= Math.floor(firstYm / 12); v--) list.push([v, _t('{a} год', { a: v })]);
     return list;
   });
   const period = $derived(periodOf(kind, pick[kind], from || today, to || today));
@@ -67,7 +68,7 @@
     if (!r?.cats.length || r.exp <= 0) return [];
     const l = r.cats.slice(0, 5).map((c) => ({ name: c.name, value: c.value }));
     const rest = r.cats.slice(5).reduce((s, c) => s + c.value, 0);
-    if (rest > 0) l.push({ name: 'Остальное', value: rest });
+    if (rest > 0) l.push({ name: _t('Остальное'), value: rest });
     const sum = l.reduce((s, x) => s + x.value, 0);
     let o = 0;
     return l.map((x, i) => { const p = (x.value / sum) * 100; const a = { ...x, p, o, c: COL[i] }; o += p; return a; });
@@ -114,21 +115,21 @@
 {/snippet}
 {#snippet opRow(o)}
   <button class="op" onclick={() => showOp(o)}>
-    <span class="d">{opDate(o)}</span><span class="n">{o.note || o.cat}{#if o.returned}<small>возвращено {cash(o.returned, 0)}</small>{/if}</span><b>{cash(-o.part, 0)}</b>
+    <span class="d">{opDate(o)}</span><span class="n">{o.note || o.cat}{#if o.returned}<small>{_t('возвращено')} {cash(o.returned, 0)}</small>{/if}</span><b>{cash(-o.part, 0)}</b>
   </button>
 {/snippet}
 
-<Sheet open={an.open} onclose={closeAnalytics} title="Аналитика" sub={period.label} z={50}>
+<Sheet open={an.open} onclose={closeAnalytics} title={_t('Аналитика')} sub={period.label} z={50}>
   <div class="wrap">
     <div class="seg" style:--p={KINDS.findIndex((k) => k[0] === kind)}><i></i>
       {#each KINDS as [k, t]}<button class:on={kind === k} onclick={() => { kind = k; openCat = null; }}>{t}</button>{/each}
     </div>
     <div class="when">
       {#if kind === 'r'}
-        <input type="date" bind:value={from} max={today} aria-label="С даты" /><span>—</span><input type="date" bind:value={to} max={today} aria-label="По дату" />
+        <input type="date" bind:value={from} max={today} aria-label={_t('С даты')} /><span>—</span><input type="date" bind:value={to} max={today} aria-label={_t('По дату')} />
       {:else}
         <label><span>{period.label}</span><Icon name="chevron" size={13} />
-          <select value={pick[kind]} onchange={(e) => { pick[kind] = Number(e.currentTarget.value); openCat = null; }} aria-label="Выбрать период">
+          <select value={pick[kind]} onchange={(e) => { pick[kind] = Number(e.currentTarget.value); openCat = null; }} aria-label={_t('Выбрать период')}>
             {#each choices as [v, t]}<option value={v}>{t}</option>{/each}
           </select>
         </label>
@@ -137,27 +138,27 @@
     <div class="tabs">{#each TABS as t, i}<button class:on={tab === i} onclick={() => (tab = i)}>{t}</button>{/each}</div>
 
     {#if !r}
-      <p class="msg">{err || 'Считаю…'}</p>
-      {#if err}<button class="again" onclick={load}>Повторить</button>{/if}
+      <p class="msg">{err || _t('Считаю…')}</p>
+      {#if err}<button class="again" onclick={load}>{_t('Повторить')}</button>{/if}
     {:else}
       {#key tab + period.label}
         <div class="body">
           {#if tab === 0}
             <div class="card hero">
-              <small>Остаток за период</small>
+              <small>{_t('Остаток за период')}</small>
               <div class="big" class:neg={r.saldo < 0}>{signed(r.saldo)}</div>
-              {@render line('Доходы', money(r.inc), 'pos')}
-              {@render line('Расходы', money(r.exp), 'neg')}
-              {#if r.rate != null}{@render line('Откладываешь', r.rate + '%')}{/if}
-              {#if r.paid}{@render line('Погашено долгов', money(r.paid))}{/if}
-              {#if r.taken}{@render line('Взято в долг', money(r.taken))}{/if}
-              {#if r.expChange != null}<small>Расходы {r.expChange === 0 ? 'как' : `на ${Math.abs(r.expChange)}% ${r.expChange > 0 ? 'выше' : 'ниже'}, чем`} {r.prevLabel}</small>{:else}<small>Сравнить не с чем: учёт ведётся с {ruDate(r.first)}</small>{/if}
+              {@render line(_t('Доходы'), money(r.inc), 'pos')}
+              {@render line(_t('Расходы'), money(r.exp), 'neg')}
+              {#if r.rate != null}{@render line(_t('Откладываешь'), r.rate + '%')}{/if}
+              {#if r.paid}{@render line(_t('Погашено долгов'), money(r.paid))}{/if}
+              {#if r.taken}{@render line(_t('Взято в долг'), money(r.taken))}{/if}
+              {#if r.expChange != null}<small>{_t('Расходы')} {r.expChange === 0 ? _t('как') : _t('на {a}% {b}, чем', { a: Math.abs(r.expChange), b: r.expChange > 0 ? _t('выше') : _t('ниже') })} {r.prevLabel}</small>{:else}<small>{_t('Сравнить не с чем: учёт ведётся с')} {ruDate(r.first)}</small>{/if}
             </div>
             {#if r.savings}
               {@const s = r.savings}
               <div class="card sav">
                 <button class="sv" onclick={() => (savOpen = !savOpen)} aria-expanded={savOpen}>
-                  <span class="ln mid"><span class="lbl"><Icon name="lock" size={16} />Сбережения в валюте</span><span class="ar" class:up={savOpen}><Icon name="chevron" size={14} /></span></span>
+                  <span class="ln mid"><span class="lbl"><Icon name="lock" size={16} />{_t('Сбережения в валюте')}</span><span class="ar" class:up={savOpen}><Icon name="chevron" size={14} /></span></span>
                   <span class="ln mid sum">
                     {#if s.uah != null}<strong>≈ {money(s.uah)}</strong>{/if}
                     <span class="chips">{#each s.byCurrency as c}<em>{cash(c.balance, 0, c.currency)}</em>{/each}</span>
@@ -165,21 +166,21 @@
                 </button>
                 <div class="more" class:o={savOpen} inert={!savOpen}><div>
                   {#each s.list as a}
-                    <div class="ln acc"><span>{a.name}<small>{CUR[a.currency] ?? a.currency}</small></span><b>{cash(a.balance, 0, a.currency)}<small>{a.uah != null ? '≈ ' + money(a.uah) : 'нет курса'}</small></b></div>
+                    <div class="ln acc"><span>{a.name}<small>{CUR[a.currency] ?? a.currency}</small></span><b>{cash(a.balance, 0, a.currency)}<small>{a.uah != null ? '≈ ' + money(a.uah) : _t('нет курса')}</small></b></div>
                   {/each}
-                  <p>По курсу Monobank на сегодня. В доходы и расходы не входит</p>
+                  <p>{_t('По курсу Monobank на сегодня. В доходы и расходы не входит')}</p>
                 </div></div>
               </div>
               {#if s.all != null}
                 <div class="card all">
                   <div class="info">
-                    <small>Всего с валютой</small>
+                    <small>{_t('Всего с валютой')}</small>
                     <strong>≈ {money(s.all)}</strong>
-                    <span><i></i>Валюта <b>{money(s.uah)}</b></span>
-                    <span><i class="uah"></i>Гривна <b>{money(r.accounts.homeTotal)}</b></span>
+                    <span><i></i>{_t('Валюта')} <b>{money(s.uah)}</b></span>
+                    <span><i class="uah"></i>{_t('Гривна')} <b>{money(r.accounts.homeTotal)}</b></span>
                   </div>
                   {#if s.share != null}
-                    <svg viewBox="0 0 36 36" role="img" aria-label="Валюта {s.share}%">
+                    <svg viewBox="0 0 36 36" role="img" aria-label={_t('Валюта {a}%', { a: s.share })}>
                       <circle class="base" cx="18" cy="18" r="15" />
                       {#if s.share}<circle class="arc" cx="18" cy="18" r="15" pathLength="100" style="--d:{s.share}" transform="rotate(-90 18 18)" />{/if}
                       <text x="18" y="20.7">{s.share}%</text>
@@ -190,54 +191,54 @@
             {/if}
             {#if r.health.score != null}
               <div class="card">
-                <button class="h tap" onclick={() => (help = !help)}><span>Финансовое здоровье</span><b class="gold">{r.health.score} из 100</b></button>
+                <button class="h tap" onclick={() => (help = !help)}><span>{_t('Финансовое здоровье')}</span><b class="gold">{r.health.score} {_t('из 100')}</b></button>
                 {#each r.health.parts as p, i}
                   {@render meter(p.name, p.text, share(p.got, p.max), i, p.got / p.max >= 0.6 ? 'good' : p.got / p.max >= 0.3 ? '' : 'bad')}
-                  {#if help}<small class="rule">{p.got} из {p.max}: {p.rule}</small>{/if}
+                  {#if help}<small class="rule">{p.got} {_t('из')} {p.max}: {p.rule}</small>{/if}
                 {/each}
-                <small>{help ? 'Запас и долги считаются по сегодняшним остаткам' : 'Нажми на заголовок, чтобы увидеть, как считается'}</small>
+                <small>{help ? _t('Запас и долги считаются по сегодняшним остаткам') : _t('Нажми на заголовок, чтобы увидеть, как считается')}</small>
               </div>
             {/if}
             {#if r.forecast}
               <div class="card">
-                <div class="h">Прогноз до конца периода</div>
-                {@render line('Расходы составят', '≈ ' + money(r.forecast.total))}
-                {@render line('Останется', '≈ ' + signed(r.forecast.rest), r.forecast.rest >= 0 ? 'pos' : 'neg')}
-                {#if r.forecast.perDay != null}{@render line('Можно тратить в день', money(r.forecast.perDay), 'gold')}{/if}
-                <small>По обычным тратам {money(r.forecast.usual)} в день и уже полученным доходам</small>
+                <div class="h">{_t('Прогноз до конца периода')}</div>
+                {@render line(_t('Расходы составят'), '≈ ' + money(r.forecast.total))}
+                {@render line(_t('Останется'), '≈ ' + signed(r.forecast.rest), r.forecast.rest >= 0 ? 'pos' : 'neg')}
+                {#if r.forecast.perDay != null}{@render line(_t('Можно тратить в день'), money(r.forecast.perDay), 'gold')}{/if}
+                <small>{_t('По обычным тратам')} {money(r.forecast.usual)} {_t('в день и уже полученным доходам')}</small>
               </div>
             {/if}
             {#if r.notes.length}
               <div class="card">
-                <div class="h">Выводы</div>
+                <div class="h">{_t('Выводы')}</div>
                 {#each r.notes as n}<div class="note"><i class={n.tone}></i><span>{n.text}</span></div>{/each}
               </div>
             {/if}
             {#if r.upcoming.length}
               <div class="card">
-                <div class="h">Платежи на 30 дней</div>
+                <div class="h">{_t('Платежи на 30 дней')}</div>
                 {#each r.upcoming as p}{@render line(`${ruDate(p.date).slice(0, 5)} · ${p.name}`, money(p.amount))}{/each}
               </div>
             {/if}
           {:else if tab === 1}
-            {#if !r.cats.length}<p class="msg">Расходов за период нет</p>{:else}
+            {#if !r.cats.length}<p class="msg">{_t('Расходов за период нет')}</p>{:else}
               <div class="card">
-                <div class="h">Куда уходят деньги</div>
+                <div class="h">{_t('Куда уходят деньги')}</div>
                 <svg class="donut" viewBox="0 0 42 42">
                   {#each ring as a, i}<circle cx="21" cy="21" r="15.9155" pathLength="100" stroke={a.c} style="--d:{Math.max(0.1, a.p - 0.6)};--i:{i};stroke-dashoffset:{25 - a.o}" />{/each}
-                  <text x="21" y="21" class="t1">{money(r.exp)}</text><text x="21" y="26" class="t2">расходы</text>
+                  <text x="21" y="21" class="t1">{money(r.exp)}</text><text x="21" y="26" class="t2">{_t('расходы')}</text>
                 </svg>
                 <div class="lg">{#each ring as a}<span><i style="background:{a.c}"></i>{a.name}<b>{Math.round(a.p)}%</b></span>{/each}</div>
               </div>
               <div class="card">
-                <div class="h">Все категории</div>
-                {#if r.prevLabel}<small class="rule">Стрелки показывают изменение: сравнение {r.prevLabel.replace(/^за /, 'с тратами за ')}</small>{/if}
+                <div class="h">{_t('Все категории')}</div>
+                {#if r.prevLabel}<small class="rule">{_t('Стрелки показывают изменение: сравнение')} {r.prevLabel.replace(/^за /, _t('с тратами за '))}</small>{/if}
                 {#each r.cats as c (c.id)}
                   <button class="cat" onclick={() => (openCat = openCat === c.id ? null : c.id)} aria-expanded={openCat === c.id}>
                     <OpAvatar icon={c.icon} size={30} />
                     <span class="m"><span class="ln"><span>{c.name}</span><b>{money(c.value)}</b></span>
                       <span class="b"><i style="--w:{share(c.value, r.cats[0].value)}%"></i></span>
-                      <small>{c.share}% · {c.ops.length} оп.{#if c.change != null} · <em class={c.change > 0 ? 'neg' : 'pos'}>{c.change > 0 ? '▲' : '▼'} {Math.abs(c.change)}%</em>{/if}</small>
+                      <small>{c.share}% · {c.ops.length} {_t('оп.')}{#if c.change != null} · <em class={c.change > 0 ? 'neg' : 'pos'}>{c.change > 0 ? '▲' : '▼'} {Math.abs(c.change)}%</em>{/if}</small>
                     </span>
                   </button>
                   {#if openCat === c.id}<div class="ops">{#each c.ops as o (o.id)}{@render opRow(o)}{/each}</div>{/if}
@@ -245,88 +246,88 @@
               </div>
               {#if r.merchants.length}
                 <div class="card">
-                  <div class="h">Топ магазинов</div>
+                  <div class="h">{_t('Топ магазинов')}</div>
                   {#each r.merchants as m, i}{@render meter(`${m.name} · ${m.count}`, money(m.value), share(m.value, r.merchants[0].value), i, '')}{/each}
                 </div>
               {/if}
               <div class="card">
-                <div class="h">Характер трат</div>
-                {@render meter('Обязательные', money(r.mand), share(r.mand, r.mand + r.opt), 0, '')}
-                {@render meter('Необязательные', money(r.opt), share(r.opt, r.mand + r.opt), 1, 'warm')}
+                <div class="h">{_t('Характер трат')}</div>
+                {@render meter(_t('Обязательные'), money(r.mand), share(r.mand, r.mand + r.opt), 0, '')}
+                {@render meter(_t('Необязательные'), money(r.opt), share(r.opt, r.mand + r.opt), 1, 'warm')}
               </div>
               <div class="card">
-                <div class="h">Самые крупные траты</div>
+                <div class="h">{_t('Самые крупные траты')}</div>
                 {#each r.big as o (o.id)}{@render opRow(o)}{/each}
               </div>
             {/if}
           {:else if tab === 2}
             <div class="card">
-              <div class="h">Источники</div>
-              {#each r.sources as s, i}{@render meter(s.name, money(s.value), share(s.value, r.inc), i, 'good')}{:else}<p class="msg">Доходов за период нет</p>{/each}
+              <div class="h">{_t('Источники')}</div>
+              {#each r.sources as s, i}{@render meter(s.name, money(s.value), share(s.value, r.inc), i, 'good')}{:else}<p class="msg">{_t('Доходов за период нет')}</p>{/each}
             </div>
             {#if r.incCats.length}
               <div class="card">
-                <div class="h">По категориям</div>
+                <div class="h">{_t('По категориям')}</div>
                 {#each r.incCats as c}{@render line(`${c.name} · ${c.share}%`, money(c.value))}{/each}
               </div>
             {/if}
             <div class="card">
-              <div class="h">Доход по месяцам</div>
+              <div class="h">{_t('Доход по месяцам')}</div>
               <ReportBars items={r.months.map((m) => ({ label: m.label, a: m.inc }))} colors={['#4FCF8A']} />
             </div>
           {:else if tab === 3}
             <div class="card">
-              <div class="h">Доходы и расходы</div>
-              <ReportBars items={r.months.map((m) => ({ label: m.label, a: m.inc, b: m.exp }))} colors={['#4FCF8A', '#D9A93F']} names={['Доходы', 'Расходы']} />
+              <div class="h">{_t('Доходы и расходы')}</div>
+              <ReportBars items={r.months.map((m) => ({ label: m.label, a: m.inc, b: m.exp }))} colors={['#4FCF8A', '#D9A93F']} names={[_t('Доходы'), _t('Расходы')]} />
             </div>
             {#if r.days.length}
               <div class="card">
-                <div class="h">Расходы по дням</div>
+                <div class="h">{_t('Расходы по дням')}</div>
                 <ReportBars items={r.days.map((d) => ({ label: ruDate(d.day).slice(0, 5), a: d.value }))} colors={['#D9A93F']} dense />
-                {@render line('Средний расход в день', money(r.avgDay))}
-                {#if r.topDay}{@render line(`Самый дорогой, ${ruDate(r.topDay.day)}`, money(r.topDay.value))}{/if}
+                {@render line(_t('Средний расход в день'), money(r.avgDay))}
+                {#if r.topDay}{@render line(_t('Самый дорогой, {a}', { a: ruDate(r.topDay.day) }), money(r.topDay.value))}{/if}
               </div>
               <div class="card">
-                <div class="h">По дням недели, в среднем</div>
+                <div class="h">{_t('По дням недели, в среднем')}</div>
                 <ReportBars items={r.weekdays.map((w) => ({ label: w.name, a: w.value }))} colors={['#A87C2D']} />
               </div>
             {/if}
           {:else if tab === 4}
-            {#if !r.plan.any}<p class="msg">На этот период план не заполнен</p>{:else}
+            {#if !r.plan.any}<p class="msg">{_t('На этот период план не заполнен')}</p>{:else}
               {@const rest = r.plan.total - r.plan.fact}
               <div class="card hero">
-                <small>{rest < 0 ? 'Перерасход' : 'Осталось'}</small>
-                <div class="left"><span class="big" class:neg={rest < 0}>{money(Math.abs(rest))}</span><em>из {money(r.plan.total)}</em></div>
+                <small>{rest < 0 ? _t('Перерасход') : _t('Осталось')}</small>
+                <div class="left"><span class="big" class:neg={rest < 0}>{money(Math.abs(rest))}</span><em>{_t('из')} {money(r.plan.total)}</em></div>
                 <div class="b"><i class={rest < 0 ? 'bad' : ''} style="--w:{share(r.plan.fact, r.plan.total)}%"></i></div>
-                {#if period.kind === 'r'}<small>План берётся за целые месяцы, которые задевает период</small>{/if}
+                {#if period.kind === 'r'}<small>{_t('План берётся за целые месяцы, которые задевает период')}</small>{/if}
               </div>
               <div class="card">
-                <div class="h">По категориям</div>
+                <div class="h">{_t('По категориям')}</div>
                 {#each r.plan.rows as p, i (p.id)}
-                  {@render meter(p.name, p.plan ? `${fmt(p.fact, 0)} / ${money(p.plan)}` : `${money(p.fact)} · вне плана`, p.plan ? share(p.fact, p.plan) : 100, i, !p.plan || p.left < 0 ? 'bad' : '')}
+                  {@render meter(p.name, p.plan ? `${fmt(p.fact, 0)} / ${money(p.plan)}` : _t('{a} · вне плана', { a: money(p.fact) }), p.plan ? share(p.fact, p.plan) : 100, i, !p.plan || p.left < 0 ? 'bad' : '')}
                 {/each}
               </div>
             {/if}
           {:else}
             <div class="card hero">
-              <small>Гривневые счета сегодня</small>
+              <small>{_t('Гривневые счета сегодня')}</small>
               <div class="big">{money(r.accounts.homeTotal)}</div>
-              {@render line('Карты и наличные', money(r.accounts.cardsCash))}
-              {@render line('Конверты', money(r.accounts.envs))}
-              {#if r.accounts.debts.length}{@render line('Долги', (r.accounts.debtKnown ? '≈ ' + money(r.accounts.debtUah) : 'нет курса'), 'neg')}{/if}
+              {@render line(_t('Карты и наличные'), money(r.accounts.cardsCash))}
+              {@render line(_t('Конверты'), money(r.accounts.envs))}
+              {#if r.accounts.debts.length}{@render line(_t('Долги'), (r.accounts.debtKnown ? '≈ ' + money(r.accounts.debtUah) : _t('нет курса')), 'neg')}{/if}
             </div>
             <div class="card">
-              <div class="h">Деньги на конец месяца</div>
+              <div class="h">{_t('Деньги на конец месяца')}</div>
               <ReportBars items={r.capital.map((c) => ({ label: c.label, a: c.value }))} colors={['#D9A93F']} />
-              <small>Только гривневые счета; прошлые месяцы восстановлены по операциям</small>
+              <small>{_t('Только гривневые счета; прошлые месяцы восстановлены по операциям')}</small>
             </div>
             <div class="card">
-              <div class="h">Где лежат деньги</div>
+              <div class="h">{_t('Где лежат деньги')}</div>
               {#each r.accounts.list as a, i}{@render meter(a.name, money(a.balance), share(a.balance, r.accounts.list[0].balance), i, a.balance < 0 ? 'bad' : '')}{/each}
             </div>
             {#if r.accounts.foreign.length || r.accounts.debts.length}
               <div class="card">
-                <div class="h">Валюта и долги</div>
+                <div class="h">{_t('Валюта и долги')}</div>
                 {#each r.accounts.foreign as a}{@render line(a.name, cash(a.balance, 0, a.currency))}{/each}
                 {#each r.accounts.debts as d}{@render line(d.name, cash(-d.amount, 0, d.currency), 'neg')}{/each}
               </div>
@@ -339,7 +340,7 @@
   {#snippet footer()}
     <div class="ft">
       <button class="xl" class:busy={xl === 'busy'} disabled={!r} onclick={download}>
-        <i></i><span>{#if xl === 'busy'}Собираю отчёт…{:else if xl === 'done'}<Icon name="check" size={17} /> Отчёт готов{:else if xl === 'fail'}Не получилось, нажми ещё раз{:else}<Icon name="down" size={17} /> Скачать отчёт в Excel{/if}</span>
+        <i></i><span>{#if xl === 'busy'}{_t('Собираю отчёт…')}{:else if xl === 'done'}<Icon name="check" size={17} /> {_t('Отчёт готов')}{:else if xl === 'fail'}{_t('Не получилось, нажми ещё раз')}{:else}<Icon name="down" size={17} /> {_t('Скачать отчёт в Excel')}{/if}</span>
       </button>
     </div>
   {/snippet}

@@ -2,6 +2,7 @@
 // Связь «категория → конверт» — categories.target_account_id, у конверта может быть много категорий.
 // Чей кармашек у операции — transactions.pocket_id; если его нет, расход с конверта идёт в кармашек своей категории,
 // а в конверте с одной категорией всё идёт в неё. Остальное — «Общее» (ключ 0).
+import { _t } from './i18n.js';
 
 export const GENERAL = 0;
 
@@ -57,7 +58,7 @@ export function pocketList(envId, cats, bal) {
   const m = bal.get(envId) ?? new Map();
   const l = cats.filter((c) => c.env === envId).map((c) => ({ id: c.id, name: c.name, icon: c.icon, amount: r2(m.get(c.id) ?? 0) }));
   const g = r2(m.get(GENERAL) ?? 0);
-  if (Math.abs(g) >= 0.5) l.push({ id: GENERAL, name: 'Общее', icon: 'mail', amount: g });
+  if (Math.abs(g) >= 0.5) l.push({ id: GENERAL, name: _t('Общее'), icon: 'mail', amount: g });
   return l;
 }
 const r2 = (v) => Math.round(v * 100) / 100;

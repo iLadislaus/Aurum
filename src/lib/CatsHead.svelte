@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Шапка «Категорий»: пончик «с конвертом / из Cash» прорисовывается при открытии, по орбите бегут огоньки.
   // Плитки — фильтр списка: нажатие показывает только эти категории, повторное — снова все
   let { nEnv = 0, nCash = 0, only = $bindable(''), wide = false, children } = $props();
@@ -25,11 +26,11 @@
       </svg>
       <div class="orb"><i></i></div>
       <div class="orb b"><i></i></div>
-      <div class="ct"><b>{tot}</b><span>категорий<br />расходов</span></div>
+      <div class="ct"><b>{tot}</b><span>{_t('категорий')}<br />{_t('расходов')}</span></div>
     </div>
     <div class="tl">
-      <button class="st" class:on={only === 'env'} onclick={() => pick('env')}><span class="ico e">✉</span><span class="t"><b>С конвертом</b><small>копят заранее</small></span><span class="n g">{nEnv}</span></button>
-      <button class="st" class:on={only === 'cash'} onclick={() => pick('cash')}><span class="ico">₴</span><span class="t"><b>Из Cash</b><small>платятся сразу</small></span><span class="n">{nCash}</span></button>
+      <button class="st" class:on={only === 'env'} onclick={() => pick('env')}><span class="ico e">✉</span><span class="t"><b>{_t('С конвертом')}</b><small>{_t('копят заранее')}</small></span><span class="n g">{nEnv}</span></button>
+      <button class="st" class:on={only === 'cash'} onclick={() => pick('cash')}><span class="ico">₴</span><span class="t"><b>{_t('Из Cash')}</b><small>{_t('платятся сразу')}</small></span><span class="n">{nCash}</span></button>
     </div>
     {@render children?.()}
   </div>

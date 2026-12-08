@@ -1,9 +1,10 @@
 // Блоки главной: порядок и видимость хранятся на телефоне
+import { _t } from './i18n.js';
 const KEY = 'aurum.homeBlocks', LESSON = 'aurum.hbLesson';
 export const BLOCKS = [
-  { id: 'balance', n: 'Баланс, бюджет, горизонт', i: 'wallet' },
-  { id: 'recent', n: 'Последние операции', i: 'cards' },
-  { id: 'flow', n: 'Денежный поток', i: 'swap' }
+  { id: 'balance', n: _t('Баланс, бюджет, горизонт'), i: 'wallet' },
+  { id: 'recent', n: _t('Последние операции'), i: 'cards' },
+  { id: 'flow', n: _t('Денежный поток'), i: 'swap' }
 ];
 
 function load() {

@@ -1,6 +1,7 @@
 // Эмблемы магазинов: шаблоны названий лежат в Supabase (merchant_brands), картинки — в public/logos.
 // Шаблон «=название» — выбор владельца: действует на платежи ровно с этим названием; пустая картинка значит «без логотипа».
 // Шаблон «+файл» — свой загруженный логотип (лежит в ветке «logos» на GitHub): он только в списке выбора
+import { _t } from './i18n.js';
 import { sb } from './supabase.js';
 
 const KEY = 'aurum.brands';
@@ -91,7 +92,7 @@ export async function uploadLogo(name, image) {
   if (r.error) {
     let body = null;
     try { body = await r.error.context.json(); } catch { /* ответа нет */ }
-    throw new Error(body?.message || 'Нет связи, логотип не загружен');
+    throw new Error(body?.message || _t('Нет связи, логотип не загружен'));
   }
   version++;
   apply([...st.list, r.data.row]);

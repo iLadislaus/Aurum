@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Настройки подключения: название, уведомления банка, отключение
   import { untrack } from 'svelte';
   import { mw } from './monowin.svelte.js';
@@ -24,18 +25,18 @@
     busy = '';
   }
   const connectionId = () => mw.conn;
-  const rename = () => run('name', () => callMono('label', { connectionId: connectionId(), label: name.trim() }), 'Название сохранено', () => (start = name));
-  const hook = () => run('hook', () => callMono('webhook', { connectionId: connectionId() }), 'Уведомления подключены');
+  const rename = () => run('name', () => callMono('label', { connectionId: connectionId(), label: name.trim() }), _t('Название сохранено'), () => (start = name));
+  const hook = () => run('hook', () => callMono('webhook', { connectionId: connectionId() }), _t('Уведомления подключены'));
   const drop = () => (armed ? run('drop', () => callMono('disconnect', { connectionId: connectionId() }), '', () => { prefetchAll(true); close(); }) : (armed = true));
 </script>
 
-<FloatWin open={mw.conn != null} onclose={close} title="Подключение" top={150} z={57}>
+<FloatWin open={mw.conn != null} onclose={close} title={_t('Подключение')} top={150} z={57}>
   <div class="bd">
-    <div class="grp"><label class="r"><span>Название</span><input maxlength="30" bind:value={name} /></label></div>
-    {#if name.trim() && name !== start}<button class="go" disabled={!!busy} onclick={rename}>{busy === 'name' ? 'Сохраняю…' : 'Сохранить название'}</button>{/if}
-    <button class="btn" disabled={!!busy} onclick={hook}>{busy === 'hook' ? 'Подключаю…' : 'Переподключить уведомления банка'}</button>
-    <button class="btn red" disabled={!!busy} onclick={drop}>{busy === 'drop' ? 'Отключаю…' : armed ? 'Точно отключить?' : 'Отключить Monobank'}</button>
-    {#if armed}<p class="hint">Счета и операции останутся, новые перестанут приходить</p>{/if}
+    <div class="grp"><label class="r"><span>{_t('Название')}</span><input maxlength="30" bind:value={name} /></label></div>
+    {#if name.trim() && name !== start}<button class="go" disabled={!!busy} onclick={rename}>{busy === 'name' ? _t('Сохраняю…') : _t('Сохранить название')}</button>{/if}
+    <button class="btn" disabled={!!busy} onclick={hook}>{busy === 'hook' ? _t('Подключаю…') : _t('Переподключить уведомления банка')}</button>
+    <button class="btn red" disabled={!!busy} onclick={drop}>{busy === 'drop' ? _t('Отключаю…') : armed ? _t('Точно отключить?') : _t('Отключить Monobank')}</button>
+    {#if armed}<p class="hint">{_t('Счета и операции останутся, новые перестанут приходить')}</p>{/if}
     {#if msg}<p class="hint" class:bad role="status">{msg}</p>{/if}
   </div>
 </FloatWin>

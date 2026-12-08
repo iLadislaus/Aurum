@@ -1,13 +1,14 @@
 <script>
+  import { _t, plural } from './i18n.js';
   // Красная плашка: есть нераспределённые операции. Нажатие открывает первую из них.
   let { n, onopen } = $props();
-  const word = $derived(n % 10 === 1 && n % 100 !== 11 ? ['Есть', 'нераспределённая операция'] : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? ['Есть', 'нераспределённые операции'] : ['Есть', 'нераспределённых операций']);
+  const word = $derived(plural(n, 'нераспределённая операция', 'нераспределённые операции', 'нераспределённых операций'));
 </script>
 
 {#if n > 0}
   <button class="ub" onclick={onopen}>
     <span class="bd"></span>
-    <span class="bt">{word[0]} {n} {word[1]}<small>Нажми, чтобы выбрать категорию</small></span>
+    <span class="bt">{_t('Есть')} {n} {word}<small>{_t('Нажми, чтобы выбрать категорию')}</small></span>
     <span class="ch">›</span>
   </button>
 {/if}

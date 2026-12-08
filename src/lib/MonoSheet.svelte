@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   import { view } from './desktop.svelte.js';
   // Окно «Monobank»: подключения, карты с собственными средствами, синхронизация. Размер как у «Аналитики»
   import { untrack } from 'svelte';
@@ -28,9 +29,9 @@
   const own = (c) => (c.balanceKop - c.creditLimitKop) / 100;
   const since = (conn) => {
     const t = conn.cards.map((c) => c.updatedAt).filter(Boolean).sort()[0];
-    return t ? actualLabel(t).replace('актуально', 'баланс') : 'баланс ещё не получен';
+    return t ? actualLabel(t).replace(_t('актуально'), _t('баланс')) : _t('баланс ещё не получен');
   };
-  const warn = (conn) => (conn.webhook === 'missing' || conn.webhook === 'other' ? 'уведомления банка не подключены' : '');
+  const warn = (conn) => (conn.webhook === 'missing' || conn.webhook === 'other' ? _t('уведомления банка не подключены') : '');
 
   function show(key, text, bad = false) {
     note = { ...note, [key]: { text, bad } };
@@ -47,7 +48,7 @@
     busy = conn.id;
     let created = 0, asked = 0, fail = '';
     for (const c of conn.cards) {
-      try { const r = await callMono('sync', { accountId: c.accountId }); created += r.created || 0; asked++; if (r.errors) fail = r.firstError || 'Часть операций не загрузилась'; }
+      try { const r = await callMono('sync', { accountId: c.accountId }); created += r.created || 0; asked++; if (r.errors) fail = r.firstError || _t('Часть операций не загрузилась'); }
       catch (e) {
         if (e.code !== 'RATE_LIMITED') fail = e.message;
         else if (!asked) fail = e.message;
@@ -56,35 +57,35 @@
     }
     await done(created);
     if (fail) show(conn.id, fail, true);
-    else show(conn.id, `${addedLabel(created)} за 48 часов${asked < conn.cards.length ? '. Остальные карты — через минуту' : ''}`);
+    else show(conn.id, _t('{a} за 48 часов{b}', { a: addedLabel(created), b: asked < conn.cards.length ? _t('. Остальные карты — через минуту') : '' }));
     busy = null;
   }
   async function month(conn, c) {
     if (busy) return;
     busy = 'c' + c.accountId;
-    try { const r = await callMono('import', { accountId: c.accountId }); await done(r.created); show(conn.id, `${shortName(c.name)}: ${addedLabel(r.created).toLowerCase()} за 31 день`); }
+    try { const r = await callMono('import', { accountId: c.accountId }); await done(r.created); show(conn.id, _t('{a}: {b} за 31 день', { a: shortName(c.name), b: addedLabel(r.created).toLowerCase() })); }
     catch (e) { show(conn.id, e.message, true); }
     busy = null;
   }
 </script>
 
-<Sheet open={mw.open} onclose={closeMono} title="Monobank" sub={data?.polling === false ? 'автообновление выключено' : 'операции приходят сами'} z={50} fit={view.desktop}>
+<Sheet open={mw.open} onclose={closeMono} title="Monobank" sub={data?.polling === false ? _t('автообновление выключено') : _t('операции приходят сами')} z={50} fit={view.desktop}>
   {#snippet lead()}
-    <button class="add" aria-label="Подключить Monobank" onpointerdown={(e) => e.stopPropagation()} onclick={() => (mw.connect = true)}><Icon name="plus" size={20} /></button>
+    <button class="add" aria-label={_t('Подключить Monobank')} onpointerdown={(e) => e.stopPropagation()} onclick={() => (mw.connect = true)}><Icon name="plus" size={20} /></button>
   {/snippet}
   {#if err}<p class="msg bad">{err}</p>{/if}
   {#if !data}
-    {#if !err}<p class="msg">Спрашиваю банк…</p>{:else}<button class="again" onclick={load}>Повторить</button>{/if}
+    {#if !err}<p class="msg">{_t('Спрашиваю банк…')}</p>{:else}<button class="again" onclick={load}>{_t('Повторить')}</button>{/if}
   {:else if !data.connections.length}
-    <p class="msg">Monobank не подключён. Нажмите «+»</p>
+    <p class="msg">{_t('Monobank не подключён. Нажмите «+»')}</p>
   {:else}
     {#each data.connections as conn, i (conn.id)}
       <div class="card rise" style="--i:{i * 3}">
         <div class="who">
           <span class="dot" class:warn={!!warn(conn) || data.polling === false}></span>
-          <span class="t"><b>{connTitle(conn)}</b><small>{busy === conn.id ? 'спрашиваю банк…' : warn(conn) || since(conn)}</small></span>
-          <button class="rb" class:spin={busy === conn.id} disabled={!!busy} aria-label="Синхронизировать" onclick={() => sync(conn)}><Icon name="sync" size={17} /></button>
-          <button class="rb" aria-label="Настройки подключения" onclick={() => (mw.conn = conn.id)}><Icon name="gear" size={17} /></button>
+          <span class="t"><b>{connTitle(conn)}</b><small>{busy === conn.id ? _t('спрашиваю банк…') : warn(conn) || since(conn)}</small></span>
+          <button class="rb" class:spin={busy === conn.id} disabled={!!busy} aria-label={_t('Синхронизировать')} onclick={() => sync(conn)}><Icon name="sync" size={17} /></button>
+          <button class="rb" aria-label={_t('Настройки подключения')} onclick={() => (mw.conn = conn.id)}><Icon name="gear" size={17} /></button>
         </div>
         <div class="res" class:o={!!note[conn.id]}><div>{#if note[conn.id]}<p class:bad={note[conn.id].bad} role="status">{#if !note[conn.id].bad}<Icon name="check" size={15} />{/if}{note[conn.id].text}</p>{/if}</div></div>
         {#each conn.cards as c (c.accountId)}
@@ -97,10 +98,10 @@
             </button>
             <div class="x" class:o={openId === c.accountId} inert={openId !== c.accountId}><div><div class="act">
               {#if c.balanceKop != null}
-                {#if c.creditLimitKop}<p class="ln">Кредитный лимит<b class="num">{cash(c.creditLimitKop / 100, 2, cur(c))}</b></p>{/if}
-                <p class="ln">Баланс в банке<b class="num">{cash(c.balanceKop / 100, 2, cur(c))}</b></p>
+                {#if c.creditLimitKop}<p class="ln">{_t('Кредитный лимит')}<b class="num">{cash(c.creditLimitKop / 100, 2, cur(c))}</b></p>{/if}
+                <p class="ln">{_t('Баланс в банке')}<b class="num">{cash(c.balanceKop / 100, 2, cur(c))}</b></p>
               {/if}
-              <button class="btn" disabled={!!busy} onclick={() => month(conn, c)}>{busy === 'c' + c.accountId ? 'Загружаю…' : 'Догрузить операции за 31 день'}</button>
+              <button class="btn" disabled={!!busy} onclick={() => month(conn, c)}>{busy === 'c' + c.accountId ? _t('Загружаю…') : _t('Догрузить операции за 31 день')}</button>
             </div></div></div>
           </div>
         {/each}

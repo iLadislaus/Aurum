@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Окно выбора категории: поиск и список категорий нужного вида (расходы или доходы)
   import Sheet from './Sheet.svelte';
   import Icon from './Icon.svelte';
@@ -9,17 +10,17 @@
   let cats = $state(peek('cats')?.list ?? []);
   let q = $state('');
   $effect(() => { if (cp.open) { q = ''; refresh('cats', loadCategories).then((d) => (cats = d.list)).catch(() => {}); } });
-  let list = $derived(cats.filter((c) => c.type === cp.type && !c.debt && !/^uncategorized/i.test(c.name) && c.name.toLowerCase().includes(q.trim().toLowerCase())));
+  let list = $derived(cats.filter((c) => c.type === cp.type && !c.debt && !/^(uncategorized|без категор)/i.test(c.name) && c.name.toLowerCase().includes(q.trim().toLowerCase())));
   function pick(c) { const f = cp.pick; closeCatPick(); f?.(c); }
 </script>
 
-<Sheet open={cp.open} onclose={closeCatPick} title="Категория" sub={cp.n ? `для ${cp.n} ${cp.n === 1 ? 'операции' : 'операций'}` : ''} z={59}>
-  <label class="srch"><Icon name="search" size={16} /><input type="search" placeholder="Найти категорию" autocomplete="off" bind:value={q} /></label>
+<Sheet open={cp.open} onclose={closeCatPick} title={_t('Категория')} sub={cp.n ? _t('для {a} {b}', { a: cp.n, b: cp.n === 1 ? _t('операции') : _t('операций') }) : ''} z={59}>
+  <label class="srch"><Icon name="search" size={16} /><input type="search" placeholder={_t('Найти категорию')} autocomplete="off" bind:value={q} /></label>
   <div class="grid">
     {#each list as c (c.id)}
       <button onclick={() => pick(c)}><span class="ic"><Icon name={c.icon} size={18} /></span><span class="nm">{c.name}</span></button>
     {:else}
-      <p class="mu">Ничего не найдено</p>
+      <p class="mu">{_t('Ничего не найдено')}</p>
     {/each}
   </div>
 </Sheet>

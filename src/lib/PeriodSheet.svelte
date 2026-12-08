@@ -1,11 +1,12 @@
 <script>
+  import { _t, MONTHS_CAP, DAYS_SHORT } from './i18n.js';
   // Окно «Свой период»: сверху быстрые (Сегодня, Вчера, 7, 14, 30 дней), ниже календарь с выбором начала и конца
   import Sheet from './Sheet.svelte';
   import Icon from './Icon.svelte';
   import { per, cal, quick, QUICK, isoDay, rangeLabel } from './opsfilter.svelte.js';
 
-  const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-  const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  const MONTHS = MONTHS_CAP;
+  const WD = DAYS_SHORT;
   const today = isoDay(new Date());
   const t0 = new Date();
 
@@ -54,14 +55,14 @@
   }
 </script>
 
-<Sheet open={cal.open} onclose={() => (cal.open = false)} fit title="Свой период" z={56}>
+<Sheet open={cal.open} onclose={() => (cal.open = false)} fit title={_t('Свой период')} z={56}>
   <div class="q">
-    {#each QUICK as n}<button class:on={per.mode === 'custom' && per.name === n} onclick={() => setQuick(n)}>{n}</button>{/each}
+    {#each QUICK as n}<button class:on={per.mode === 'custom' && per.name === n} onclick={() => setQuick(n)}>{_t(n)}</button>{/each}
   </div>
   <div class="nav">
-    <button class="ar" aria-label="Назад" onclick={prev}><span style="display:inline-block;transform:rotate(90deg)"><Icon name="chevron" size={18} /></span></button>
+    <button class="ar" aria-label={_t('Назад')} onclick={prev}><span style="display:inline-block;transform:rotate(90deg)"><Icon name="chevron" size={18} /></span></button>
     <b>{MONTHS[vm]} {vy}</b>
-    <button class="ar" class:off={!canNext} aria-label="Вперёд" onclick={next}><span style="display:inline-block;transform:rotate(-90deg)"><Icon name="chevron" size={18} /></span></button>
+    <button class="ar" class:off={!canNext} aria-label={_t('Вперёд')} onclick={next}><span style="display:inline-block;transform:rotate(-90deg)"><Icon name="chevron" size={18} /></span></button>
   </div>
   <div class="g wd">{#each WD as w}<span>{w}</span>{/each}</div>
   <div class="g">
@@ -71,8 +72,8 @@
       {:else}<span></span>{/if}
     {/each}
   </div>
-  <p class="rg">{a ? rangeLabel(a, b || a) : 'Выберите начало и конец периода'}</p>
-  <button class="ok" class:dis={!a} onclick={apply}>Применить</button>
+  <p class="rg">{a ? rangeLabel(a, b || a) : _t('Выберите начало и конец периода')}</p>
+  <button class="ok" class:dis={!a} onclick={apply}>{_t('Применить')}</button>
 </Sheet>
 
 <style>

@@ -1,4 +1,7 @@
 <script>
+  import { _t, lang, namesFull, trimNames } from './i18n.js';
+  import { sb, hasNames } from './supabase.js';
+  import NameFields from './NameFields.svelte';
   import { ea, closeEdit } from './editacct.svelte.js';
   import { updateAccount, loadAccounts } from './data.js';
   import { refresh } from './cache.svelte.js';
@@ -6,46 +9,56 @@
   import Sheet from './Sheet.svelte';
 
   const PICK = ['wallet', 'cash', 'coin', 'bank', 'gift', 'car', 'home', 'health', 'study', 'sofa', 'family', 'sport', 'film', 'digital', 'cart', 'basket', 'care', 'cloth', 'card', 'dollar', 'euro'];
-  let name = $state(''), icon = $state('wallet'), src = $state(false), busy = $state(false), err = $state('');
+  let name = $state(''), names = $state({ ru: '', uk: '', en: '' }), icon = $state('wallet'), src = $state(false), busy = $state(false), err = $state('');
   const kind = $derived(ea.acc?.kind);
 
   $effect(() => {
-    if (ea.open && ea.acc) { name = ea.acc.name; icon = ea.acc.icon; src = !!ea.acc.src; busy = false; err = ''; }
+    if (ea.open && ea.acc) {
+      name = ea.acc.name; icon = ea.acc.icon; src = !!ea.acc.src; busy = false; err = '';
+      // переводы названия: чего нет, заполняем текущим названием на языке приложения
+      const id = ea.acc.id, cur = ea.acc.name;
+      names = { ru: '', uk: '', en: '', [lang]: cur };
+      if (hasNames()) sb.from('accounts').select('names').eq('id', id).single().then((r) => {
+        if (ea.acc?.id === id && r.data?.names) names = { ...names, ...r.data.names, [lang]: r.data.names[lang] || cur };
+      });
+    }
   });
 
   async function save() {
     if (busy) return;
-    if (!name.trim()) { err = kind === 'debt' ? 'Укажите, кому вы должны' : 'Введите название'; return; }
+    if (kind === 'debt' && !name.trim()) { err = _t('Укажите, кому вы должны'); return; }
+    if (kind !== 'debt' && !namesFull(names)) { err = _t('Заполните название на всех трёх языках'); return; }
     busy = true; err = '';
     try {
-      await updateAccount(ea.acc.id, { name: name.trim(), icon: kind === 'debt' ? 'user' : icon, budgetSource: src, withSource: kind === 'cash' || kind === 'env' });
+      await updateAccount(ea.acc.id, { name: kind === 'debt' ? name.trim() : names[lang].trim(), names: kind === 'debt' ? { ru: name.trim(), uk: name.trim(), en: name.trim() } : trimNames(names), rename: kind === 'debt', icon: kind === 'debt' ? 'user' : icon, budgetSource: src, withSource: kind === 'cash' || kind === 'env' });
       await refresh('accounts', loadAccounts);
       closeEdit();
-    } catch (e) { err = e.message || 'Не удалось сохранить'; busy = false; }
+    } catch (e) { err = e.message || _t('Не удалось сохранить'); busy = false; }
   }
 </script>
 
-<Sheet open={ea.open} onclose={closeEdit} fit title="Изменить счёт" z={57}>
+<Sheet open={ea.open} onclose={closeEdit} fit title={_t('Изменить счёт')} z={57}>
   <div class="bd">
     <div class="pv">
       <span class="ci"><Icon name={kind === 'debt' ? 'user' : icon} size={20} /></span>
-      <span class="pm">{name.trim() || 'Без названия'}</span>
+      <span class="pm">{(kind === 'debt' ? name : names[lang] ?? '').trim() || _t('Без названия')}</span>
     </div>
-    <div class="lb">{kind === 'debt' ? 'Кому должны' : 'Название'}</div>
-    <input class="in" maxlength="24" bind:value={name} oninput={() => (err = '')} />
+    <div class="lb">{kind === 'debt' ? _t('Кому должны') : _t('Название')}</div>
+    {#if kind === 'debt'}<input class="in" maxlength="24" bind:value={name} oninput={() => (err = '')} />
+    {:else}<NameFields bind:names max={24} oninput={() => (err = '')} />{/if}
     {#if kind !== 'debt'}
-      <div class="lb">Значок</div>
+      <div class="lb">{_t('Значок')}</div>
       <div class="strip">
         {#each PICK as k (k)}<button class:s={icon === k} aria-label={k} onclick={() => (icon = k)}><Icon name={k} size={19} /></button>{/each}
       </div>
     {/if}
     {#if kind === 'cash' || kind === 'env'}
-      <button class="tg" class:on={src} onclick={() => (src = !src)}><span>Источник бюджета</span><i></i></button>
+      <button class="tg" class:on={src} onclick={() => (src = !src)}><span>{_t('Источник бюджета')}</span><i></i></button>
     {/if}
     {#if err}<p class="er">{err}</p>{/if}
   </div>
   {#snippet footer()}
-    <button class="go" disabled={busy} onclick={save}>{busy ? 'Сохраняю…' : 'Сохранить'}</button>
+    <button class="go" disabled={busy} onclick={save}>{busy ? _t('Сохраняю…') : _t('Сохранить')}</button>
   {/snippet}
 </Sheet>
 

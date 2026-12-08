@@ -1,4 +1,5 @@
 <script>
+  import { _t, MONTHS } from './i18n.js';
   import Sheet from './Sheet.svelte';
   import Icon from './Icon.svelte';
   import { bg, closeDist } from './budget.svelte.js';
@@ -7,7 +8,7 @@
   import { prefetchAll } from './prefetch.js';
   import { fmt, plural } from './format.js';
 
-  const MON = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+  const MON = MONTHS;
   const now = new Date();
   const month = monthKey(now.getFullYear(), now.getMonth());
   const label = `${MON[now.getMonth()]} ${now.getFullYear()}`;
@@ -29,7 +30,7 @@
       const [p, ds] = await Promise.all([loadPlan(month), loadDist(month)]);
       const ci = await loadCashIn(month, ds.cash);
       plan = p.plan; got = ci.got; xfer = ci.xfer; dist = ds;
-    } catch (e) { err = e.message || 'Не удалось загрузить'; }
+    } catch (e) { err = e.message || _t('Не удалось загрузить'); }
   }
   $effect(() => { if (bg.dist) { view = 1; t = 0; A = {}; txt = {}; err = ''; covO = false; batch = null; clearInterval(timer); load(); } });
 
@@ -67,7 +68,7 @@
     }
   }
   const items = $derived(R.map((r) => ({ cat: r.c.id, env: r.c.env, name: r.c.name, a: A[r.c.id] || [0, 0, 0], icon: r.c.icon, envName: envOf(r.c.env)?.name })).filter((i) => i.a.some((v) => v > 0)));
-  const nT = (n) => `${n} ${plural(n, 'перевод', 'перевода', 'переводов')}`;
+  const nT = (n) => _t('{a} {b}', { a: n, b: plural(n, 'перевод', 'перевода', 'переводов') });
 
   async function make() {
     busy = true; err = '';
@@ -76,19 +77,19 @@
       view = 3; left = 60; clearInterval(timer);
       timer = setInterval(() => { left -= 1; if (left <= 0) { clearInterval(timer); batch = null; } }, 1000);
       refresh('bcats', loadBudgetCats, true).catch(() => {}); prefetchAll(true);
-    } catch (e) { err = e.message || 'Не удалось создать переводы'; }
+    } catch (e) { err = e.message || _t('Не удалось создать переводы'); }
     busy = false;
   }
   async function undo() {
     if (!batch) return; busy = true;
     try { await undoDist(month, batch); clearInterval(timer); batch = null; A = {}; txt = {}; view = 1; await load(); prefetchAll(true); }
-    catch (e) { err = e.message || 'Не удалось отменить'; }
+    catch (e) { err = e.message || _t('Не удалось отменить'); }
     busy = false;
   }
   const mm = (s) => `0:${String(s).padStart(2, '0')}`;
 </script>
 
-<Sheet open={bg.dist} ceil={67} onclose={() => { clearInterval(timer); closeDist(); }} title="Разложить деньги" sub="{label} · из Cash в конверты" bind:full>
+<Sheet open={bg.dist} ceil={67} onclose={() => { clearInterval(timer); closeDist(); }} title={_t('Разложить деньги')} sub={_t('{a} · из Cash в конверты', { a: label })} bind:full>
   <div class="vp">
     <div class="vs" class:act={view === 1} style:transform="translateX({view === 1 ? 0 : -100}%)" class:off={view !== 1}>
       <div class="cd hz">
@@ -99,20 +100,20 @@
             <circle cx="60" cy="60" r="44" class="track" />
             <g transform="rotate(-90 60 60)">{#each parts as p (p.id)}<circle cx="60" cy="60" r="44" pathLength="100" class="sg" style:stroke={p.col} style:stroke-dasharray="{Math.max(0.01, p.len - (parts.length > 1 ? 1.8 : 0))} {100 - Math.max(0.01, p.len - (parts.length > 1 ? 1.8 : 0))}" style:stroke-dashoffset={-p.off} />{/each}</g>
           </svg>
-          <div class="mid"><small>{rem < 0 ? 'лишнее' : isOk ? 'распределено' : 'свободно'}</small><b>{rem < 0 ? '−' : ''}{fmt(Math.abs(rem))}<em>₴</em></b></div>
+          <div class="mid"><small>{rem < 0 ? _t('лишнее') : isOk ? _t('распределено') : _t('свободно')}</small><b>{rem < 0 ? '−' : ''}{fmt(Math.abs(rem))}<em>₴</em></b></div>
         </div>
         <div class="rg">
-          <div class="ln"><i style="background:#E8C277"></i><span>Пришло на Cash</span><b>{fmt(gotT[t])} ₴</b></div>
-          <div class="ln"><i style="background:#F6E3A1"></i><span>Разложено</span><b>{fmt((dist?.done[t] ?? 0) + used(t))} ₴</b></div>
-          <div class="ln"><i style="background:rgba(232,194,119,.25)"></i><span>Ещё по плану</span><b>{fmt(needAll)} ₴</b></div>
-          <div class="stt">{freeT[t] <= 0 ? `${TABS[t]}: пока нечего раскладывать` : rem < 0 ? `Не хватает ${fmt(-rem)} ₴, уменьши суммы` : rem === 0 ? `${TABS[t]}: всё ушло в конверты` : `${TABS[t]}: свободно для раскладки ${fmt(rem)} ₴`}</div>
+          <div class="ln"><i style="background:#E8C277"></i><span>{_t('Пришло на Cash')}</span><b>{fmt(gotT[t])} ₴</b></div>
+          <div class="ln"><i style="background:#F6E3A1"></i><span>{_t('Разложено')}</span><b>{fmt((dist?.done[t] ?? 0) + used(t))} ₴</b></div>
+          <div class="ln"><i style="background:rgba(232,194,119,.25)"></i><span>{_t('Ещё по плану')}</span><b>{fmt(needAll)} ₴</b></div>
+          <div class="stt">{freeT[t] <= 0 ? _t('{a}: пока нечего раскладывать', { a: _t(TABS[t]) }) : rem < 0 ? _t('Не хватает {a} ₴, уменьши суммы', { a: fmt(-rem) }) : rem === 0 ? _t('{a}: всё ушло в конверты', { a: _t(TABS[t]) }) : _t('{a}: свободно для раскладки {b} ₴', { a: TABS[t], b: fmt(rem) })}</div>
         </div>
       </div>
-      <div class="seg" style:--i={t}><i class="th"></i>{#each TABS as n, k (n)}<button class:on={k === t} onclick={() => (t = k)}>{n}<small>{fmt(freeT[k])} ₴</small></button>{/each}</div>
-      <button class="fill" onclick={autoFill}><Icon name="chart" size={16} />Заполнить по плану</button>
+      <div class="seg" style:--i={t}><i class="th"></i>{#each TABS as n, k (n)}<button class:on={k === t} onclick={() => (t = k)}>{_t(n)}<small>{fmt(freeT[k])} ₴</small></button>{/each}</div>
+      <button class="fill" onclick={autoFill}><Icon name="chart" size={16} />{_t('Заполнить по плану')}</button>
 
       {#if d && dist}
-        {#each [['Обязательные', true], ['Необязательные', false]] as [h, m] (h)}
+        {#each [[_t('Обязательные'), true], [_t('Необязательные'), false]] as [h, m] (h)}
           {@const l = R.filter((r) => r.c.mand === m)}
           {#if l.length}
             <h2>{h}<span>{l.length}</span></h2>
@@ -120,48 +121,48 @@
               {@const lf = r.need - tot(r.c.id)}
               <div class="row">
                 <div class="ic"><Icon name={r.c.icon} size={17} /></div>
-                <div class="m"><b>{r.c.name}</b><small class="pp">план {fmt(r.plan)} · разложено {fmt(r.done + tot(r.c.id))}</small>
+                <div class="m"><b>{r.c.name}</b><small class="pp">{_t('план')} {fmt(r.plan)} · {_t('разложено')} {fmt(r.done + tot(r.c.id))}</small>
                   <div class="bar"><i class:d={lf <= 0} style:width="{Math.min(100, (r.done + tot(r.c.id)) / r.plan * 100)}%"></i></div>
-                  <small class="env"><Icon name="mail" size={12} /><span>{envOf(r.c.env).name} · {envOf(r.c.env).pockets?.length > 1 ? 'в кармашке' : 'в конверте'} {fmt(r.c.pocket ?? envOf(r.c.env).balance)} ₴</span></small></div>
+                  <small class="env"><Icon name="mail" size={12} /><span>{envOf(r.c.env).name} · {envOf(r.c.env).pockets?.length > 1 ? _t('в кармашке') : _t('в конверте')} {fmt(r.c.pocket ?? envOf(r.c.env).balance)} ₴</span></small></div>
                 <div class="rt"><input class="am" inputmode="numeric" placeholder="0" value={shown(r.c.id)} oninput={(e) => ed(r.c.id, e.currentTarget.value)} onfocus={(e) => e.currentTarget.select()} onblur={() => blur(r.c.id)} />
-                  <span class="nd" class:ok={lf <= 0}>{lf <= 0 ? 'готово ✓' : 'ещё ' + fmt(lf)}</span></div>
+                  <span class="nd" class:ok={lf <= 0}>{lf <= 0 ? _t('готово ✓') : _t('ещё ') + fmt(lf)}</span></div>
               </div>{/each}</div>
           {/if}
         {/each}
         {#if COV.length}
           <div class="grp more-g">
-            <button class="more" class:o={covO} onclick={() => (covO = !covO)}><span>Уже разложено по плану · {COV.length}</span><Icon name="chevron" size={16} /></button>
-            <div class="cov" class:o={covO}><div>{#each COV as r (r.c.id)}<div class="row c"><div class="ic"><Icon name={r.c.icon} size={17} /></div><div class="m"><b>{r.c.name}</b><small><Icon name="mail" size={13} />{envOf(r.c.env).name} · разложено {fmt(r.done)} ₴</small></div><span class="nd ok">готово ✓</span></div>{/each}</div></div>
+            <button class="more" class:o={covO} onclick={() => (covO = !covO)}><span>{_t('Уже разложено по плану')} · {COV.length}</span><Icon name="chevron" size={16} /></button>
+            <div class="cov" class:o={covO}><div>{#each COV as r (r.c.id)}<div class="row c"><div class="ic"><Icon name={r.c.icon} size={17} /></div><div class="m"><b>{r.c.name}</b><small><Icon name="mail" size={13} />{envOf(r.c.env).name} · {_t('разложено')} {fmt(r.done)} ₴</small></div><span class="nd ok">{_t('готово')} ✓</span></div>{/each}</div></div>
           </div>
         {/if}
-        <p class="hint">Считается только то, что разложено этой кнопкой в текущем месяце: накопления в конверте план не закрывают, они показаны серым под категорией. Раскладываются деньги на Cash отдельными переводами в конверты; категории без конверта платятся из Cash напрямую.</p>
+        <p class="hint">{_t('Считается только то, что разложено этой кнопкой в текущем месяце: накопления в конверте план не закрывают, они показаны серым под категорией. Раскладываются деньги на Cash отдельными переводами в конверты; категории без конверта платятся из Cash напрямую.')}</p>
       {/if}
       {#if err && view === 1}<p class="er">{err}</p>{/if}
     </div>
 
     <div class="vs" class:act={view === 2} style:transform="translateX({view === 1 ? 100 : view === 2 ? 0 : -100}%)" class:off={view !== 2}>
-      <div class="nav"><button class="back" aria-label="Назад" onclick={() => (view = 1)}><Icon name="chevron" size={22} /></button><b>Сформировать</b><span class="sp"></span></div>
+      <div class="nav"><button class="back" aria-label={_t('Назад')} onclick={() => (view = 1)}><Icon name="chevron" size={22} /></button><b>{_t('Сформировать')}</b><span class="sp"></span></div>
       <div class="grp">{#each items as i (i.cat)}<div class="tr"><div class="ic"><Icon name={i.icon} size={17} /></div><div class="arr">Cash <Icon name="arrowup" size={14} /> {i.envName}</div><b>{fmt(i.a.reduce((s, v) => s + v, 0))} ₴</b></div>{/each}</div>
-      <div class="sm"><div><span>Переводов будет создано</span><b>{items.length}</b></div><div><span>Всего из Cash</span><b>{fmt(allSum)} ₴</b></div><div><span>Операции с датой</span><b>сегодня</b></div></div>
-      <p class="hint">Отменить можно в течение минуты.</p>
+      <div class="sm"><div><span>{_t('Переводов будет создано')}</span><b>{items.length}</b></div><div><span>{_t('Всего из Cash')}</span><b>{fmt(allSum)} ₴</b></div><div><span>{_t('Операции с датой')}</span><b>{_t('сегодня')}</b></div></div>
+      <p class="hint">{_t('Отменить можно в течение минуты.')}</p>
       {#if err}<p class="er">{err}</p>{/if}
     </div>
 
     <div class="vs" class:act={view === 3} style:transform="translateX({view === 3 ? 0 : 100}%)" class:off={view !== 3}>
       <div class="dn3">
         <div class="ckm"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></div>
-        <h3>Готово · {nT(items.length)}</h3>
-        <p>{fmt(allSum)} ₴ переведено из Cash в конверты</p>
-        {#if batch}<button class="undo" disabled={busy} onclick={undo}>Отменить ({mm(left)})</button>{/if}
+        <h3>{_t('Готово')} · {nT(items.length)}</h3>
+        <p>{fmt(allSum)} ₴ {_t('переведено из Cash в конверты')}</p>
+        {#if batch}<button class="undo" disabled={busy} onclick={undo}>{_t('Отменить')} ({mm(left)})</button>{/if}
         {#if err}<p class="er">{err}</p>{/if}
       </div>
     </div>
   </div>
   {#snippet footer()}
     <div class="ft">
-      {#if view === 1}<button class="sv" disabled={allSum <= 0 || over || !dist} onclick={() => (view = 2)}>{allSum > 0 ? `Сформировать ${fmt(allSum)} ₴` : 'Сформировать'}</button>
-      {:else if view === 2}<button class="sv" disabled={busy || !items.length} onclick={make}>{busy ? 'Создаю…' : `Создать ${nT(items.length)}`}</button>
-      {:else}<button class="sv" onclick={() => { clearInterval(timer); closeDist(); }}>Готово</button>{/if}
+      {#if view === 1}<button class="sv" disabled={allSum <= 0 || over || !dist} onclick={() => (view = 2)}>{allSum > 0 ? _t('Сформировать {a} ₴', { a: fmt(allSum) }) : _t('Сформировать')}</button>
+      {:else if view === 2}<button class="sv" disabled={busy || !items.length} onclick={make}>{busy ? _t('Создаю…') : _t('Создать {a}', { a: nT(items.length) })}</button>
+      {:else}<button class="sv" onclick={() => { clearInterval(timer); closeDist(); }}>{_t('Готово')}</button>{/if}
     </div>
   {/snippet}
 </Sheet>

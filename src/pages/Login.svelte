@@ -1,12 +1,13 @@
 <script>
+  import { _t } from '../lib/i18n.js';
   import { auth, signInGoogle } from '../lib/auth.svelte.js';
 </script>
 
 <section>
   <img src="./icon-192.png" alt="" width="96" height="96" />
   <h1>Aurum</h1>
-  <p>Войдите, чтобы увидеть свои счета и операции</p>
-  <button class="go" onclick={signInGoogle}>Войти через Google</button>
+  <p>{_t('Войдите, чтобы увидеть свои счета и операции')}</p>
+  <button class="go" onclick={signInGoogle}>{_t('Войти через Google')}</button>
   {#if auth.error}<div class="err">{auth.error}</div>{/if}
 </section>
 

@@ -1,4 +1,6 @@
 <script>
+  import { _t, lang, namesFull } from '../lib/i18n.js';
+  import NameFields from '../lib/NameFields.svelte';
   // «Категории» на компьютере: сверху пончик «с конвертом / из Cash» с плитками-фильтрами и сводкой,
   // слева таблица (золотая точка — обязательная), справа редактор выбранной категории с тратами за 6 месяцев
   import { onMount, onDestroy } from 'svelte';
@@ -28,7 +30,7 @@
   let icons = $state(false), del = $state(null);
   let hist = $state.raw(null), rules = $state.raw(null), plan = $state({});
 
-  const load = () => refresh('bcats', loadBudgetCats, true).catch((e) => (err = e.message || 'Не удалось загрузить'));
+  const load = () => refresh('bcats', loadBudgetCats, true).catch((e) => (err = e.message || _t('Не удалось загрузить')));
   const off = layer(20, closeCats);
   onDestroy(off);
   onMount(async () => {
@@ -61,34 +63,37 @@
     const base = tab ? inc : byEnv.filter((c) => !only || (only === 'env' ? envOf(c.env) : !envOf(c.env)));
     return s ? base.filter((c) => c.name.toLowerCase().includes(s)) : base;
   });
-  const modeLine = (c) => (c.income ? `доход · ${c.grp.toLowerCase()}` : c.mode === 'Частями' ? `частями · ${c.parts} в месяц` : c.mode.toLowerCase());
+  const modeLine = (c) => (c.income ? _t('доход · {a}', { a: _t(c.grp).toLowerCase() }) : c.mode === 'Частями' ? _t('частями · {a} в месяц', { a: c.parts }) : _t(c.mode).toLowerCase());
 
   const key = () => JSON.stringify(draft);
   const dirty = $derived(!!draft && key() !== snap);
   function pick(c) {
     sel = c ? c.id : null; err = ''; msg = ''; icons = false; del = null;
     draft = c ? { ...c } : { id: 0, name: '', income: tab === 1, icon: 'tag', mand: false, mode: 'Плавно', parts: 4, env: null, grp: 'Другое' };
+    draft.names = { ru: '', uk: '', en: '', ...(c?.names ?? {}), [lang]: c?.names?.[lang] || c?.name || '' };
     snap = c ? key() : '';
   }
   // первая категория списка выбрана сразу, чтобы редактор не был пустым
   $effect(() => { if (!draft && list.length) pick(list[0]); });
   async function save() {
-    if (!draft?.name.trim()) { err = 'Впиши название'; return; }
+    if (!draft?.names?.[lang]?.trim()) { err = _t('Впиши название'); return; }
+    if (!draft.id && !namesFull(draft.names)) { err = _t('Заполните название на всех трёх языках'); return; }
+    draft.name = draft.names[lang].trim();
     busy = true; err = '';
     try {
       const isNew = !draft.id, name = draft.name.trim();
       await saveBudgetCat(draft); await load();
       const c = isNew ? d?.cats.find((x) => x.name === name && x.income === draft.income) : d?.cats.find((x) => x.id === draft.id);
       if (c) pick(c); else snap = key();
-      msg = 'Сохранено ✓';
-    } catch (e) { err = e.message || 'Не удалось сохранить'; }
+      msg = _t('Сохранено ✓');
+    } catch (e) { err = e.message || _t('Не удалось сохранить'); }
     busy = false;
   }
   async function askDel() { del = { n: await countCatOps(draft.id).catch(() => 0), to: '' }; }
   async function doDel() {
     if (!del?.to) return; busy = true;
     try { await deleteBudgetCat(draft.id, d.cats.find((x) => String(x.id) === String(del.to))?.id); draft = null; del = null; await load(); }
-    catch (e) { err = e.message || 'Не удалось удалить'; }
+    catch (e) { err = e.message || _t('Не удалось удалить'); }
     busy = false;
   }
   const S = $derived(draft && draft.id ? six(draft.id) : null);
@@ -98,77 +103,77 @@
 
 <section class="dp">
   <div class="dh">
-    <div class="t"><button class="bk" onclick={closeCats}><span class="ch">‹</span>Бюджет</button><h1>Категории</h1><div class="sb">из каких денег платится каждая категория и как она тратится</div></div>
-    <div class="sg">{#each [`Расходы · ${exp.length}`, `Доходы · ${inc.length}`] as n, i (i)}<button class:on={tab === i} onclick={() => { tab = i; only = ''; draft = null; }}>{n}</button>{/each}</div>
-    <label class="srch"><Icon name="search" size={15} /><input bind:value={q} placeholder="Найти категорию" aria-label="Найти категорию" /></label>
-    <button class="btn gold" onclick={() => pick(null)}><Icon name="plus" size={15} />Категория</button>
+    <div class="t"><button class="bk" onclick={closeCats}><span class="ch">‹</span>{_t('Бюджет')}</button><h1>{_t('Категории')}</h1><div class="sb">{_t('из каких денег платится каждая категория и как она тратится')}</div></div>
+    <div class="sg">{#each [_t('Расходы · {a}', { a: exp.length }), _t('Доходы · {a}', { a: inc.length })] as n, i (i)}<button class:on={tab === i} onclick={() => { tab = i; only = ''; draft = null; }}>{n}</button>{/each}</div>
+    <label class="srch"><Icon name="search" size={15} /><input bind:value={q} placeholder={_t('Найти категорию')} aria-label={_t('Найти категорию')} /></label>
+    <button class="btn gold" onclick={() => pick(null)}><Icon name="plus" size={15} />{_t('Категория')}</button>
   </div>
 
   {#if d}
     {#if tab === 0}
       <div class="rise"><CatsHead nEnv={withE.length} nCash={noE.length} bind:only wide>
         <div class="kps">
-          <div class="kp"><span>Обязательных</span><b>{exp.filter((c) => c.mand).length}</b></div>
-          <div class="kp"><span>Доходов</span><b>{inc.length}</b></div>
-          <div class="kp"><span>Без плана</span><b class="gd">{noPlan}</b></div>
-          <div class="kp"><span>Правил</span><b>{nRules ?? '…'}</b></div>
+          <div class="kp"><span>{_t('Обязательных')}</span><b>{exp.filter((c) => c.mand).length}</b></div>
+          <div class="kp"><span>{_t('Доходов')}</span><b>{inc.length}</b></div>
+          <div class="kp"><span>{_t('Без плана')}</span><b class="gd">{noPlan}</b></div>
+          <div class="kp"><span>{_t('Правил')}</span><b>{nRules ?? '…'}</b></div>
         </div>
       </CatsHead></div>
     {/if}
 
     <div class="dg">
       <div class="lux c8 tb">
-        <div class="ct th"><span>Категория {#if !tab}<em><i class="md"></i>обязательная</em>{/if}</span><span>{tab ? 'Группа' : 'Конверт'}</span><span class="r">В месяц</span><span class="r rl">Правил</span></div>
+        <div class="ct th"><span>{_t('Категория')} {#if !tab}<em><i class="md"></i>{_t('обязательная')}</em>{/if}</span><span>{tab ? _t('Группа') : _t('Конверт')}</span><span class="r">{_t('В месяц')}</span><span class="r rl">{_t('Правил')}</span></div>
         {#each list as c (c.id)}
           {@const e = envOf(c.env)}
           {@const v = avg(c.id)}
           <button class="ct rw" class:sel={sel === c.id} onclick={() => pick(c)}>
             <span class="nm"><span class="ic"><Icon name={c.icon} size={16} /></span><span class="m"><b>{c.name}{#if c.mand}<i class="md"></i>{/if}</b><small>{modeLine(c)}</small></span></span>
-            <span><span class="tag">{c.income ? c.grp : e ? '✉ ' + e.name : '₴ Из Cash'}</span>{#if e}<small class="pk">в кармашке {fmt(c.pocket ?? 0)} ₴</small>{/if}</span>
+            <span><span class="tag">{c.income ? _t(c.grp) : e ? '✉ ' + e.name : _t('₴ Из Cash')}</span>{#if e}<small class="pk">{_t('в кармашке')} {fmt(c.pocket ?? 0)} ₴</small>{/if}</span>
             <span class="r">{v == null ? '…' : v ? fmt(Math.round(v)) + ' ₴' : '—'}</span>
             <span class="r mu rl">{rules ? rulesOf(c.id) : '…'}</span>
           </button>
         {/each}
-        {#if !list.length}<p class="msg">{q ? 'Ничего не нашлось' : 'Здесь пока пусто'}</p>{/if}
+        {#if !list.length}<p class="msg">{q ? _t('Ничего не нашлось') : _t('Здесь пока пусто')}</p>{/if}
       </div>
 
       <div class="lux c4 ed">
         {#if draft}
-          <div class="cap"><span class="dot"></span>{draft.id ? 'Редактирование' : draft.income ? 'Новая категория дохода' : 'Новая категория расхода'}</div>
-          <div class="nmr"><button class="ic big" title="Иконка" onclick={() => (icons = !icons)}><Icon name={draft.icon} size={20} /></button><input class="inp" bind:value={draft.name} placeholder="Название" maxlength="40" aria-label="Название" oninput={() => (msg = '')} /></div>
+          <div class="cap"><span class="dot"></span>{draft.id ? _t('Редактирование') : draft.income ? _t('Новая категория дохода') : _t('Новая категория расхода')}</div>
+          <div class="nmr"><button class="ic big" title={_t('Иконка')} onclick={() => (icons = !icons)}><Icon name={draft.icon} size={20} /></button><div class="nmf"><NameFields bind:names={draft.names} placeholder={_t('Название')} oninput={() => (msg = '')} /></div></div>
           {#if icons}<div class="ig">{#each ICONS as i (i)}<button class:on={draft.icon === i} onclick={() => { draft.icon = i; icons = false; }}><Icon name={i} size={18} /></button>{/each}</div>{/if}
           {#if !draft.income}
-            <div class="fr"><span>Обязательная</span><button class="tg" class:on={draft.mand} onclick={() => (draft.mand = !draft.mand)} aria-label="Обязательная"></button></div>
-            <div class="fr"><span>Конверт</span>
-              <select class="dd" aria-label="Конверт" value={draft.env ?? ''} onchange={(ev) => (draft.env = d.envs.find((x) => String(x.id) === ev.currentTarget.value)?.id ?? null)}>
-                <option value="">₴ Без конверта · из Cash</option>
-                {#each d.envs as e (e.id)}<option value={e.id}>✉ {e.name}{mates(e.id).length ? ` (вместе с ${mates(e.id).join(', ')})` : ''}</option>{/each}
+            <div class="fr"><span>{_t('Обязательная')}</span><button class="tg" class:on={draft.mand} onclick={() => (draft.mand = !draft.mand)} aria-label={_t('Обязательная')}></button></div>
+            <div class="fr"><span>{_t('Конверт')}</span>
+              <select class="dd" aria-label={_t('Конверт')} value={draft.env ?? ''} onchange={(ev) => (draft.env = d.envs.find((x) => String(x.id) === ev.currentTarget.value)?.id ?? null)}>
+                <option value="">₴ {_t('Без конверта · из Cash')}</option>
+                {#each d.envs as e (e.id)}<option value={e.id}>✉ {e.name}{mates(e.id).length ? _t(' (вместе с {a})', { a: mates(e.id).join(', ') }) : ''}</option>{/each}
               </select></div>
-            <div class="blk"><div class="lb">Как тратится</div><div class="chips">{#each MODES as m (m)}<button class="chip" class:on={draft.mode === m} onclick={() => (draft.mode = m)}>{m}</button>{/each}</div>
-              {#if draft.mode === 'Частями'}<div class="st"><span>Частей в месяц</span><button onclick={() => (draft.parts = Math.max(2, draft.parts - 1))}>−</button><b>{draft.parts}</b><button onclick={() => (draft.parts = Math.min(8, draft.parts + 1))}>+</button></div>{/if}</div>
+            <div class="blk"><div class="lb">{_t('Как тратится')}</div><div class="chips">{#each MODES as m (m)}<button class="chip" class:on={draft.mode === m} onclick={() => (draft.mode = m)}>{m}</button>{/each}</div>
+              {#if draft.mode === 'Частями'}<div class="st"><span>{_t('Частей в месяц')}</span><button onclick={() => (draft.parts = Math.max(2, draft.parts - 1))}>−</button><b>{draft.parts}</b><button onclick={() => (draft.parts = Math.min(8, draft.parts + 1))}>+</button></div>{/if}</div>
           {:else}
-            <div class="blk"><div class="lb">Группа дохода</div><div class="chips">{#each GRP as g (g)}<button class="chip" class:on={draft.grp === g} onclick={() => (draft.grp = g)}>{g}</button>{/each}</div></div>
+            <div class="blk"><div class="lb">{_t('Группа дохода')}</div><div class="chips">{#each GRP as g (g)}<button class="chip" class:on={draft.grp === g} onclick={() => (draft.grp = g)}>{g}</button>{/each}</div></div>
           {/if}
           {#if draft.id}
-            <div class="blk"><div class="sb">6 мес. · в среднем {avg(draft.id) == null ? '…' : fmt(Math.round(avg(draft.id))) + ' ₴'}</div>
+            <div class="blk"><div class="sb">{_t('6 мес. · в среднем')} {avg(draft.id) == null ? '…' : fmt(Math.round(avg(draft.id))) + ' ₴'}</div>
               {#if S}<div class="mb">{#each S as v, i (i)}<div title="{fmt(Math.round(v))} ₴"><i style:height="{Math.max(3, (v / sMax) * 100)}%" style:animation-delay="{i * 50}ms"></i><span>{hist.months[i].label}</span></div>{/each}</div>{/if}
             </div>
-            <div class="two"><button class="btn" onclick={() => openCatOps(draft, bg.ym)}>Операции</button><button class="btn" onclick={openRules}>Правил: {rules ? rulesOf(draft.id) : '…'}</button></div>
+            <div class="two"><button class="btn" onclick={() => openCatOps(draft, bg.ym)}>{_t('Операции')}</button><button class="btn" onclick={openRules}>{_t('Правил')}: {rules ? rulesOf(draft.id) : '…'}</button></div>
           {/if}
           {#if err}<p class="er">{err}</p>{/if}
-          <button class="btn gold sv" disabled={busy || !dirty} onclick={save}>{busy ? 'Сохраняю…' : msg && !dirty ? msg : draft.id ? 'Сохранить' : 'Создать категорию'}</button>
+          <button class="btn gold sv" disabled={busy || !dirty} onclick={save}>{busy ? _t('Сохраняю…') : msg && !dirty ? msg : draft.id ? _t('Сохранить') : _t('Создать категорию')}</button>
           {#if draft.id}
             {#if del}
-              <div class="del"><div class="sb">{del.n ? `${del.n} ${plural(del.n, 'операция', 'операции', 'операций')} и правила перейдут в:` : 'Операции и правила перейдут в:'}</div>
-                <select class="dd" bind:value={del.to} aria-label="Перенести в категорию"><option value="">Выбери категорию</option>{#each d.cats.filter((x) => x.id !== draft.id && x.income === draft.income) as x (x.id)}<option value={x.id}>{x.name}</option>{/each}</select>
-                <div class="two"><button class="btn" onclick={() => (del = null)}>Отмена</button><button class="btn dng" disabled={!del.to || busy} onclick={doDel}>Удалить</button></div></div>
-            {:else}<button class="lnk" onclick={askDel}>Удалить категорию…</button>{/if}
+              <div class="del"><div class="sb">{del.n ? _t('{a} {b} и правила перейдут в:', { a: del.n, b: plural(del.n, _t('операция'), _t('операции'), _t('операций')) }) : _t('Операции и правила перейдут в:')}</div>
+                <select class="dd" bind:value={del.to} aria-label={_t('Перенести в категорию')}><option value="">{_t('Выбери категорию')}</option>{#each d.cats.filter((x) => x.id !== draft.id && x.income === draft.income) as x (x.id)}<option value={x.id}>{x.name}</option>{/each}</select>
+                <div class="two"><button class="btn" onclick={() => (del = null)}>{_t('Отмена')}</button><button class="btn dng" disabled={!del.to || busy} onclick={doDel}>{_t('Удалить')}</button></div></div>
+            {:else}<button class="lnk" onclick={askDel}>{_t('Удалить категорию…')}</button>{/if}
           {/if}
-        {:else}<p class="msg">Выбери категорию в таблице</p>{/if}
+        {:else}<p class="msg">{_t('Выбери категорию в таблице')}</p>{/if}
       </div>
     </div>
-    <p class="sb nt">Конверт показывает, из каких денег платится категория: с конвертом копят заранее, без конверта платят сразу из Cash. «В месяц» — средние траты за 6 месяцев, когда они были.</p>
-  {:else}<p class="msg">{err || 'Загружаю категории…'}</p>{/if}
+    <p class="sb nt">{_t('Конверт показывает, из каких денег платится категория: с конвертом копят заранее, без конверта платят сразу из Cash. «В месяц» — средние траты за 6 месяцев, когда они были.')}</p>
+  {:else}<p class="msg">{err || _t('Загружаю категории…')}</p>{/if}
 </section>
 
 <style>
@@ -197,7 +202,8 @@
   .ed { display: flex; flex-direction: column; position: sticky; top: 12px; }
   .cap { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #a99366; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: #E8C277; box-shadow: 0 0 8px #E8C277; }
-  .nmr { display: flex; align-items: center; gap: 12px; margin: 12px 0 6px; }
+  .nmr { display: flex; align-items: flex-start; gap: 12px; margin: 12px 0 6px; }
+  .nmf { flex: 1; min-width: 0; }
   .ic.big { width: 44px; height: 44px; border-radius: 14px; transition: box-shadow .15s; } .ic.big:hover { box-shadow: inset 0 0 0 1px #E8C277; }
   .inp { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 12px; border: 0; outline: none; background: rgba(118, 118, 128, .24); color: #F4EEDD; font: inherit; font-size: 16px; font-weight: 600; }
   .inp:focus { box-shadow: 0 0 0 1.5px #E8C277; }

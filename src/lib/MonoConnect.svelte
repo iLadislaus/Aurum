@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Подключение Monobank: токен → выбор карт. Токен живёт только пока открыто это окно
   import { untrack } from 'svelte';
   import { mw } from './monowin.svelte.js';
@@ -21,7 +22,7 @@
 
   async function look() {
     if (busy) return;
-    if (!token.trim()) { err = 'Вставьте токен'; return; }
+    if (!token.trim()) { err = _t('Вставьте токен'); return; }
     busy = true; err = '';
     try {
       const r = await callMono('accounts', { token: token.trim() });
@@ -32,14 +33,14 @@
   }
   async function connect() {
     if (busy) return;
-    if (!picked.length) { err = 'Выберите хотя бы одну карту'; return; }
+    if (!picked.length) { err = _t('Выберите хотя бы одну карту'); return; }
     busy = true; err = '';
     try {
       const cards = found.accounts.filter((a) => picked.includes(a.id));
       const r = await callMono('connect', { token: token.trim(), label: label.trim(), clientName: found.clientName, cards });
       token = '';
-      done = r.imported ? `Подключено. ${addedLabel(r.imported.created)} за 31 день` : `Подключено. Операции пока не загрузились: ${r.importNote}`;
-      if (r.pending?.length) done += '. Остальные карты догрузите в окне Monobank через минуту';
+      done = r.imported ? _t('Подключено. {a} за 31 день', { a: addedLabel(r.imported.created) }) : _t('Подключено. Операции пока не загрузились: {a}', { a: r.importNote });
+      if (r.pending?.length) done += _t('. Остальные карты догрузите в окне Monobank через минуту');
       prefetchAll(true);
       await refresh('mono', loadMono, true).catch(() => {});
     } catch (e) { err = e.message; }
@@ -47,18 +48,18 @@
   }
 </script>
 
-<FloatWin open={mw.connect} onclose={close} title={done ? 'Готово' : found ? 'Выберите карты' : 'Подключить Monobank'} top={150} z={57}>
+<FloatWin open={mw.connect} onclose={close} title={done ? _t('Готово') : found ? _t('Выберите карты') : _t('Подключить Monobank')} top={150} z={57}>
   <div class="bd">
     {#if done}
       <p class="hint ok" role="status">{done}</p>
-      <button class="go" onclick={close}>Закрыть</button>
+      <button class="go" onclick={close}>{_t('Закрыть')}</button>
     {:else if !found}
-      <p class="hint">Токен берётся на api.monobank.ua</p>
-      <div class="grp"><input class="tk" type="password" placeholder="Вставьте токен" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={token} oninput={() => (err = '')} /></div>
+      <p class="hint">{_t('Токен берётся на api.monobank.ua')}</p>
+      <div class="grp"><input class="tk" type="password" placeholder={_t('Вставьте токен')} autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={token} oninput={() => (err = '')} /></div>
       {#if err}<p class="er">{err}</p>{/if}
-      <button class="go" disabled={busy} onclick={look}>{busy ? 'Спрашиваю банк…' : 'Показать карты'}</button>
+      <button class="go" disabled={busy} onclick={look}>{busy ? _t('Спрашиваю банк…') : _t('Показать карты')}</button>
     {:else}
-      <div class="grp"><label class="r"><span>Название</span><input maxlength="30" bind:value={label} /></label></div>
+      <div class="grp"><label class="r"><span>{_t('Название')}</span><input maxlength="30" bind:value={label} /></label></div>
       {#each found.accounts as a (a.id)}
         <button class="pk" class:on={picked.includes(a.id)} aria-pressed={picked.includes(a.id)} onclick={() => toggle(a.id)}>
           <span class="m"><b>{a.name || (TYPE[a.type] ?? a.type)}</b><small>{a.maskedPan[0] ? '•• ' + a.maskedPan[0].slice(-4) + ' · ' : ''}{cash((a.balance - a.creditLimit) / 100, 2, a.currency)}</small></span>
@@ -66,7 +67,7 @@
         </button>
       {/each}
       {#if err}<p class="er">{err}</p>{/if}
-      <button class="go" disabled={busy} onclick={connect}>{busy ? 'Подключаю…' : 'Подключить'}</button>
+      <button class="go" disabled={busy} onclick={connect}>{busy ? _t('Подключаю…') : _t('Подключить')}</button>
     {/if}
   </div>
 </FloatWin>

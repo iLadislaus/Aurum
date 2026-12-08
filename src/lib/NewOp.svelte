@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   import { untrack } from 'svelte';
   import { no, closeNewOp } from './newop.svelte.js';
   import { peek, refresh, put } from './cache.svelte.js';
@@ -13,7 +14,7 @@
   import CardFace from './CardFace.svelte';
   import { cardTheme } from './format.js';
 
-  const TYPES = [['EXPENSE', 'Расход'], ['INCOME', 'Доход'], ['RETURN', 'Возврат'], ['TRANSFER', 'Перевод']];
+  const TYPES = [['EXPENSE', _t('Расход')], ['INCOME', _t('Доход')], ['RETURN', _t('Возврат')], ['TRANSFER', _t('Перевод')]];
   const SYM = { UAH: '₴', USD: '$', EUR: '€' };
   let type = $state('EXPENSE'), note = $state(''), amt = $state(''), amt2 = $state('');
   let accId = $state(null), fromId = $state(null), toId = $state(null), catId = $state(null);
@@ -43,10 +44,10 @@
   const groups = $derived.by(() => {
     const m = new Map();
     for (const a of pool) { if (!m.has(a.grp)) m.set(a.grp, []); m.get(a.grp).push(a); }
-    return [...m].map(([t, l]) => ({ t, l }));
+    return [...m].map(([t, l]) => ({ t, l, label: _t(t) }));
   });
   const cats = $derived((catData()?.list ?? []).filter((c) => (type === 'INCOME' ? c.type === 'INCOME' : c.type === 'EXPENSE' && (type !== 'RETURN' || !c.debt))));
-  const plainCats = $derived(cats.filter((c) => !c.debt && c.name !== 'FX income'));
+  const plainCats = $derived(cats.filter((c) => !c.debt && (c.raw ?? c.name) !== 'FX income'));
   const acc = (id) => accs.find((a) => a.id === id);
   const num = (v) => Number(String(v).replace(/\s/g, '').replace(',', '.')) || 0;
   const total = $derived(num(amt));
@@ -63,7 +64,7 @@
     if (isTr || split || (no.edit && no.edit.action !== 'TRANSFER')) return 'op';
     const c = cats.find((x) => x.id === catId);
     if (c?.debt) return type === 'INCOME' ? 'taken' : type === 'EXPENSE' ? 'repay' : 'op';
-    return c?.name === 'FX income' && type === 'INCOME' ? 'fxin' : 'op';
+    return (c?.raw ?? c?.name) === 'FX income' && type === 'INCOME' ? 'fxin' : 'op';
   });
   const debtC = $derived(debtId === 'new' ? newCur : debt?.currency ?? null);
   const payC = $derived(payCur ?? debt?.currency ?? 'UAH');
@@ -86,13 +87,13 @@
   const fx = $derived(!!fxTo && fxFrom !== fxTo && (isTr || mode === 'taken' || mode === 'repay'));
   const rateVal = $derived(total > 0 && num(amt2) > 0 ? (fxFrom === 'UAH' ? total / num(amt2) : num(amt2) / total) : 0);
   const covered = $derived(fx ? num(amt2) : total);
-  const l2 = $derived(mode === 'taken' ? 'Получено на счёт' : mode === 'repay' ? 'Покроет' : 'Зачислится');
-  const l1 = $derived(mode === 'taken' ? 'Долг' : mode === 'repay' ? 'Платите' : 'Отдаёшь');
+  const l2 = $derived(mode === 'taken' ? _t('Получено на счёт') : mode === 'repay' ? _t('Покроет') : _t('Зачислится'));
+  const l1 = $derived(mode === 'taken' ? _t('Долг') : mode === 'repay' ? _t('Платите') : _t('Отдаёшь'));
   const dn = (v, c) => `${fmt(v, v % 1 ? 2 : 0)} ${SYM[c] ?? c}`;
   const debtInfo = $derived.by(() => {
     if (!debt || !(total > 0)) return '';
     if (mode === 'taken') return `−${dn(debt.amount, debt.currency)} → −${dn(debt.amount + total, debt.currency)}`;
-    if (mode === 'repay') { const r = Math.max(0, +(debt.amount - covered).toFixed(2)); return r ? `−${dn(debt.amount, debt.currency)} → −${dn(r, debt.currency)}` : `−${dn(debt.amount, debt.currency)} → долг закрыт`; }
+    if (mode === 'repay') { const r = Math.max(0, +(debt.amount - covered).toFixed(2)); return r ? `−${dn(debt.amount, debt.currency)} → −${dn(r, debt.currency)}` : _t('−{a} → долг закрыт', { a: dn(debt.amount, debt.currency) }); }
     return '';
   });
   // итог перевода: остатки «до → после» (при правке операции остаток уже учитывает её, поэтому без них)
@@ -105,7 +106,7 @@
     if (rateIn == null || !(r > 0) || !(total > 0)) return;
     amt2 = fmtIn(fxFrom === 'UAH' ? total / r : total * r);
   }
-  const title = $derived(no.edit ? 'Изменить операцию' : isTr && acc(fromId)?.grp === 'Мне должны' ? 'Мне вернули' : 'Новая операция');
+  const title = $derived(no.edit ? _t('Изменить операцию') : isTr && acc(fromId)?.grp === 'Мне должны' ? _t('Мне вернули') : _t('Новая операция'));
   const localInput = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
 
   $effect(() => {
@@ -182,45 +183,45 @@
   const pockets = $derived(pocketEnv ? envMates(pocketEnv) : []);
   $effect(() => { if (pocketId != null && !pockets.some((c) => c.id === pocketId)) pocketId = null; });
 
-  const catName = $derived(split ? 'Несколько категорий' : catOf(catId)?.name ?? 'Выбери категорию');
+  const catName = $derived(split ? _t('Несколько категорий') : catOf(catId)?.name ?? _t('Выбери категорию'));
   const heroIcon = $derived((split ? catOf(parts[0]?.id) : catOf(catId))?.icon ?? 'tag');
   const kind = $derived(TYPES.find((t) => t[0] === type)[1].toUpperCase());
   const theme = $derived(type === 'TRANSFER' ? null : cardTheme(acc(accId)?.name));
   // что не так — подсказываем текстом при нажатии «Сохранить», как в старом приложении
   const problem = $derived.by(() => {
-    if (!(total > 0)) return 'Введи сумму больше нуля.';
+    if (!(total > 0)) return _t('Введи сумму больше нуля.');
     if (type === 'TRANSFER') {
-      if (!fromId || !toId) return 'Выбери оба счёта.';
-      if (fromId === toId) return 'Счета перевода должны отличаться.';
+      if (!fromId || !toId) return _t('Выбери оба счёта.');
+      if (fromId === toId) return _t('Счета перевода должны отличаться.');
       const fa = acc(fromId);
-      if (fa?.grp === 'Мне должны' && !no.edit && fa.bal != null && total > fa.bal + 0.005) return 'Возврат больше суммы долга.';
-      if (fx && !(num(amt2) > 0)) return 'Укажи, сколько зачислится.';
+      if (fa?.grp === 'Мне должны' && !no.edit && fa.bal != null && total > fa.bal + 0.005) return _t('Возврат больше суммы долга.');
+      if (fx && !(num(amt2) > 0)) return _t('Укажи, сколько зачислится.');
       return '';
     }
     if (mode === 'taken') {
-      if (!debtId) return 'Выбери, у кого взяли.';
-      if (debtId === 'new' && !newName.trim()) return 'Укажи, у кого взяли.';
-      if (!debtC) return 'Выберите валюту долга';
-      if (!accId) return 'Выбери счёт.';
-      if (fx && !(num(amt2) > 0)) return 'Укажи, сколько зачислится на счёт.';
+      if (!debtId) return _t('Выбери, у кого взяли.');
+      if (debtId === 'new' && !newName.trim()) return _t('Укажи, у кого взяли.');
+      if (!debtC) return _t('Выберите валюту долга');
+      if (!accId) return _t('Выбери счёт.');
+      if (fx && !(num(amt2) > 0)) return _t('Укажи, сколько зачислится на счёт.');
       return '';
     }
     if (mode === 'repay') {
-      if (!debt) return 'Выбери долг.';
-      if (!accId) return 'Нет счёта в этой валюте.';
-      if (accId === debt.id) return 'Нельзя гасить долг с самого долга.';
-      if (fx && !(num(amt2) > 0)) return 'Укажи, сколько покроет.';
-      if (covered > debt.amount + 0.005) return 'Платёж больше долга.';
+      if (!debt) return _t('Выбери долг.');
+      if (!accId) return _t('Нет счёта в этой валюте.');
+      if (accId === debt.id) return _t('Нельзя гасить долг с самого долга.');
+      if (fx && !(num(amt2) > 0)) return _t('Укажи, сколько покроет.');
+      if (covered > debt.amount + 0.005) return _t('Платёж больше долга.');
       return '';
     }
-    if (mode === 'fxin' && !accId) return 'Нет валютного счёта в этой валюте.';
-    if (!accId) return 'Выбери счёт.';
+    if (mode === 'fxin' && !accId) return _t('Нет валютного счёта в этой валюте.');
+    if (!accId) return _t('Выбери счёт.');
     if (split) {
-      if (parts.length < 2 || eff.some((p) => !p.id || !(p.v > 0))) return 'Добавь минимум две категории с суммами.';
-      if (left !== 0) return 'Сумма частей не равна сумме операции.';
+      if (parts.length < 2 || eff.some((p) => !p.id || !(p.v > 0))) return _t('Добавь минимум две категории с суммами.');
+      if (left !== 0) return _t('Сумма частей не равна сумме операции.');
       return '';
     }
-    return catId ? '' : 'Выбери категорию.';
+    return catId ? '' : _t('Выбери категорию.');
   });
 
   async function save() {
@@ -246,14 +247,14 @@
       if (type === 'TRANSFER' && !no.acc && !no.edit) localStorage.setItem('aurum.lastTransfer', JSON.stringify({ from: fromId, to: toId }));
       ok = true; prefetchAll(true);
       setTimeout(closeNewOp, 850);
-    } catch (e) { err = e.message || 'Не удалось сохранить'; busy = false; }
+    } catch (e) { err = e.message || _t('Не удалось сохранить'); busy = false; }
   }
 </script>
 
 {#snippet list(cur, pick, side)}
   <div class="mn {side}" role="listbox">
     {#each groups as g (g.t)}
-      <h6>{g.t}</h6>
+      <h6>{g.label}</h6>
       {#each g.l as a (a.id)}
         <button class="mi" class:on={a.id === cur} role="option" aria-selected={a.id === cur} onclick={() => pick(a.id)}>
           <Icon name={a.icon} size={19} /><span>{a.name}</span>{#if a.id === cur}<i class="ck"><Icon name="check" size={17} /></i>{/if}
@@ -265,7 +266,7 @@
 
 <Sheet open={no.open} onclose={closeNewOp} fit minh="86%" {title} z={57}>
   <div class="bd" class:in={no.open}>
-    {#if menu}<button class="mb" aria-label="Закрыть список" onclick={() => (menu = null)}></button>{/if}
+    {#if menu}<button class="mb" aria-label={_t('Закрыть список')} onclick={() => (menu = null)}></button>{/if}
     <div class="seg" style:--n={TYPES.findIndex((t) => t[0] === type)}>
       <i class="pl"></i>
       {#each TYPES as t (t[0])}<button class:on={type === t[0]} onclick={() => setType(t[0])}>{t[1]}</button>{/each}
@@ -281,17 +282,17 @@
       {#snippet acct()}
         {#if type === 'TRANSFER'}
           <div class="dw">
-            <button class="dd" class:o={menu === 'from'} onclick={() => (menu = menu === 'from' ? null : 'from')}><small>Откуда</small><span><b>{acc(fromId)?.name ?? '…'}</b><Icon name="chevron" size={14} /></span></button>
+            <button class="dd" class:o={menu === 'from'} onclick={() => (menu = menu === 'from' ? null : 'from')}><small>{_t('Откуда')}</small><span><b>{acc(fromId)?.name ?? '…'}</b><Icon name="chevron" size={14} /></span></button>
             {#if menu === 'from'}{@render list(fromId, pickFrom, 'l')}{/if}
           </div>
-          <button class="sw" aria-label="Поменять счета местами" onclick={swap}><Icon name="swap" size={22} /></button>
+          <button class="sw" aria-label={_t('Поменять счета местами')} onclick={swap}><Icon name="swap" size={22} /></button>
           <div class="dw">
-            <button class="dd" class:o={menu === 'to'} onclick={() => (menu = menu === 'to' ? null : 'to')}><small>Куда</small><span><b>{acc(toId)?.name ?? '…'}</b><Icon name="chevron" size={14} /></span></button>
+            <button class="dd" class:o={menu === 'to'} onclick={() => (menu = menu === 'to' ? null : 'to')}><small>{_t('Куда')}</small><span><b>{acc(toId)?.name ?? '…'}</b><Icon name="chevron" size={14} /></span></button>
             {#if menu === 'to'}{@render list(toId, pickTo, 'r')}{/if}
           </div>
         {:else}
           <div class="dw">
-            <button class="dd" class:o={menu === 'acc'} onclick={() => (menu = menu === 'acc' ? null : 'acc')}><small>{type === 'INCOME' || type === 'RETURN' ? 'На счёт' : 'Со счёта'}</small><span><b>{acc(accId)?.name ?? '…'}</b><Icon name="chevron" size={14} /></span></button>
+            <button class="dd" class:o={menu === 'acc'} onclick={() => (menu = menu === 'acc' ? null : 'acc')}><small>{type === 'INCOME' || type === 'RETURN' ? _t('На счёт') : _t('Со счёта')}</small><span><b>{acc(accId)?.name ?? '…'}</b><Icon name="chevron" size={14} /></span></button>
             {#if menu === 'acc'}{@render list(accId, pickAcc, theme ? 'l' : 'r')}{/if}
           </div>
         {/if}
@@ -299,37 +300,37 @@
     </CardFace>
 
     {#if !isTr && !split}
-      <div class="lb">Категория</div>
+      <div class="lb">{_t('Категория')}</div>
       <div class="rb">
         {#each cats as c (c.id)}<button class="cc" class:on={catId === c.id} onclick={() => { catId = c.id; err = ''; }}><span><Icon name={c.icon} size={19} /></span>{c.name}</button>{/each}
       </div>
     {/if}
 
     {#if pockets.length}
-      <div class="lb">Кармашек конверта</div>
+      <div class="lb">{_t('Кармашек конверта')}</div>
       <div class="ch">
         {#each pockets as c (c.id)}<button class="pp" class:on={pocketId === c.id} onclick={() => (pocketId = pocketId === c.id ? null : c.id)}>{c.name}</button>{/each}
-        <button class="pp" class:on={pocketId == null} onclick={() => (pocketId = null)}>Общее</button>
+        <button class="pp" class:on={pocketId == null} onclick={() => (pocketId = null)}>{_t('Общее')}</button>
       </div>
     {/if}
 
     {#if mode === 'taken' || mode === 'repay'}
-      <div class="lb">{mode === 'taken' ? 'У кого взяли' : 'Какой долг гасите'}</div>
+      <div class="lb">{mode === 'taken' ? _t('У кого взяли') : _t('Какой долг гасите')}</div>
       <div class="ch">
         {#each debts as d (d.id)}<button class="pp" class:on={debtId === d.id} onclick={() => pickDebt(d.id)}>{d.name} · {SYM[d.currency] ?? d.currency}</button>{/each}
-        {#if mode === 'taken'}<button class="pp" class:on={debtId === 'new'} onclick={() => { debtId = 'new'; err = ''; }}>＋ Новый</button>{/if}
+        {#if mode === 'taken'}<button class="pp" class:on={debtId === 'new'} onclick={() => { debtId = 'new'; err = ''; }}>＋ {_t('Новый')}</button>{/if}
       </div>
       {#if debtId === 'new'}
-        <div class="rows"><label class="rr"><span>Имя</span><input class="tx" placeholder="Например, Nana" bind:value={newName} oninput={() => (err = '')} /></label></div>
-        <div class="lb">Валюта долга</div>
+        <div class="rows"><label class="rr"><span>{_t('Имя')}</span><input class="tx" placeholder={_t('Например, Nana')} bind:value={newName} oninput={() => (err = '')} /></label></div>
+        <div class="lb">{_t('Валюта долга')}</div>
         <div class="ch">{#each CUR as c (c)}<button class="pp" class:on={newCur === c} onclick={() => { newCur = c; err = ''; }}>{SYM[c]} {c}</button>{/each}</div>
       {/if}
       {#if mode === 'repay'}
-        <div class="lb">В какой валюте платите</div>
+        <div class="lb">{_t('В какой валюте платите')}</div>
         <div class="ch">{#each CUR as c (c)}<button class="pp" class:on={payC === c} onclick={() => { payCur = c; rateIn = null; err = ''; }}>{SYM[c]} {c}</button>{/each}</div>
       {/if}
     {:else if mode === 'fxin'}
-      <div class="lb">Валюта</div>
+      <div class="lb">{_t('Валюта')}</div>
       <div class="ch">{#each ['USD', 'EUR'] as c (c)}<button class="pp" class:on={fxC === c} onclick={() => { fxCur = c; err = ''; }}>{SYM[c]} {c}</button>{/each}</div>
     {/if}
 
@@ -340,41 +341,41 @@
           <i>→</i>
           <label><small>{l2}, {SYM[fxTo] ?? fxTo}</small><input inputmode="decimal" placeholder="0" bind:value={amt2} oninput={() => { rateIn = null; err = ''; }} /></label>
         </div>
-        <label class="rr"><span>Курс{fxFrom === 'UAH' || fxTo === 'UAH' ? `, ₴ за ${SYM[fxFrom === 'UAH' ? fxTo : fxFrom]}` : ''}</span>
+        <label class="rr"><span>{_t('Курс')}{fxFrom === 'UAH' || fxTo === 'UAH' ? _t(', ₴ за {a}', { a: SYM[fxFrom === 'UAH' ? fxTo : fxFrom] }) : ''}</span>
           <input inputmode="decimal" placeholder="0" value={rateIn ?? (rateVal ? fmtRate(rateVal) : '')} oninput={(e) => { rateIn = e.currentTarget.value; recalc(); }} /></label>
       {/if}
-      {#if debtInfo}<div class="rr"><span>Долг {debt?.name}</span><b class="di">{debtInfo}</b></div>{/if}
-      <label class="rr"><span>Дата</span><input type="datetime-local" bind:value={when} /></label>
-      <label class="rr"><span>Заметка</span><input class="tx" placeholder={type === 'TRANSFER' ? 'Заметка к переводу' : 'Магазин или заметка'} bind:value={note} /></label>
+      {#if debtInfo}<div class="rr"><span>{_t('Долг')} {debt?.name}</span><b class="di">{debtInfo}</b></div>{/if}
+      <label class="rr"><span>{_t('Дата')}</span><input type="datetime-local" bind:value={when} /></label>
+      <label class="rr"><span>{_t('Заметка')}</span><input class="tx" placeholder={type === 'TRANSFER' ? _t('Заметка к переводу') : _t('Магазин или заметка')} bind:value={note} /></label>
       {#if type !== 'TRANSFER'}
-        {#if !split && mode === 'op'}<button class="rr" onclick={() => (remember = !remember)}><span>Запомнить для этой категории</span><i class="tg" class:on={remember}></i></button>{/if}
-        {#if mode === 'op'}<button class="rr" onclick={openSplit}><span>Разделить</span><i class="tg" class:on={split}></i></button>{/if}
+        {#if !split && mode === 'op'}<button class="rr" onclick={() => (remember = !remember)}><span>{_t('Запомнить для этой категории')}</span><i class="tg" class:on={remember}></i></button>{/if}
+        {#if mode === 'op'}<button class="rr" onclick={openSplit}><span>{_t('Разделить')}</span><i class="tg" class:on={split}></i></button>{/if}
       {/if}
     </div>
 
     {#if isTr}
       <div class="tsm">
-        <div class="th">ИТОГ ПЕРЕВОДА</div>
+        <div class="th">{_t('ИТОГ ПЕРЕВОДА')}</div>
         <div class="tf">
-          <div class="ta"><small>Откуда</small><b>{trFrom?.name ?? '…'}</b>{#if sb(trFrom, -total)}<em>{sb(trFrom, -total)}</em>{/if}</div>
+          <div class="ta"><small>{_t('Откуда')}</small><b>{trFrom?.name ?? '…'}</b>{#if sb(trFrom, -total)}<em>{sb(trFrom, -total)}</em>{/if}</div>
           <i class="tar"></i>
-          <div class="ta"><small>Куда</small><b>{trTo?.name ?? '…'}</b>{#if sb(trTo, trIn)}<em>{sb(trTo, trIn)}</em>{/if}</div>
+          <div class="ta"><small>{_t('Куда')}</small><b>{trTo?.name ?? '…'}</b>{#if sb(trTo, trIn)}<em>{sb(trTo, trIn)}</em>{/if}</div>
         </div>
         {#if fx && total > 0 && trIn > 0}<div class="tx2"><span>{dn(total, fxFrom)}</span>×<span>{rateVal ? fmtRate(fxFrom === 'UAH' ? 1 / rateVal : rateVal) : '…'}</span>=<span>{dn(trIn, fxTo)}</span></div>{/if}
-        <div class="tt"><span>{fx ? 'Зачислится' : 'Переводится'}</span><b>{fmt(trIn, 2)}<u>{SYM[fx ? fxTo : cur] ?? ''}</u></b></div>
+        <div class="tt"><span>{fx ? _t('Зачислится') : _t('Переводится')}</span><b>{fmt(trIn, 2)}<u>{SYM[fx ? fxTo : cur] ?? ''}</u></b></div>
       </div>
     {/if}
 
     {#if split}
-      <div class="lb">Категории операции</div>
+      <div class="lb">{_t('Категории операции')}</div>
       <div class="sbar">{#each eff as p}<i style:width="{total > 0 ? Math.min(100, p.v / total * 100) : 0}%"></i>{/each}</div>
-      <div class="sleft"><span>Сумма {fmt(total, 2)} {SYM[cur] ?? cur}</span><b class:ok={total > 0 && left === 0}>{total > 0 && left === 0 ? 'Сходится' : left < 0 ? `Больше на ${fmt(-left, 2)}` : `Осталось ${fmt(left, 2)}`}</b></div>
+      <div class="sleft"><span>{_t('Сумма')} {fmt(total, 2)} {SYM[cur] ?? cur}</span><b class:ok={total > 0 && left === 0}>{total > 0 && left === 0 ? _t('Сходится') : left < 0 ? _t('Больше на {a}', { a: fmt(-left, 2) }) : _t('Осталось {a}', { a: fmt(left, 2) })}</b></div>
       <div class="rows">
         {#each parts as p, i (i)}
           <SwipeRow id={'sp' + i} norepeat dconfirm={false} nodelete={i === 0 || parts.length <= 2} ondelete={() => (parts = parts.filter((_, k) => k !== i))}>
           <div class="pt" class:nx={i > 0}>
-            <label class="pc"><span class="pi"><Icon name={catOf(p.id)?.icon ?? 'tag'} size={17} /></span><span class="pn" class:ph={!p.id}>{catOf(p.id)?.name ?? 'Категория'}</span>
-              <select value={p.id ?? 0} onchange={(e) => { parts[i].id = Number(e.currentTarget.value) || null; err = ''; }}><option value={0}>Категория</option>{#each plainCats as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
+            <label class="pc"><span class="pi"><Icon name={catOf(p.id)?.icon ?? 'tag'} size={17} /></span><span class="pn" class:ph={!p.id}>{catOf(p.id)?.name ?? _t('Категория')}</span>
+              <select value={p.id ?? 0} onchange={(e) => { parts[i].id = Number(e.currentTarget.value) || null; err = ''; }}><option value={0}>{_t('Категория')}</option>{#each plainCats as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
             {#if i === 0}
               <input class="pa main" inputmode="decimal" placeholder="0" value={fsEdit ?? (first ? fmt(first, 2) : '')}
                 onfocus={() => (fsEdit = fmtIn(first))}
@@ -384,14 +385,14 @@
           </div>
           </SwipeRow>
         {/each}
-        <button class="add" onclick={() => (parts = [...parts, { id: null, s: '' }])}>+ Добавить категорию</button>
+        <button class="add" onclick={() => (parts = [...parts, { id: null, s: '' }])}>+ {_t('Добавить категорию')}</button>
       </div>
     {/if}
   </div>
   {#snippet footer()}
     {#if err}<p class="er">{err}</p>{/if}
     <div class="gw"><button class="go" class:ok disabled={busy && !ok} onclick={save}>
-      <span class="t">{busy && !ok ? 'Сохраняю…' : no.edit ? 'Сохранить изменения' : 'Сохранить'}</span>
+      <span class="t">{busy && !ok ? _t('Сохраняю…') : no.edit ? _t('Сохранить изменения') : _t('Сохранить')}</span>
       <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
     </button>{#if ok}<i class="rg"></i>{/if}</div>
   {/snippet}

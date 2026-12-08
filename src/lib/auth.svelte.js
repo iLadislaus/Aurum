@@ -1,16 +1,19 @@
 import { dropCache } from './cache.svelte.js';
 import { clearOps } from './opsstore.js';
 import { sb } from './supabase.js';
+import { syncLang } from './i18n.js';
 
 export const auth = $state({ ready: false, session: null, error: '' });
 
 export function startAuth() {
   sb.auth.getSession().then(({ data }) => {
     auth.session = data.session;
+    syncLang(data.session?.user);
     auth.ready = true;
   });
   sb.auth.onAuthStateChange((_e, s) => {
     auth.session = s;
+    syncLang(s?.user);
     auth.ready = true;
   });
 }

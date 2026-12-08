@@ -1,4 +1,5 @@
 <script>
+  import { _t, plural } from './i18n.js';
   import { untrack } from 'svelte';
   import { da, closeDelete } from './delacct.svelte.js';
   import { countAccountOps, deleteAccount, loadAccounts } from './data.js';
@@ -11,7 +12,7 @@
   const a = $derived(da.acc);
   // окно перезапускается только при открытии другого счёта; фоновые обновления кэша его не трогают
   const key = $derived(da.open && da.acc ? da.acc.id : null);
-  const word = (k) => (k % 10 === 1 && k % 100 !== 11 ? 'операция' : [2, 3, 4].includes(k % 10) && ![12, 13, 14].includes(k % 100) ? 'операции' : 'операций');
+  const word = (k) => plural(k, 'операция', 'операции', 'операций');
 
   // куда можно перенести: любой свой счёт той же валюты (Cash, Wallet, конверты); Monobank и долги не попадают
   function pool(acc) {
@@ -30,37 +31,37 @@
     untrack(() => {
       to = null; busy = false; err = ''; done = ''; n = null;
       cands = pool(da.acc);
-      countAccountOps(id).then((k) => { if (key === id) n = k; }).catch((e) => { err = e.message || 'Не удалось получить операции'; });
+      countAccountOps(id).then((k) => { if (key === id) n = k; }).catch((e) => { err = e.message || _t('Не удалось получить операции'); });
     });
   });
 
   async function go() {
     if (busy || n == null) return;
-    if (n > 0 && !to) { err = 'Выберите счёт для переноса'; return; }
+    if (n > 0 && !to) { err = _t('Выберите счёт для переноса'); return; }
     busy = true; err = '';
     try {
       const name = cands.find((x) => x.id === to)?.name ?? '';
       await deleteAccount(a.id, n > 0 ? to : null);
-      done = n > 0 ? `${n} ${word(n)} перенесено в ${name}` : 'Счёт удалён';
+      done = n > 0 ? _t('{a} {b} перенесено в {c}', { a: n, b: word(n), c: name }) : _t('Счёт удалён');
       refresh('accounts', loadAccounts, true).catch(() => {});
       setTimeout(closeDelete, 1100);
-    } catch (e) { err = e.message || 'Не удалось удалить счёт'; busy = false; }
+    } catch (e) { err = e.message || _t('Не удалось удалить счёт'); busy = false; }
   }
 </script>
 
-<Sheet open={da.open} onclose={closeDelete} fit minh="70%" title={a ? `Удалить «${a.name}»` : 'Удалить счёт'} z={57}>
+<Sheet open={da.open} onclose={closeDelete} fit minh="70%" title={a ? _t('Удалить «{a}»', { a: a.name }) : _t('Удалить счёт')} z={57}>
   <div class="bd">
     {#if done}
       <div class="ok"><span class="ck"><Icon name="check" size={26} /></span><b>{done}</b></div>
     {:else}
       <div class="sb">
-        {#if n == null}Считаю операции…
-        {:else if n === 0}Операций на этом счёте нет. Счёт будет удалён.
-        {:else if !cands.length}На счёте {n} {word(n)}, а подходящего счёта для переноса нет. Сначала создайте другой счёт той же валюты.
-        {:else}На счёте {n} {word(n)}. Выберите, куда их перенести{a?.balance ? `: остаток ${cash(a.balance)} перейдёт вместе с ними` : ''}.{/if}
+        {#if n == null}{_t('Считаю операции…')}
+        {:else if n === 0}{_t('Операций на этом счёте нет. Счёт будет удалён.')}
+        {:else if !cands.length}{_t('На счёте')} {n} {word(n)}, {_t('а подходящего счёта для переноса нет. Сначала создайте другой счёт той же валюты.')}
+        {:else}{_t('На счёте')} {n} {word(n)}. {_t('Выберите, куда их перенести')}{a?.balance ? _t(': остаток {a} перейдёт вместе с ними', { a: cash(a.balance) }) : ''}.{/if}
       </div>
       {#if n !== 0 && cands.length}
-        <div class="lb">Перенести на</div>
+        <div class="lb">{_t('Перенести на')}</div>
         <div class="ls" role="listbox">
           {#each cands as x (x.id)}
             <button class="op" class:s={to === x.id} onclick={() => { to = x.id; err = ''; }}>
@@ -76,7 +77,7 @@
   </div>
   {#snippet footer()}
     {#if !done}
-      <button class="go" class:r={n === 0 || to} disabled={busy || n == null || (n > 0 && !cands.length)} onclick={go}>{busy ? 'Удаляю…' : n === 0 ? 'Удалить' : 'Перенести и удалить'}</button>
+      <button class="go" class:r={n === 0 || to} disabled={busy || n == null || (n > 0 && !cands.length)} onclick={go}>{busy ? _t('Удаляю…') : n === 0 ? _t('Удалить') : _t('Перенести и удалить')}</button>
     {/if}
   {/snippet}
 </Sheet>
