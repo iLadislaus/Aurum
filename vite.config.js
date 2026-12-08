@@ -16,7 +16,5 @@ const versionFile = {
 export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(version) },
-  plugins: [svelte(), versionFile],
-  // вторая страница — быстрый ввод трат по ключу (quick.html), без входа в аккаунт
-  build: { rollupOptions: { input: { main: 'index.html', quick: 'quick.html' } } }
+  plugins: [svelte(), versionFile]
 });
