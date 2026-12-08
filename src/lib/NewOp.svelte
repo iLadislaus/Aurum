@@ -177,11 +177,8 @@
   const fmtIn = (v) => (v ? String(+v.toFixed(2)).replace('.', ',') : '');
   function openSplit() { split = !split; err = ''; if (split) parts = [{ id: catId, s: '' }, { id: null, s: '' }]; else if (parts[0]?.id) catId = parts[0].id; }
   const catOf = (id) => cats.find((c) => c.id === id);
-  // перевод из общего конверта (или в него): спрашиваем, чей это кармашек
-  const envMates = (id) => (catData()?.list ?? []).filter((c) => c.env != null && c.env === id && !c.debt);
-  const pocketEnv = $derived(!isTr ? null : envMates(fromId).length > 1 ? fromId : envMates(toId).length > 1 ? toId : null);
-  const pockets = $derived(pocketEnv ? envMates(pocketEnv) : []);
-  $effect(() => { if (pocketId != null && !pockets.some((c) => c.id === pocketId)) pocketId = null; });
+  // кармашки не выбираются: у старой операции кармашек сохраняется, пока она остаётся переводом того же конверта
+  $effect(() => { const list = catData()?.list; if (pocketId != null && list) { const env = list.find((c) => c.id === pocketId)?.env; if (!isTr || (env !== fromId && env !== toId)) pocketId = null; } });
 
   const catName = $derived(split ? _t('Несколько категорий') : catOf(catId)?.name ?? _t('Выбери категорию'));
   const heroIcon = $derived((split ? catOf(parts[0]?.id) : catOf(catId))?.icon ?? 'tag');
@@ -303,14 +300,6 @@
       <div class="lb">{_t('Категория')}</div>
       <div class="rb">
         {#each cats as c (c.id)}<button class="cc" class:on={catId === c.id} onclick={() => { catId = c.id; err = ''; }}><span><Icon name={c.icon} size={19} /></span>{c.name}</button>{/each}
-      </div>
-    {/if}
-
-    {#if pockets.length}
-      <div class="lb">{_t('Кармашек конверта')}</div>
-      <div class="ch">
-        {#each pockets as c (c.id)}<button class="pp" class:on={pocketId === c.id} onclick={() => (pocketId = pocketId === c.id ? null : c.id)}>{c.name}</button>{/each}
-        <button class="pp" class:on={pocketId == null} onclick={() => (pocketId = null)}>{_t('Общее')}</button>
       </div>
     {/if}
 
