@@ -171,13 +171,6 @@
   .col { display: flex; flex-direction: column; }
   /* карточка баланса тянется на всю высоту ряда, средняя часть забирает остаток — без пустого низа */
   .bal2 { display: flex; } .bal2 > :global(.cd) { flex: 1; display: flex; flex-direction: column; } .bal2 :global(.bud) { flex: 1; }
-  /* верхний ряд ниже (просьба владельца 2026-12-08): ширина та же, высоту задают более плотные отступы и график поменьше */
-  .bal2 :global(.s.top) { padding-top: 30px; padding-bottom: 12px; }
-  .bal2 :global(.sum) { font-size: 38px; }
-  .bal2 :global(.s:not(.hz)) { padding-top: 10px; padding-bottom: 10px; }
-  .dg :global(.grp.wide .cv) { min-height: 150px; }
-  .dg :global(.grp.wide .top) { padding-top: 14px; }
-  .dg :global(.grp.wide .tri > div) { padding-top: 8px; padding-bottom: 8px; }
   .lx { position: relative; border-radius: 26px; padding: 16px 20px 18px; color: #F4EEDD; background: linear-gradient(170deg, #16130B 0%, #0B0B0C 58%, #070708 100%); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.24), 0 18px 40px rgba(184,134,44,.07); }
   .hs { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
   .hs h2 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; }
