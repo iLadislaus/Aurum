@@ -21,7 +21,6 @@
   import { longpress } from '../lib/longpress.js';
   import { openDist } from '../lib/budget.svelte.js';
   import WalletPair from '../accounts/WalletPair.svelte';
-  import CashAll from '../accounts/CashAll.svelte';
 
   // Меню по долгому нажатию: «Новая операция» и «Перевод» открывают окно со счётом, с которого нажали; остальное подключим позже
   const op = (id) => ({ t: _t('Новая операция'), icon: 'plus', run: () => openNewOp(null, { acc: id }) });
@@ -65,8 +64,7 @@
     return her ? { he: w.find((c) => c !== her), she: her } : null;
   });
   let boxes = $derived((d?.cashes ?? []).filter((c) => !pair || (c !== pair.he && c !== pair.she)));
-  let walletSum = $derived(pair ? pair.he.balance + pair.she.balance : 0);
-  let boxSum = $derived(boxes.reduce((t, c) => t + c.balance, 0));
+
   // пустые конверты прячутся под стрелкой, как в iOS
   const isEmpty = (e) => Math.abs(e.balance) < 0.005;
   let envFull = $derived(envList.filter((e) => !isEmpty(e)));
@@ -161,8 +159,6 @@
       {/if}
     </div>
 
-    <div class="rise" style="--i:3"><CashAll box={boxSum} wallets={walletSum} envs={d.envsTotal} /></div>
-
     <div class="sh rise" style="--i:3"><h2>{_t('Карты и наличные')}</h2><span>{cash(d.cardCashTotal)}</span></div>
     <div class="tiles rise" style="--i:3">
       {#each d.cards as c (c.id)}
@@ -242,8 +238,6 @@
     {/if}
   {:else}
     <div class="rise" style="--i:1"><BalanceDetail total={d.total} delta={d.delta} pct={d.pct} cardCash={d.cardCashTotal} envs={d.envsTotal} debt={debtSum} at={d.at} /></div>
-
-    <div class="rise cashw" style="--i:2"><CashAll box={boxSum} wallets={walletSum} envs={d.envsTotal} compact /></div>
 
     <div class="cols">
     <div class="blk">
@@ -377,7 +371,6 @@
   .hm { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12.5px; color: #9A917B; } .hm .on { color: #F6E3A1; font-weight: 600; }
   .pw { grid-column: span 2; }
   .pw.ph { margin-top: 10px; }
-  .cashw { margin-top: 14px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
   .tile { height: 116px; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; color: #F4EEDD; transition: transform .15s, box-shadow .2s; }
   .tile:hover { transform: translateY(-2px); }
