@@ -142,7 +142,7 @@
             {@const e = envOf(c.env)}
             {@const h2 = hint(c, i)}
             <div class="pt rw">
-              <div class="nm"><div class="ic"><Icon name={c.icon} size={16} /></div><div class="m"><b>{c.name}</b><small>{#if c.income}{_t('доход')}{:else if e}✉ {e.name} · <span class="hl">{(e.pockets?.length > 1 ? _t('в кармашке') : _t('в конверте'))} </span>{fmt(c.pocket ?? e.balance)} ₴{:else}₴ {_t('платится из Cash')}{/if}</small></div></div>
+              <div class="nm"><div class="ic"><Icon name={c.icon} size={16} /></div><div class="m"><b>{c.name}</b><small>{#if c.income}{_t('доход')}{:else if e}✉ {e.name}{:else}₴ {_t('платится из Cash')}{/if}</small></div></div>
               {#if i}
                 <span><button class="pk" title={_t('Взять в план')} onclick={() => set(c, i.pp)}>{fmt(i.pp)}</button></span>
                 <span><button class="pk" title={_t('Взять в план')} onclick={() => set(c, i.pf)}>{fmt(Math.round(i.pf))}{#if !c.income && i.pp}<small class:neg={i.pf > i.pp} class:pos={i.pf <= i.pp}>{Math.round((i.pf / i.pp) * 100)}% {_t('плана')}</small>{/if}</button></span>
@@ -154,7 +154,7 @@
         {/if}
       {/each}
     </div>
-    <p class="sb nt">{_t('Накопления в конвертах в план не входят: остаток конверта виден под названием категории. Подсказка под полем сравнивает план со средним: золотая — план заметно ниже обычных трат.')}</p>
+    <p class="sb nt">{_t('Накопления в конвертах в план не входят. Подсказка под полем сравнивает план со средним: золотая — план заметно ниже обычных трат.')}</p>
   {:else}<p class="msg">{_t('Загружаю категории…')}</p>{/if}
 </section>
 

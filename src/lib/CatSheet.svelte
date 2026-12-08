@@ -119,7 +119,7 @@
           <h2>{_t('Доходы')}<span>{inc.length}</span></h2>
           <div class="grp">{#each inc as c, k (c.id)}{@render row(c, k)}{/each}</div>
         {/if}
-        <p class="hint">{_t('Конверт показывает, из каких денег платится категория. В одном конверте может быть несколько категорий: у каждой свой кармашек, сумма справа — сколько в нём лежит.')}</p>
+        <p class="hint">{_t('Конверт показывает, из каких денег платится категория. В одном конверте может быть несколько категорий.')}</p>
       {/if}
     </div>
 
@@ -172,7 +172,7 @@
   <button class="r" style="--k:{k}" onclick={() => open(c)}>
     <div class="ic"><Icon name={c.icon} size={17} /></div>
     <div class="m"><b>{c.name}</b><small>{c.income ? _t('доход') : _t(c.mode).toLowerCase()}</small></div>
-    <div class="ch">{#if c.mand && !c.income}<em class="bdg">{_t('обяз.')}</em>{/if}{#if c.income}<span class="pill no">{_t(c.grp)}</span>{:else if e}<span class="pill"><Icon name="mail" size={14} />{fmt(c.pocket ?? 0)} ₴</span>{:else}<span class="pill no">Cash</span>{/if}</div>
+    <div class="ch">{#if c.mand && !c.income}<em class="bdg">{_t('обяз.')}</em>{/if}{#if c.income}<span class="pill no">{_t(c.grp)}</span>{:else if e}<span class="pill"><Icon name="mail" size={14} />{e.name}</span>{:else}<span class="pill no">Cash</span>{/if}</div>
     <span class="chev"><Icon name="chevron" size={14} /></span>
   </button>
 {/snippet}

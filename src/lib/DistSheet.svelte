@@ -123,7 +123,7 @@
                 <div class="ic"><Icon name={r.c.icon} size={17} /></div>
                 <div class="m"><b>{r.c.name}</b><small class="pp">{_t('план')} {fmt(r.plan)} · {_t('разложено')} {fmt(r.done + tot(r.c.id))}</small>
                   <div class="bar"><i class:d={lf <= 0} style:width="{Math.min(100, (r.done + tot(r.c.id)) / r.plan * 100)}%"></i></div>
-                  <small class="env"><Icon name="mail" size={12} /><span>{envOf(r.c.env).name} · {envOf(r.c.env).pockets?.length > 1 ? _t('в кармашке') : _t('в конверте')} {fmt(r.c.pocket ?? envOf(r.c.env).balance)} ₴</span></small></div>
+                  <small class="env"><Icon name="mail" size={12} /><span>{envOf(r.c.env).name}</span></small></div>
                 <div class="rt"><input class="am" inputmode="numeric" placeholder="0" value={shown(r.c.id)} oninput={(e) => ed(r.c.id, e.currentTarget.value)} onfocus={(e) => e.currentTarget.select()} onblur={() => blur(r.c.id)} />
                   <span class="nd" class:ok={lf <= 0}>{lf <= 0 ? _t('готово ✓') : _t('ещё ') + fmt(lf)}</span></div>
               </div>{/each}</div>
@@ -135,7 +135,7 @@
             <div class="cov" class:o={covO}><div>{#each COV as r (r.c.id)}<div class="row c"><div class="ic"><Icon name={r.c.icon} size={17} /></div><div class="m"><b>{r.c.name}</b><small><Icon name="mail" size={13} />{envOf(r.c.env).name} · {_t('разложено')} {fmt(r.done)} ₴</small></div><span class="nd ok">{_t('готово')} ✓</span></div>{/each}</div></div>
           </div>
         {/if}
-        <p class="hint">{_t('Считается только то, что разложено этой кнопкой в текущем месяце: накопления в конверте план не закрывают, они показаны серым под категорией. Раскладываются деньги на Cash отдельными переводами в конверты; категории без конверта платятся из Cash напрямую.')}</p>
+        <p class="hint">{_t('Считается только то, что разложено этой кнопкой в текущем месяце: накопления в конверте план не закрывают. Деньги с Cash раскладываются отдельными переводами в конверты; категории без конверта платятся из Cash напрямую.')}</p>
       {/if}
       {#if err && view === 1}<p class="er">{err}</p>{/if}
     </div>
