@@ -27,6 +27,7 @@
   .lift { position: absolute; z-index: 2; border-radius: 14px; overflow: hidden; background: var(--card); opacity: 0; transform: scale(1); transition: transform .32s cubic-bezier(.2, .9, .3, 1.25), opacity .12s; box-shadow: 0 14px 40px rgba(0, 0, 0, .35); }
   .open .lift { opacity: 1; transform: scale(1.035); }
   .lift :global(.rw::before) { display: none; }
+  .lift > :global(.half) { width: 100%; height: 100%; box-sizing: border-box; }
   .menu { position: absolute; z-index: 3; width: 236px; border-radius: 16px; overflow: hidden; transform-origin: 24px 0; transform: scale(.6); opacity: 0;
     background: rgba(250, 250, 252, .82); -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8);
     box-shadow: 0 18px 50px rgba(0, 0, 0, .3), inset 0 0 0 .5px rgba(255, 255, 255, .7);
