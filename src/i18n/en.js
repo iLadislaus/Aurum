@@ -1,5 +1,11 @@
 // Перевод интерфейса: русская фраза → English. Чего здесь нет, остаётся по-русски.
 export default {
+  "Что в каком конверте": "What's in each envelope",
+  "Категории расходов и конверт, из которого они оплачиваются": "Expense categories and the envelope that pays for them",
+  "нет категорий": "no categories",
+  "без конверта": "no envelope",
+  "Эти категории платятся сразу с карты или из Банка, заранее не копятся.": "These categories are paid straight from the card or the Bank, not saved up in advance.",
+  "Поменять конверт у категории: Бюджет → Категории": "Change a category's envelope: Budget → Categories",
   "Банк": "Bank",
   " (вместе с {a})": " (together with {a})",
   " · {a} ₴ в день": " · {a} ₴ per day",
