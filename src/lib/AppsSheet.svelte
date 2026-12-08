@@ -1,4 +1,6 @@
 <script>
+  import { _t } from './i18n.js';
+  import { LOC } from './i18n.js';
   import { view } from './desktop.svelte.js';
   // Окно «Подключённые приложения»: код для подключения Garage, список связей, отключение
   import { untrack } from 'svelte';
@@ -18,9 +20,9 @@
   async function load() {
     try {
       links = await loadLinks();
-      if (code && links.some((l) => l.id === code.id && l.status === 'active')) { code = null; say('Garage подключён'); }
+      if (code && links.some((l) => l.id === code.id && l.status === 'active')) { code = null; say(_t('Garage подключён')); }
       else if (code && !links.some((l) => l.id === code.id)) code = null;
-    } catch (e) { say(e.message || 'Нет связи', true); }
+    } catch (e) { say(e.message || _t('Нет связи'), true); }
   }
   async function loadCats() {
     try {
@@ -39,7 +41,7 @@
     if (!aw.open || !code) return;
     const exp = new Date(code.expires);
     // секунды считаем в локальной переменной: чтение left здесь перезапускало бы эффект каждую секунду
-    const tick = () => { const s = Math.max(0, Math.ceil((exp - Date.now()) / 1000)); left = s; if (!s) { code = null; say('Код истёк, получите новый', true); } };
+    const tick = () => { const s = Math.max(0, Math.ceil((exp - Date.now()) / 1000)); left = s; if (!s) { code = null; say(_t('Код истёк, получите новый'), true); } };
     tick();
     const t1 = setInterval(tick, 1000), t2 = setInterval(load, 3000);
     return () => { clearInterval(t1); clearInterval(t2); };
@@ -48,32 +50,32 @@
   async function run(job) {
     if (busy) return;
     busy = true; say('');
-    try { await job(); } catch (e) { say(e.message || 'Не получилось, попробуйте ещё раз', true); }
+    try { await job(); } catch (e) { say(e.message || _t('Не получилось, попробуйте ещё раз'), true); }
     busy = false;
   }
-  const getCode = () => run(async () => { if (!catId) throw new Error('Выберите категорию'); code = await createCode(catId); copied = false; });
+  const getCode = () => run(async () => { if (!catId) throw new Error(_t('Выберите категорию')); code = await createCode(catId); copied = false; });
   const stopCode = () => run(async () => { await cancelCode(code.id); code = null; });
-  const off = (l) => run(async () => { await revokeLink(l.id); await load(); say('Garage отключён'); });
+  const off = (l) => run(async () => { await revokeLink(l.id); await load(); say(_t('Garage отключён')); });
   async function copy() {
     try { await navigator.clipboard.writeText(code.code); copied = true; } catch { /* копирование недоступно */ }
   }
 
-  const day = (iso) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '');
+  const day = (iso) => new Date(iso).toLocaleDateString(LOC, { day: 'numeric', month: 'short' }).replace('.', '');
   const ago = (iso) => {
     const m = Math.round((Date.now() - new Date(iso)) / 60000);
-    return m < 2 ? 'только что' : m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.round(m / 60)} ч назад` : day(iso);
+    return m < 2 ? _t('только что') : m < 60 ? _t('{a} мин назад', { a: m }) : m < 1440 ? _t('{a} ч назад', { a: Math.round(m / 60) }) : day(iso);
   };
   const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 </script>
 
-<Sheet open={aw.open} onclose={closeApps} title="Подключённые приложения" sub={active.length ? `${active.length} подключено` : ''} z={50} fit={view.desktop}>
+<Sheet open={aw.open} onclose={closeApps} title={_t('Подключённые приложения')} sub={active.length ? _t('{a} подключено', { a: active.length }) : ''} z={50} fit={view.desktop}>
   {#if active.length}
     <div class="grp">
       {#each active as l (l.id)}
         <div class="it">
           <span class="ic"><Icon name="car" size={17} /></span>
-          <span class="m"><b>Garage</b><small>{l.category} · с {day(l.claimed_at || l.created_at)}{l.last_used_at ? ' · заходил ' + ago(l.last_used_at) : ''}</small></span>
-          <button class="off" disabled={busy} onclick={() => off(l)}>Отключить</button>
+          <span class="m"><b>Garage</b><small>{l.category} · {_t('с')} {day(l.claimed_at || l.created_at)}{l.last_used_at ? _t(' · заходил ') + ago(l.last_used_at) : ''}</small></span>
+          <button class="off" disabled={busy} onclick={() => off(l)}>{_t('Отключить')}</button>
         </div>
       {/each}
     </div>
@@ -81,27 +83,27 @@
 
   {#if code}
     <div class="card code" role="status">
-      <small>Код для Garage</small>
+      <small>{_t('Код для Garage')}</small>
       <b>{showCode(code.code)}</b>
-      <p>Откройте Garage → «Я» → «Aurum» и введите код. Он действует ещё {mmss(left)}.</p>
-      <button class="go" onclick={copy}>{copied ? 'Скопировано' : 'Скопировать код'}</button>
-      <button class="rm" disabled={busy} onclick={stopCode}>Отменить</button>
+      <p>{_t('Откройте Garage → «Я» → «Aurum» и введите код. Он действует ещё')} {mmss(left)}.</p>
+      <button class="go" onclick={copy}>{copied ? _t('Скопировано') : _t('Скопировать код')}</button>
+      <button class="rm" disabled={busy} onclick={stopCode}>{_t('Отменить')}</button>
     </div>
   {:else}
     <div class="card">
-      <p class="lead">Garage будет видеть операции одной категории за текущий месяц, чтобы находить заправки.</p>
+      <p class="lead">{_t('Garage будет видеть операции одной категории за текущий месяц, чтобы находить заправки.')}</p>
       <ul>
-        <li><Icon name="check" size={13} />дата, сумма, название и карта операции</li>
-        <li class="no"><Icon name="close" size={13} />не видит другие категории, счета и балансы</li>
-        <li class="no"><Icon name="close" size={13} />ничего не может изменить в Aurum</li>
+        <li><Icon name="check" size={13} />{_t('дата, сумма, название и карта операции')}</li>
+        <li class="no"><Icon name="close" size={13} />{_t('не видит другие категории, счета и балансы')}</li>
+        <li class="no"><Icon name="close" size={13} />{_t('ничего не может изменить в Aurum')}</li>
       </ul>
-      <label class="r"><span>Категория</span>
-        <select value={catId} onchange={(e) => { catId = Number(e.currentTarget.value); }} aria-label="Категория для Garage">
+      <label class="r"><span>{_t('Категория')}</span>
+        <select value={catId} onchange={(e) => { catId = Number(e.currentTarget.value); }} aria-label={_t('Категория для Garage')}>
           {#each cats as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
         </select>
       </label>
-      <button class="go" disabled={busy || !catId} onclick={getCode}>{busy ? 'Готовлю…' : active.length ? 'Подключить ещё раз' : 'Подключить Garage'}</button>
-      <p class="hint">Aurum покажет код на {CODE_MIN} минут. Доступ: {catName || 'категория'}.</p>
+      <button class="go" disabled={busy || !catId} onclick={getCode}>{busy ? _t('Готовлю…') : active.length ? _t('Подключить ещё раз') : _t('Подключить Garage')}</button>
+      <p class="hint">{_t('Aurum покажет код на')} {CODE_MIN} {_t('минут. Доступ')}: {catName || _t('категория')}.</p>
     </div>
   {/if}
   {#if msg}<p class="msg" class:bad role="status">{msg}</p>{/if}

@@ -1,4 +1,5 @@
 // Уведомления на это устройство: подписка в браузере + запись о ней через edge-функцию push
+import { _t } from './i18n.js';
 import { sb } from './supabase.js';
 
 export const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -8,7 +9,7 @@ async function call(body) {
   if (!r.error) return r.data;
   let answer = null;
   try { answer = await r.error.context.json(); } catch { /* ответа нет */ }
-  const e = new Error(answer?.message || 'Нет связи, попробуйте ещё раз');
+  const e = new Error(answer?.message || _t('Нет связи, попробуйте ещё раз'));
   e.status = r.error.context?.status;
   throw e;
 }

@@ -1,7 +1,8 @@
 <script>
+  import { _t } from './i18n.js';
   // Строка со свайпом как в iOS: влево — «Удалить», вправо — «Повторить». Первое нажатие на кнопку просит подтверждения
   import { sw } from './swipe.svelte.js';
-  let { id, ondelete, onrepeat, nodelete = false, norepeat = false, rlabel = 'Повторить', dlabel = 'Удалить', dgold = false, full = false, rconfirm = true, dconfirm = true, children } = $props();
+  let { id, ondelete, onrepeat, nodelete = false, norepeat = false, rlabel = _t('Повторить'), dlabel = _t('Удалить'), dgold = false, full = false, rconfirm = true, dconfirm = true, children } = $props();
   const W = 92;
   let x = $state(0), drag = $state(false), armed = $state(''), timer, wd = 320;
   const FT = () => Math.round(wd * 0.42);
@@ -43,8 +44,8 @@
 </script>
 
 <div class="sr" use:swipe>
-  {#if !norepeat}<button class="a l" class:armed={armed === 'r'} class:hot={hot > 0} style:width="{Math.max(W, x)}px" onclick={rep} tabindex={x > 0 ? 0 : -1}>{armed === 'r' ? 'Точно?' : rlabel}</button>{/if}
-  {#if !nodelete}<button class="a r" class:armed={armed === 'd'} class:gold={dgold} class:hot={hot < 0} style:width="{Math.max(W, -x)}px" onclick={del} tabindex={x < 0 ? 0 : -1}>{armed === 'd' ? 'Точно?' : dlabel}</button>{/if}
+  {#if !norepeat}<button class="a l" class:armed={armed === 'r'} class:hot={hot > 0} style:width="{Math.max(W, x)}px" onclick={rep} tabindex={x > 0 ? 0 : -1}>{armed === 'r' ? _t('Точно?') : rlabel}</button>{/if}
+  {#if !nodelete}<button class="a r" class:armed={armed === 'd'} class:gold={dgold} class:hot={hot < 0} style:width="{Math.max(W, -x)}px" onclick={del} tabindex={x < 0 ? 0 : -1}>{armed === 'd' ? _t('Точно?') : dlabel}</button>{/if}
   <div class="c" class:drag style:transform="translateX({x}px)" onclick={() => x !== 0 && close()} role="presentation">{@render children()}</div>
 </div>
 

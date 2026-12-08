@@ -1,13 +1,14 @@
 <script>
+  import { _t } from './i18n.js';
   // Шапка плана на месяц: пончик «расходы от дохода», доход, обязательные, необязательные, остаток
   import { fmt } from './format.js';
-  let { ring, label = 'План', wide = false } = $props();
+  let { ring, label = _t('План'), wide = false } = $props();
   const r = $derived(ring);
   const verdict = $derived(
-    !r.inc && !r.exp ? 'План пока пустой: впиши доходы и расходы'
-    : r.over ? `Перебор: расходы больше доходов на ${fmt(-r.rest)} ₴`
-    : r.tone === 'warn' ? `Почти впритык: свободно всего ${fmt(r.rest)} ₴`
-    : `В норме: обязательные — ${r.mp}% дохода, свободно ${fmt(r.rest)} ₴`);
+    !r.inc && !r.exp ? _t('План пока пустой: впиши доходы и расходы')
+    : r.over ? _t('Перебор: расходы больше доходов на {a} ₴', { a: fmt(-r.rest) })
+    : r.tone === 'warn' ? _t('Почти впритык: свободно всего {a} ₴', { a: fmt(r.rest) })
+    : _t('В норме: обязательные — {a}% дохода, свободно {b} ₴', { a: r.mp, b: fmt(r.rest) }));
 </script>
 
 <div class="cd" class:wide>
@@ -22,18 +23,18 @@
           {#each r.arcs as a, i (i)}<circle class="arc" cx="60" cy="60" r="45" fill="none" pathLength="100" stroke-width="11" stroke-linecap="round" stroke={a.c} stroke-dasharray={a.da} stroke-dashoffset={a.off} />{/each}
         </g>
       </svg>
-      <div class="ct"><b class={r.tone} class:lg={r.pct >= 100}>{r.pct}<small>%</small></b><span>от дохода</span></div>
+      <div class="ct"><b class={r.tone} class:lg={r.pct >= 100}>{r.pct}<small>%</small></b><span>{_t('от дохода')}</span></div>
     </div>
     <div class="kv">
       <div class="cap"><span class="dot"></span>{label}</div>
-      <div class="row"><span class="t">Доходы</span><b>{fmt(r.inc)} ₴</b></div>
-      <div class="row ln"><i style:background="#E8C277"></i><span>Обязательные</span><b>{fmt(r.mand)} ₴</b></div>
-      <div class="row"><i style:background="#E07A3C"></i><span>Необязательные</span><b>{fmt(r.opt)} ₴</b></div>
-      <div class="row ln"><i style:background={r.over ? '#FF8A7E' : '#7ED08A'}></i><span>{r.over ? 'Перебор' : 'Остаётся'}</span><b class:neg={r.over} class:pos={!r.over}>{r.over ? '−' : '+'}{fmt(Math.abs(r.rest))} ₴</b></div>
+      <div class="row"><span class="t">{_t('Доходы')}</span><b>{fmt(r.inc)} ₴</b></div>
+      <div class="row ln"><i style:background="#E8C277"></i><span>{_t('Обязательные')}</span><b>{fmt(r.mand)} ₴</b></div>
+      <div class="row"><i style:background="#E07A3C"></i><span>{_t('Необязательные')}</span><b>{fmt(r.opt)} ₴</b></div>
+      <div class="row ln"><i style:background={r.over ? '#FF8A7E' : '#7ED08A'}></i><span>{r.over ? _t('Перебор') : _t('Остаётся')}</span><b class:neg={r.over} class:pos={!r.over}>{r.over ? '−' : '+'}{fmt(Math.abs(r.rest))} ₴</b></div>
     </div>
   </div>
   <div class="mt">
-    <div class="ml"><span>Расходы <b>{fmt(r.exp)} ₴</b></span><span>из дохода {fmt(r.inc)} ₴</span></div>
+    <div class="ml"><span>{_t('Расходы')} <b>{fmt(r.exp)} ₴</b></span><span>{_t('из дохода')} {fmt(r.inc)} ₴</span></div>
     <div class="meter"><i style:width="{r.mandW}%" style:background="#E8C277"></i><i class="o" style:left="{r.mandW}%" style:width="{r.optW}%"></i><u style:left="calc({r.limitW}% - 1px)"></u></div>
     <div class="vd {r.tone}">{verdict}</div>
   </div>

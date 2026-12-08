@@ -51,26 +51,27 @@ export const ICONS = {
   back: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   sync: 'M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4',
   gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8',
+  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   tag: 'M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8zM8.5 8.5h.01'
 };
 export const iconPath = (k) => ICONS[k] ?? ICONS.tag;
 
 // Иконка конверта по названию (английские и русские слова); если ничего не подошло — конверт
 const ENV = [
-  [/transport|car\b|auto|fuel|транспорт|машин|авто|бензин|такси/i, 'car'],
-  [/gift|подар/i, 'gift'],
+  [/transport|car\b|auto|fuel|транспорт|машин|авто|бензин|такси|транспорт/i, 'car'],
+  [/gift|подар|подарун/i, 'gift'],
   [/digital|subscr|internet|phone|цифр|подпис|интернет|связь/i, 'digital'],
-  [/health|medic|pharm|здоров|медиц|аптек|лечен/i, 'health'],
-  [/family|семь|дет|kids/i, 'family'],
-  [/care myself|myself|beauty|self|уход|себ|красот/i, 'care'],
-  [/rent|аренд|жиль|коммун|utilit/i, 'home'],
+  [/health|medic|pharm|здоров|медиц|здоров’|здоров'|аптек|лечен/i, 'health'],
+  [/family|семь|дет|kids|сім/i, 'family'],
+  [/care myself|myself|beauty|self|уход|себ|красот|догляд/i, 'care'],
+  [/rent|аренд|оренд|жиль|коммун|utilit/i, 'home'],
   [/sport|gym|fitness|спорт|зал|фитнес/i, 'sport'],
-  [/home goods|household|furnit|дом\b|быт|мебел|хозяйств/i, 'sofa'],
-  [/cloth|apparel|одежд|обув/i, 'cloth'],
-  [/entertain|fun|cinema|развлеч|кино|отдых/i, 'film'],
-  [/study|educat|school|course|учёб|учеб|обучен|курс/i, 'study'],
-  [/credit|loan|debt|кредит|долг|займ/i, 'card'],
-  [/food|eat|grocer|еда|продукт|кафе|ресторан/i, 'eat'],
-  [/save|saving|reserve|накоп|резерв|подуш/i, 'coin']
+  [/home goods|household|furnit|дом\b|дому\b|быт|мебел|хозяйств/i, 'sofa'],
+  [/cloth|apparel|одежд|одяг|обув/i, 'cloth'],
+  [/entertain|fun|cinema|развлеч|розваг|кино|отдых/i, 'film'],
+  [/study|educat|school|course|учёб|учеб|обучен|навчан|курс/i, 'study'],
+  [/credit|loan|debt|кредит|долг|займ|заём|борг|позик/i, 'card'],
+  [/food|eat|grocer|еда|продукт|кафе|кав|ресторан/i, 'eat'],
+  [/save|saving|reserve|накоп|заощад|сбереж|резерв|подуш/i, 'coin']
 ];
 export const envIcon = (name = '') => ENV.find(([re]) => re.test(name))?.[1] ?? 'mail';

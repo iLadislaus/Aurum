@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Окно, которое выезжает из карточки баланса: отдельная плашка под ней, фон затемняется, закрывается тапом мимо
   import { layer } from './desktop.svelte.js';
   let { open = false, onclose, title = '', top = 150, z = 56, children } = $props();
@@ -6,7 +7,7 @@
 </script>
 
 <div class="fw" class:open style:z-index={z} aria-hidden={!open}>
-  <button class="ov" aria-label="Закрыть" onclick={() => onclose?.()}></button>
+  <button class="ov" aria-label={_t('Закрыть')} onclick={() => onclose?.()}></button>
   <div class="win" style:top="{top}px" style:--top="{top}px" role="dialog" aria-modal="true" aria-label={title} inert={!open}>
     <h3>{title}</h3>
     <div class="bd">{@render children?.()}</div>

@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Выбор логотипа из имеющихся: действует на все платежи с этим названием
   import { untrack } from 'svelte';
   import { lp, closeLogo } from './logopick.svelte.js';
@@ -10,7 +11,7 @@
   let q = $state(''), sel = $state(null), was = $state(null), busy = $state(false), err = $state('');
   // своя картинка: pick — выбранное фото (подгонка), up — идёт загрузка
   let pick = $state(null), up = $state(null), sec = $state(0), run = 0, timer;
-  const STEPS = { send: [55, 'Загружаю на GitHub…'], check: [85, 'Проверяю, что выложен…'], done: [100, 'Логотип выложен'] };
+  const STEPS = { send: [55, _t('Загружаю на GitHub…')], check: [85, _t('Проверяю, что выложен…')], done: [100, _t('Логотип выложен')] };
   const clock = $derived(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
   const uploading = $derived(!!up && !up.err && up.step !== 'done');
 
@@ -61,12 +62,12 @@
     if (busy) return;
     busy = true; err = '';
     try { await setLogo(lp.name, file); closeLogo(); }
-    catch { err = 'Не удалось сохранить'; }
+    catch { err = _t('Не удалось сохранить'); }
     busy = false;
   }
 </script>
 
-<FloatWin open={lp.open} onclose={close} title={up ? 'Загрузка' : pick ? 'Подгоните фото' : 'Логотип'} top={110} z={58}>
+<FloatWin open={lp.open} onclose={close} title={up ? _t('Загрузка') : pick ? _t('Подгоните фото') : _t('Логотип')} top={110} z={58}>
   <div class="bd">
     {#if up}
       <div class="up" role="status">
@@ -78,29 +79,29 @@
         <b>{up.err || STEPS[up.step][1]}</b>
         <em>{clock}</em>
         {#if up.err}
-          <button class="go" onclick={() => send(up.preview)}>Повторить</button>
-          <button class="rm plain" onclick={() => (up = null)}>К списку</button>
-        {:else}<small>{up.step === 'done' ? 'Добавлен в список' : 'Не закрывайте окно'}</small>{/if}
+          <button class="go" onclick={() => send(up.preview)}>{_t('Повторить')}</button>
+          <button class="rm plain" onclick={() => (up = null)}>{_t('К списку')}</button>
+        {:else}<small>{up.step === 'done' ? _t('Добавлен в список') : _t('Не закрывайте окно')}</small>{/if}
       </div>
     {:else if pick}
       <LogoCrop src={pick} ondone={send} onback={forget} />
     {:else}
     <div class="pv">
       {#key sel}<span class="big">{#if sel}<img src={logoSrc(sel)} alt="" />{:else}<Icon name={lp.icon} size={30} />{/if}</span>{/key}
-      <small>Для всех платежей «{lp.name}»</small>
+      <small>{_t('Для всех платежей')} «{lp.name}»</small>
     </div>
-    <label class="srch"><Icon name="search" size={16} /><input type="search" placeholder="Название магазина" autocomplete="off" bind:value={q} /></label>
+    <label class="srch"><Icon name="search" size={16} /><input type="search" placeholder={_t('Название магазина')} autocomplete="off" bind:value={q} /></label>
     {#if lp.open}
       <div class="gridl">
         {#each list as x (x.file)}
           <button class:on={sel === x.file} aria-label={x.file.replace(/^.*\//, '').replace(/\.\w+$/, '')} aria-pressed={sel === x.file} onclick={() => (sel = x.file)}><img src={logoSrc(x.file)} alt="" loading="lazy" /></button>
-        {:else}<p>Ничего не найдено</p>{/each}
+        {:else}<p>{_t('Ничего не найдено')}</p>{/each}
       </div>
     {/if}
     {#if err}<p class="er">{err}</p>{/if}
-    <label class="own">Загрузить своё<input type="file" accept="image/*" onchange={choosePhoto} /></label>
-    <button class="go" disabled={busy || sel === was} onclick={() => save(sel)}>{busy ? 'Сохраняю…' : 'Сохранить'}</button>
-    {#if was}<button class="rm" disabled={busy} onclick={() => save(null)}>Убрать логотип</button>{/if}
+    <label class="own">{_t('Загрузить своё')}<input type="file" accept="image/*" onchange={choosePhoto} /></label>
+    <button class="go" disabled={busy || sel === was} onclick={() => save(sel)}>{busy ? _t('Сохраняю…') : _t('Сохранить')}</button>
+    {#if was}<button class="rm" disabled={busy} onclick={() => save(null)}>{_t('Убрать логотип')}</button>{/if}
     {/if}
   </div>
 </FloatWin>

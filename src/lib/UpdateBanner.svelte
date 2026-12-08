@@ -1,11 +1,12 @@
 <script>
+  import { _t } from './i18n.js';
   import { update, applyUpdate } from './update.svelte.js';
 </script>
 
 {#if update.available}
   <button class="upd" onclick={applyUpdate}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 5v6h-6" /></svg>
-    Обновить до версии {update.version}
+    {_t('Обновить до версии')} {update.version}
   </button>
 {/if}
 

@@ -1,5 +1,6 @@
 // Данные «Бюджета»: категории, конверты, связка категория → конверт
-import { sb } from './supabase.js';
+import { sb, withNames } from './supabase.js';
+import { lang, _t } from './i18n.js';
 import { loadMonthSpend } from './spend.js';
 import { opsRows } from './opsstore.js';
 import { pocketBalances, pocketList } from './pockets.js';
@@ -22,8 +23,8 @@ export async function loadBudgetCats() {
   const bm = new Map(bal.data.map((b) => [b.id, Number(b.balance)]));
   const envs = a.data.map((e) => ({ id: e.id, name: clean(e.name), icon: e.icon || 'mail', balance: bm.get(e.id) ?? 0 })).sort((x, y) => x.name.localeCompare(y.name));
   const cats = c.data.filter((x) => !x.is_debt).map((x) => ({
-    id: x.id, name: clean(x.name), income: x.type === 'INCOME', icon: x.icon || 'tag', mand: !!x.is_mandatory,
-    mode: MODE[x.spend_mode] || 'Плавно', parts: x.spend_parts || 4, env: x.target_account_id, grp: x.type === 'INCOME' ? incomeGroup(x.name) : null, order: x.sort_order
+    id: x.id, name: clean(x.name), names: x.names ?? null, income: x.type === 'INCOME', icon: x.icon || 'tag', mand: !!x.is_mandatory,
+    mode: MODE[x.spend_mode] || 'Плавно', parts: x.spend_parts || 4, env: x.target_account_id, grp: x.type === 'INCOME' ? incomeGroup(x.raw_name ?? x.name) : null, order: x.sort_order
   }));
   // кармашки: сколько в конверте лежит денег каждой категории
   const pb = pocketBalances(await opsRows(), cats);
@@ -33,8 +34,13 @@ export async function loadBudgetCats() {
 }
 
 export async function saveBudgetCat(d) {
-  const row = { name: d.name.trim(), type: d.income ? 'INCOME' : 'EXPENSE', icon: d.icon, is_mandatory: d.income ? false : d.mand, spend_mode: MODE_KEY[d.mode] || 'spread', spend_parts: d.parts, target_account_id: d.income ? null : d.env ?? null };
-  const r = d.id ? await sb.from('categories').update(row).eq('id', d.id) : await sb.from('categories').insert(row);
+  if (d.names) d = { ...d, names: Object.fromEntries(Object.entries(d.names).map(([k, v]) => [k, (v ?? '').trim()])) };
+  const row = { name: (d.names?.[lang] || d.name).trim(), type: d.income ? 'INCOME' : 'EXPENSE', icon: d.icon, is_mandatory: d.income ? false : d.mand, spend_mode: MODE_KEY[d.mode] || 'spread', spend_parts: d.parts, target_account_id: d.income ? null : d.env ?? null };
+  // при правке исходное название (name) остаётся: по нему узнаются служебные категории. Переводы — в names
+  const { name, ...keep } = row;
+  const r = d.id
+    ? await withNames((x) => sb.from('categories').update(x).eq('id', d.id), d.names ? keep : row, d.names, row)
+    : await withNames((x) => sb.from('categories').insert(x), row, d.names);
   if (r.error) throw r.error;
 }
 // связка нескольких категорий разом (исправление перепутанных конвертов)
@@ -82,7 +88,7 @@ export async function savePlan(month, vals, ids, prev) {
 // ── Разложить деньги ──
 const INC_KEYS = ['advance', 'salary', 'other'];
 // корректировки баланса — не доход, в «Получено» не считаются
-export const isCorr = (name) => /balanc|corect|correct|корректир/i.test(name || '');
+export const isCorr = (name) => /balanc|corect|correct|корректир|коригув/i.test(name || '');
 // Что реально лежит на Cash и его можно разложить: доходы, пришедшие на Cash, и переводы на Cash с карт (сняли деньги)
 export async function loadCashIn(month, cash, rows) {
   if (!cash) return { got: {}, xfer: 0 };
@@ -109,7 +115,7 @@ export async function loadDist(month) {
 }
 // items: [{ cat, env, name, a: [аванс, зарплата, другое] }] → по одному переводу Cash → конверт на каждый конверт
 export async function formDist(month, label, cash, items) {
-  if (!cash) throw new Error('Не найден счёт Cash (источник бюджета)');
+  if (!cash) throw new Error(_t('Не найден счёт Cash (источник бюджета)'));
   const now = new Date().toISOString();
   // перевод на каждую категорию отдельно и с кармашком: так в общем конверте видно, чьи это деньги
   const tx = items.map((i) => ({ date: now, action: 'TRANSFER', amount: i.a.reduce((s, v) => s + v, 0), from_account_id: cash, to_account_id: i.env, pocket_id: i.cat, note: `Бюджет ${label}: ${i.name}` }));
@@ -163,7 +169,7 @@ export async function loadBudgetMonth(month) {
   for (const r of p.totals) { if (r.action === 'EXPENSE') debts[r.category_id] = (debts[r.category_id] || 0) + Number(r.total); else if (r.action === 'RETURN') debts[r.category_id] = (debts[r.category_id] || 0) - Number(r.total); }
   const cats = c.data.map((x) => ({
     id: x.id, name: clean(x.name), income: x.type === 'INCOME', icon: x.icon || 'tag', mand: !!x.is_mandatory, debt: !!x.is_debt,
-    mode: x.spend_mode || 'spread', parts: x.spend_parts || 4, grp: x.type === 'INCOME' ? incomeGroup(x.name) : null, env: x.type === 'INCOME' ? null : x.target_account_id, order: x.sort_order,
+    mode: x.spend_mode || 'spread', parts: x.spend_parts || 4, grp: x.type === 'INCOME' ? incomeGroup(x.raw_name ?? x.name) : null, env: x.type === 'INCOME' ? null : x.target_account_id, order: x.sort_order,
     plan: p.plan[x.id] || 0, fact: x.type === 'INCOME' ? p.got[x.id] || 0 : Math.max(0, (x.is_debt ? debts[x.id] : spent.get(x.id)) || 0)
   }));
   // свободно для раскладки — только то, что физически лежит на Cash (как в окне «Разложить»)

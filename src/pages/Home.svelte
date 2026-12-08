@@ -1,4 +1,5 @@
 <script>
+  import { _t, LOC } from '../lib/i18n.js';
   import { onMount } from 'svelte';
   import { nav } from '../lib/nav.svelte.js';
   import { loadHome } from '../lib/data.js';
@@ -21,9 +22,9 @@
   import { bd, openCatOps } from '../lib/budget.svelte.js';
   import { loadBudgetMonth, monthKey } from '../lib/budget.js';
 
-  const date = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
-  const month = new Date().toLocaleDateString('ru-RU', { month: 'long' });
-  const monthOf = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }).replace(/^\d+\s*/, '');
+  const date = new Date().toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' });
+  const month = new Date().toLocaleDateString(LOC, { month: 'long' });
+  const monthOf = new Date().toLocaleDateString(LOC, { day: 'numeric', month: 'long' }).replace(/^\d+\s*/, '');
   let d = $derived(peek('home'));
   let err = $state('');
   let shown = $state(false), settled = $state(false);
@@ -48,7 +49,7 @@
   // данные приходят из Supabase; анимации стартуют, когда экран уже нарисован
   onMount(async () => {
     if (d) requestAnimationFrame(() => requestAnimationFrame(() => (shown = true)));
-    try { await refresh('home', loadHome); } catch (e) { if (!d) { err = e.message || 'Не удалось загрузить данные'; return; } }
+    try { await refresh('home', loadHome); } catch (e) { if (!d) { err = e.message || _t('Не удалось загрузить данные'); return; } }
     requestAnimationFrame(() => requestAnimationFrame(() => (shown = true)));
   });
 </script>
@@ -57,17 +58,17 @@
   <div class="head rise">
     <div>
       <div class="d">{date}</div>
-      <h1 class="large-title">Главная</h1>
+      <h1 class="large-title">{_t('Главная')}</h1>
     </div>
     {#if view.desktop}
       <div class="hb">
-        <button class="btn" onclick={openBlocks}><Icon name="sliders" size={16} />Блоки главной</button>
-        <button class="btn gold" onclick={() => openNewOp()}>+ Операция</button>
+        <button class="btn" onclick={openBlocks}><Icon name="sliders" size={16} />{_t('Блоки главной')}</button>
+        <button class="btn gold" onclick={() => openNewOp()}>+ {_t('Операция')}</button>
       </div>
     {:else}
     <div class="hb">
-      <button class="rf" aria-label="Блоки главной" onclick={openBlocks}><Icon name="sliders" size={20} /></button>
-      <button class="rf plus" aria-label="Новая операция" onclick={(e) => flyOpen(e, () => openNewOp())}><Icon name="plus" size={20} /></button>
+      <button class="rf" aria-label={_t('Блоки главной')} onclick={openBlocks}><Icon name="sliders" size={20} /></button>
+      <button class="rf plus" aria-label={_t('Новая операция')} onclick={(e) => flyOpen(e, () => openNewOp())}><Icon name="plus" size={20} /></button>
     </div>
     {/if}
   </div>
@@ -75,7 +76,7 @@
   {#if err}
     <p class="msg">{err}</p>
   {:else if !d}
-    <p class="msg">Загружаю…</p>
+    <p class="msg">{_t('Загружаю…')}</p>
   {:else if view.desktop}
   <!-- компьютер: сетка карточек по утверждённому макету «Главная v2» -->
   {@const r3 = isOn('recent')}
@@ -84,39 +85,39 @@
     {#if isOn('flow')}<div class="bl rise" class:c7={isOn('balance')} class:c12={!isOn('balance')} style="--i:2"><FlowCard months={d.months} {shown} wide /></div>{/if}
     {#if r3}
       <div class="lx c4 col rc rise" style="--i:3">
-        <div class="hs"><h2>Последние операции</h2><button class="all" onclick={() => (nav.tab = 'ops')}>Все</button></div>
+        <div class="hs"><h2>{_t('Последние операции')}</h2><button class="all" onclick={() => (nav.tab = 'ops')}>{_t('Все')}</button></div>
         <UncatBanner n={d.uncat?.n ?? 0} onopen={() => { if (!d.uncat?.first) return; put('ops.uncat', { ops: [d.uncat.first] }); openOp(d.uncat.first, 'ops.uncat'); }} />
         <div class="rcx"><RecentOps rows={d.recent} {shown} /></div>
       </div>
     {/if}
     <div class="lx col rise" class:c4={r3} class:c6={!r3} style="--i:4">
-      <div class="hs"><h2>Лимиты {monthOf}</h2><span class="mu">прошло {Math.round(T * 100)}% месяца</span></div>
+      <div class="hs"><h2>{_t('Лимиты')} {monthOf}</h2><span class="mu">{_t('прошло')} {Math.round(T * 100)}% {_t('месяца')}</span></div>
       {#if !lim}
-        <p class="em">Загружаю…</p>
+        <p class="em">{_t('Загружаю…')}</p>
       {:else if !lim.rows.length}
-        <div class="em"><p>План на месяц ещё не задан</p><button class="btn gold" onclick={() => (nav.tab = 'budget')}>Открыть бюджет</button></div>
+        <div class="em"><p>{_t('План на месяц ещё не задан')}</p><button class="btn gold" onclick={() => (nav.tab = 'budget')}>{_t('Открыть бюджет')}</button></div>
       {:else}
         <div class="lim">
           {#each lim.rows as x, i (x.c.id)}
             <button class="lr" onclick={() => openCatOps(x.c, ym)}>
               <span class="ci"><Icon name={x.c.icon} size={14} /></span>
               <span class="nm">{x.c.name}</span>
-              <span class="rt"><b class:neg={x.over} class:warn={x.fast} class:pos={!x.over && !x.fast}>{fmt(x.c.fact)} ₴</b> <span class="mu">из {fmt(x.c.plan)}</span></span>
+              <span class="rt"><b class:neg={x.over} class:warn={x.fast} class:pos={!x.over && !x.fast}>{fmt(x.c.fact)} ₴</b> <span class="mu">{_t('из')} {fmt(x.c.plan)}</span></span>
               <span class="br"><i class:ov={x.over} class:fs={x.fast} style:width="{Math.min(100, x.u * 100)}%" style:animation-delay="{.2 + i * .06}s"></i><em style:left="{T * 100}%"></em></span>
-              <span class="sub"><span>{Math.round(x.u * 100)}% лимита</span><span>{x.left > 0 ? 'осталось ' + fmt(x.left) + ' ₴' : x.left < 0 ? 'сверх на ' + fmt(-x.left) + ' ₴' : 'лимит исчерпан'}</span></span>
+              <span class="sub"><span>{Math.round(x.u * 100)}% {_t('лимита')}</span><span>{x.left > 0 ? _t('осталось ') + fmt(x.left) + ' ₴' : x.left < 0 ? _t('сверх на ') + fmt(-x.left) + ' ₴' : _t('лимит исчерпан')}</span></span>
             </button>
           {/each}
         </div>
-        <div class="lsum"><div><span>В пределах</span><b class="pos">{lim.ok} кат.</b></div><div><span>Быстрее плана</span><b class="warn">{lim.fast} кат.</b></div><div><span>Исчерпано</span><b class:neg={lim.over > 0}>{lim.over} кат.</b></div></div>
+        <div class="lsum"><div><span>{_t('В пределах')}</span><b class="pos">{lim.ok} {_t('кат.')}</b></div><div><span>{_t('Быстрее плана')}</span><b class="warn">{lim.fast} {_t('кат.')}</b></div><div><span>{_t('Исчерпано')}</span><b class:neg={lim.over > 0}>{lim.over} {_t('кат.')}</b></div></div>
       {/if}
     </div>
     <div class="stack" class:c4={r3} class:c6={!r3}>
       <div class="lx mini rise" style="--i:5">
-        <div class="hs"><h2>Траты {monthOf}</h2><span class="mu">{fmt((d.top ?? []).reduce((s, x) => s + x.v, 0))} ₴</span></div>
+        <div class="hs"><h2>{_t('Траты')} {monthOf}</h2><span class="mu">{fmt((d.top ?? []).reduce((s, x) => s + x.v, 0))} ₴</span></div>
         <SpendDonut top={d.top ?? []} {shown} compact />
       </div>
       <div class="lx mini rise" style="--i:6">
-        <div class="hs"><h2>По дням недели</h2><span class="mu" title="за последние 12 недель">в среднем</span></div>
+        <div class="hs"><h2>{_t('По дням недели')}</h2><span class="mu" title={_t('за последние 12 недель')}>{_t('в среднем')}</span></div>
         <WeekBars week={d.week ?? []} {shown} compact />
       </div>
     </div>
@@ -129,10 +130,10 @@
           {#if bl.id === 'balance'}
             <Summary d={d} {shown} {month} onaccounts={() => (nav.tab = 'accounts')} onbudget={() => (nav.tab = 'budget')} onhorizon={openHorizon} />
           {:else if bl.id === 'flow'}
-            <div class="sh"><h2>Денежный поток</h2></div>
+            <div class="sh"><h2>{_t('Денежный поток')}</h2></div>
             <FlowCard months={d.months} {shown} />
           {:else}
-            <div class="sh"><h2>Последние операции</h2><button class="all" onclick={() => (nav.tab = 'ops')}>Все</button></div>
+            <div class="sh"><h2>{_t('Последние операции')}</h2><button class="all" onclick={() => (nav.tab = 'ops')}>{_t('Все')}</button></div>
             <UncatBanner n={d.uncat?.n ?? 0} onopen={() => { if (!d.uncat?.first) return; put('ops.uncat', { ops: [d.uncat.first] }); openOp(d.uncat.first, 'ops.uncat'); }} />
             <RecentOps rows={d.recent.slice(0, 5)} {shown} />
           {/if}

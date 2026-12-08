@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   import { view, layer } from './desktop.svelte.js';
   $effect(() => { if (hb.open) return layer(57, closeBlocks); });
   import Icon from './Icon.svelte';
@@ -58,11 +59,11 @@
 </script>
 
 <div class="hb" class:open={hb.open}>
-  <button class="ov" aria-label="Закрыть" style:opacity={hb.open ? Math.max(0, Math.min(1, 1 - (pos - half) / (H - half))) : 0} onclick={closeBlocks}></button>
-  <div class="sh" class:dragging={sdrag} bind:this={shEl} role="dialog" aria-modal="true" aria-label="Блоки главной" style:transform={hb.open ? `translateY(${pos}px)` : undefined}>
+  <button class="ov" aria-label={_t('Закрыть')} style:opacity={hb.open ? Math.max(0, Math.min(1, 1 - (pos - half) / (H - half))) : 0} onclick={closeBlocks}></button>
+  <div class="sh" class:dragging={sdrag} bind:this={shEl} role="dialog" aria-modal="true" aria-label={_t('Блоки главной')} style:transform={hb.open ? `translateY(${pos}px)` : undefined}>
     <div class="top" onpointerdown={(e) => { if (!view.desktop) sdown(e); }} onpointermove={smove} onpointerup={sup} onpointercancel={sup}>
       <div class="gr"></div>
-      <div class="tt"><b>Блоки главной</b><button class="x" aria-label="Закрыть" onclick={closeBlocks}>✕</button></div>
+      <div class="tt"><b>{_t('Блоки главной')}</b><button class="x" aria-label={_t('Закрыть')} onclick={closeBlocks}>✕</button></div>
     </div>
     <div class="ls" style:height="{hb.list.length * RH}px">
       {#each hb.list as b, i (b.id)}
@@ -75,19 +76,19 @@
         </div>
       {/each}
     </div>
-    <div class="fill" onpointerdown={sdown} onpointermove={smove} onpointerup={sup} onpointercancel={sup}><p class="note">Потяните за ≡, чтобы поменять порядок.<br />Выключенные блоки скрываются с главной.</p></div>
+    <div class="fill" onpointerdown={sdown} onpointermove={smove} onpointerup={sup} onpointercancel={sup}><p class="note">{_t('Потяните за ≡, чтобы поменять порядок.')}<br />{_t('Выключенные блоки скрываются с главной.')}</p></div>
 
   </div>
   {#if hb.lesson}
     <div class="les" role="presentation" onclick={endLesson}>
-      <div class="lt">Тяни за ≡, чтобы поменять блоки местами</div>
+      <div class="lt">{_t('Тяни за ≡, чтобы поменять блоки местами')}</div>
       <div class="dl">
-        <div class="dr d0"><span class="hd">≡</span><span class="ic"><Icon name="wallet" size={18} /></span><span class="t">Общий баланс</span></div>
-        <div class="dr d1"><span class="hd">≡</span><span class="ic"><Icon name="chart" size={18} /></span><span class="t">Бюджет</span></div>
-        <div class="dr"><span class="hd">≡</span><span class="ic"><Icon name="swap" size={18} /></span><span class="t">Денежный поток</span></div>
+        <div class="dr d0"><span class="hd">≡</span><span class="ic"><Icon name="wallet" size={18} /></span><span class="t">{_t('Общий баланс')}</span></div>
+        <div class="dr d1"><span class="hd">≡</span><span class="ic"><Icon name="chart" size={18} /></span><span class="t">{_t('Бюджет')}</span></div>
+        <div class="dr"><span class="hd">≡</span><span class="ic"><Icon name="swap" size={18} /></span><span class="t">{_t('Денежный поток')}</span></div>
         <div class="fg"><i></i></div>
       </div>
-      <div class="lb">Главная перестраивается сразу. Нажми, чтобы закрыть</div>
+      <div class="lb">{_t('Главная перестраивается сразу. Нажми, чтобы закрыть')}</div>
     </div>
   {/if}
 </div>

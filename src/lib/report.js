@@ -1,7 +1,8 @@
 // Расчёты финансового отчёта: чистые функции без базы и экрана (их же берёт выгрузка в Excel)
-export const MON = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
-export const FULL = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-export const WEEK = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+import { _t, lang, MONTHS_SHORT, MONTHS_CAP, MONTHS_GEN, DAYS_SHORT } from './i18n.js';
+export const MON = lang !== 'ru' ? MONTHS_SHORT.map((x) => x[0].toUpperCase() + x.slice(1)) : ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
+export const FULL = lang !== 'ru' ? MONTHS_CAP : ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+export const WEEK = lang !== 'ru' ? DAYS_SHORT : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
 const dayFmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' });
 export const dayKey = (d) => dayFmt.format(new Date(d));
@@ -18,12 +19,12 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const sum = (l, f = (x) => x) => r2(l.reduce((s, x) => s + f(x), 0));
 const pctOf = (a, b) => (b > 0 ? Math.round((a / b) * 100) : null);
 const change = (now, was) => (was > 0 ? Math.round(((now - was) / was) * 100) : null);
-const isCorr = (name) => /balanc|corect|correct|корректир/i.test(name || '');
+const isCorr = (name) => /balanc|corect|correct|корректир|коригув/i.test(name || '');
 
 // период: kind 'm' (v = месяц), 'q' (v = год*4 + квартал), 'y' (v = год), 'r' (from, to)
 export function periodOf(kind, v, from, to) {
   if (kind === 'm') return { kind, v, from: ymStart(v), to: ymEnd(v), label: `${FULL[v % 12]} ${Math.floor(v / 12)}` };
-  if (kind === 'q') return { kind, v, from: ymStart(Math.floor(v / 4) * 12 + (v % 4) * 3), to: ymEnd(Math.floor(v / 4) * 12 + (v % 4) * 3 + 2), label: `${(v % 4) + 1} квартал ${Math.floor(v / 4)}` };
+  if (kind === 'q') return { kind, v, from: ymStart(Math.floor(v / 4) * 12 + (v % 4) * 3), to: ymEnd(Math.floor(v / 4) * 12 + (v % 4) * 3 + 2), label: _t('{a} квартал {b}', { a: (v % 4) + 1, b: Math.floor(v / 4) }) };
   if (kind === 'y') return { kind, v, from: `${v}-01-01`, to: `${v}-12-31`, label: `${v} год` };
   const [a, b] = from <= to ? [from, to] : [to, from];
   return { kind: 'r', from: a, to: b, label: `${ruDate(a)} – ${ruDate(b)}` };
@@ -93,18 +94,18 @@ export function returnChoices(ops, id) {
     .sort((a, b) => !!b.buy - !!a.buy || exact(b) - exact(a) || new Date(b.buy?.date ?? b.last) - new Date(a.buy?.date ?? a.last));
 }
 
-export const GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+export const GEN = lang !== 'ru' ? MONTHS_GEN : ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 // «за октябрь», «за 1–26 октября», «за 1 июля – 26 августа»: чтобы было видно, с чем сравниваем
 export function spanLabel(a, b, today) {
   const va = ymOf(a), vb = ymOf(b), d = (k) => Number(k.slice(8, 10));
   const ya = Math.floor(va / 12), yb = Math.floor(vb / 12), now = Number(today.slice(0, 4));
   const yr = (y) => (y === now ? '' : ` ${y}`);
   const whole = a === ymStart(va) && b === ymEnd(vb);
-  if (whole && va === vb) return `за ${FULL[va % 12].toLowerCase()}${yr(ya)}`;
-  if (whole && va % 12 === 0 && vb === va + 11) return `за ${ya} год`;
-  if (whole && va % 3 === 0 && vb === va + 2) return `за ${(va % 12) / 3 + 1} квартал${yr(ya)}`;
-  if (a === b) return `за ${d(a)} ${GEN[va % 12]}${yr(ya)}`;
-  if (va === vb) return `за ${d(a)}–${d(b)} ${GEN[va % 12]}${yr(ya)}`;
+  if (whole && va === vb) return _t('за {a}{b}', { a: FULL[va % 12].toLowerCase(), b: yr(ya) });
+  if (whole && va % 12 === 0 && vb === va + 11) return _t('за {a} год', { a: ya });
+  if (whole && va % 3 === 0 && vb === va + 2) return _t('за {a} квартал{b}', { a: (va % 12) / 3 + 1, b: yr(ya) });
+  if (a === b) return _t('за {a} {b}{c}', { a: d(a), b: GEN[va % 12], c: yr(ya) });
+  if (va === vb) return _t('за {a}–{b} {c}{d}', { a: d(a), b: d(b), c: GEN[va % 12], d: yr(ya) });
   return `за ${d(a)} ${GEN[va % 12]}${ya === yb ? '' : ' ' + ya} – ${d(b)} ${GEN[vb % 12]}${yr(yb)}`;
 }
 
@@ -212,7 +213,7 @@ export function buildReport(raw, period, now = new Date()) {
   // доходы
   const inc = cur.filter((x) => x.type === 'inc');
   const grpName = (id) => { const n = catName(id); return /^advance|аванс/i.test(n) ? 'Аванс' : /^salary|зарплат/i.test(n) ? 'Зарплата' : 'Другое'; };
-  const sources = ['Аванс', 'Зарплата', 'Другое'].map((g) => ({ name: g, value: sum(inc.filter((x) => grpName(x.cat) === g), (x) => x.amount) })).filter((s) => s.value > 0);
+  const sources = ['Аванс', 'Зарплата', 'Другое'].map((g) => ({ name: _t(g), value: sum(inc.filter((x) => grpName(x.cat) === g), (x) => x.amount) })).filter((s) => s.value > 0);
   const incCats = [...group(inc, (x) => x.cat)].sort((a, b) => b[1] - a[1]).map(([id, v]) => ({ id, name: catName(id), value: v, share: pctOf(v, t.inc) }));
 
   // динамика по месяцам: до 12 месяцев, заканчивая концом периода
@@ -318,8 +319,8 @@ export function buildReport(raw, period, now = new Date()) {
   const debtUah = sum(debts, (d) => d.uah ?? 0);
   const parts = [];
   const clamp = (v) => Math.max(0, Math.min(1, v));
-  if (cushion != null) parts.push({ name: 'Запас без дохода', text: `${cushion.toFixed(1).replace('.', ',')} мес`, max: 40, got: clamp(cushion / 6) * 40, rule: 'деньги на гривневых счетах ÷ средний расход за месяц; 6 месяцев = 40 баллов' });
-  if (rate != null) parts.push({ name: 'Сбережения', text: `${rate}%`, max: 35, got: clamp(rate / 20) * 35, rule: '(доходы − расходы) ÷ доходы за период; 20% и выше = 35 баллов' });
+  if (cushion != null) parts.push({ name: _t('Запас без дохода'), text: _t('{a} мес', { a: cushion.toFixed(1).replace('.', ',') }), max: 40, got: clamp(cushion / 6) * 40, rule: _t('деньги на гривневых счетах ÷ средний расход за месяц; 6 месяцев = 40 баллов') });
+  if (rate != null) parts.push({ name: _t('Сбережения'), text: `${rate}%`, max: 35, got: clamp(rate / 20) * 35, rule: _t('(доходы − расходы) ÷ доходы за период; 20% и выше = 35 баллов') });
   if (debtKnown) parts.push({ name: 'Долги', text: debtUah ? `≈ ${Math.round(debtUah).toLocaleString('ru-RU')} ₴` : 'нет', max: 25, got: debtUah ? clamp(1 - debtUah / Math.max(1, homeTotal)) * 25 : 25, rule: '25 баллов без долгов; чем больше долг относительно денег, тем меньше' });
   const maxSum = sum(parts, (p) => p.max);
   const health = { parts: parts.map((p) => ({ ...p, got: Math.round(p.got) })), score: maxSum ? Math.round((parts.reduce((s, p) => s + p.got, 0) / maxSum) * 100) : null };
@@ -341,13 +342,13 @@ export function buildReport(raw, period, now = new Date()) {
   if (comparable) cats.map((c) => ({ ...c, diff: c.value - c.prev })).filter((c) => c.diff > Math.max(300, t.exp * 0.03)).sort((x, y) => y.diff - x.diff).slice(0, 3)
     .forEach((c) => notes.push({ tone: 'bad', text: `${c.name}: на ${money(c.diff)} больше, чем ${prevLabel}` }));
   if (comparable) cats.map((c) => ({ ...c, diff: c.prev - c.value })).filter((c) => c.diff > Math.max(300, t.exp * 0.03)).sort((x, y) => y.diff - x.diff).slice(0, 2)
-    .forEach((c) => notes.push({ tone: 'good', text: `${c.name}: на ${money(c.diff)} меньше, чем ${prevLabel}` }));
-  if (plan.over > 0) notes.push({ tone: 'bad', text: `Перерасход плана ${money(plan.over)}: ${planned.filter((p) => p.left < 0).sort((x, y) => x.left - y.left).slice(0, 3).map((p) => p.name).join(', ')}` });
+    .forEach((c) => notes.push({ tone: 'good', text: _t('{a}: на {b} меньше, чем {c}', { a: c.name, b: money(c.diff), c: prevLabel }) }));
+  if (plan.over > 0) notes.push({ tone: 'bad', text: _t('Перерасход плана {a}: {b}', { a: money(plan.over), b: planned.filter((p) => p.left < 0).sort((x, y) => x.left - y.left).slice(0, 3).map((p) => p.name).join(', ') }) });
   if (plan.any && plan.off > 0) notes.push({ tone: 'warn', text: `Траты вне плана: ${money(plan.off)}` });
-  const un = sum(cats.filter((c) => !c.id || /^uncategorized/i.test(c.name)), (c) => c.value);
-  if (un > 0) notes.push({ tone: 'warn', text: `Без категории ${money(un)}: разбери их, чтобы отчёт был точнее` });
-  if (opt > 0 && t.exp > 0) notes.push({ tone: 'warn', text: `Необязательные траты ${pctOf(opt, t.exp)}%: сокращение на пятую часть сберегло бы ${money(opt * 0.2)}` });
-  if (topDay) notes.push({ tone: 'info', text: `Самый дорогой день ${ruDate(topDay.day)}: ${money(topDay.value)}` });
+  const un = sum(cats.filter((c) => !c.id || /^(uncategorized|без категор)/i.test(c.name)), (c) => c.value);
+  if (un > 0) notes.push({ tone: 'warn', text: _t('Без категории {a}: разбери их, чтобы отчёт был точнее', { a: money(un) }) });
+  if (opt > 0 && t.exp > 0) notes.push({ tone: 'warn', text: _t('Необязательные траты {a}%: сокращение на пятую часть сберегло бы {b}', { a: pctOf(opt, t.exp), b: money(opt * 0.2) }) });
+  if (topDay) notes.push({ tone: 'info', text: _t('Самый дорогой день {a}: {b}', { a: ruDate(topDay.day), b: money(topDay.value) }) });
   if (upcoming.length) notes.push({ tone: 'info', text: `Платежи за 30 дней: ${upcoming.length} на ${money(sum(upcoming, (p) => p.amount))}` });
 
   const ops = raw.ops.filter((o) => { const d = dayKey(o.date); return d >= period.from && d <= period.to; }).map((o) => {

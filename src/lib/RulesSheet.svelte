@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Окно «Правила»: автокатегории по названию операции. Размер и жесты те же, что у «Аналитики»
   import { untrack } from 'svelte';
   import { rl, closeRules, openNewRule } from './rules.svelte.js';
@@ -12,13 +13,13 @@
   import { logoFile, loadBrands } from './brands.svelte.js';
   import { openLogo } from './logopick.svelte.js';
 
-  const KINDS = [['EXPENSE', 'Расходы'], ['INCOME', 'Доходы'], ['RETURN', 'Возвраты'], ['TRANSFER', 'Переводы']];
+  const KINDS = [['EXPENSE', _t('Расходы')], ['INCOME', _t('Доходы')], ['RETURN', _t('Возвраты')], ['TRANSFER', _t('Переводы')]];
 
   let kind = $state('EXPENSE'), q = $state(''), openId = $state(null), armed = $state(null), flash = $state(null), err = $state('');
   const all = $derived(peek('rules')?.list ?? null);
   const cats = $derived(peek('cats')?.list ?? []);
   const byId = $derived(new Map(cats.map((c) => [c.id, c])));
-  const catName = (r) => (r.action === 'TRANSFER' ? [r.from, r.to].filter(Boolean).join(' → ') || 'перевод' : byId.get(r.catId)?.name ?? 'без категории');
+  const catName = (r) => (r.action === 'TRANSFER' ? [r.from, r.to].filter(Boolean).join(' → ') || _t('перевод') : byId.get(r.catId)?.name ?? _t('без категории'));
   const icon = (r) => (r.action === 'TRANSFER' ? 'swap' : byId.get(r.catId)?.icon ?? 'tag');
   // у перевода нет магазина, поэтому и логотипа
   const shop = (r) => (r.action === 'TRANSFER' ? '' : r.note);
@@ -31,7 +32,7 @@
   async function load() {
     err = '';
     try { await Promise.all([refresh('rules', loadRules, true), refresh('cats', loadCategories)]); }
-    catch { err = 'Не удалось загрузить'; }
+    catch { err = _t('Не удалось загрузить'); }
   }
   // загрузка только при открытии окна: чтение кэша внутри не должно перезапускать эффект
   $effect(() => {
@@ -48,7 +49,7 @@
     err = '';
     put('rules', { list: next(was.list) });
     try { await send(); }
-    catch { await refresh('rules', loadRules, true).catch(() => put('rules', was)); err = 'Не удалось сохранить'; }
+    catch { await refresh('rules', loadRules, true).catch(() => put('rules', was)); err = _t('Не удалось сохранить'); }
   }
   function setCat(r, catId) {
     if (catId === r.catId) { openId = null; return; }
@@ -63,21 +64,21 @@
   }
 </script>
 
-<Sheet open={rl.open} onclose={closeRules} title="Правила" sub={all ? `${fmt(all.length)} ${plural(all.length, 'правило', 'правила', 'правил')}` : ''} z={50}>
+<Sheet open={rl.open} onclose={closeRules} title={_t('Правила')} sub={all ? `${fmt(all.length)} ${plural(all.length, _t('правило'), _t('правила'), _t('правил'))}` : ''} z={50}>
   {#snippet lead()}
-    <button class="add" aria-label="Новое правило" onpointerdown={(e) => e.stopPropagation()} onclick={() => openNewRule(kind === 'TRANSFER' ? 'EXPENSE' : kind)}><Icon name="plus" size={20} /></button>
+    <button class="add" aria-label={_t('Новое правило')} onpointerdown={(e) => e.stopPropagation()} onclick={() => openNewRule(kind === 'TRANSFER' ? 'EXPENSE' : kind)}><Icon name="plus" size={20} /></button>
   {/snippet}
   <div class="head">
-    <label class="srch"><Icon name="search" size={16} /><input type="search" placeholder="Название или категория" autocomplete="off" bind:value={q} /></label>
+    <label class="srch"><Icon name="search" size={16} /><input type="search" placeholder={_t('Название или категория')} autocomplete="off" bind:value={q} /></label>
     <div class="seg" style:--p={KINDS.findIndex((k) => k[0] === kind)}><i></i>
       {#each KINDS as [k, t] (k)}<button class:on={kind === k} onclick={() => pickKind(k)}>{t}</button>{/each}
     </div>
   </div>
   {#if err}<p class="msg bad">{err}</p>{/if}
   {#if !all}
-    {#if !err}<p class="msg">Загружаю…</p>{:else}<button class="again" onclick={load}>Повторить</button>{/if}
+    {#if !err}<p class="msg">{_t('Загружаю…')}</p>{:else}<button class="again" onclick={load}>{_t('Повторить')}</button>{/if}
   {:else if !list.length}
-    <p class="msg">{q.trim() ? 'Ничего не найдено' : 'Правил пока нет'}</p>
+    <p class="msg">{q.trim() ? _t('Ничего не найдено') : _t('Правил пока нет')}</p>
   {:else}
     {#key kind}
       <div class="list">
@@ -97,9 +98,9 @@
                 <div class="chips">
                   {#if r.action !== 'TRANSFER'}
                     {#each choices as c (c.id)}<button class="c" class:on={r.catId === c.id} onclick={() => setCat(r, c.id)}><Icon name={c.icon} size={14} />{c.name}</button>{/each}
-                    <button class="c lgo" onclick={() => openLogo(r.note, icon(r))}><Icon name="tag" size={14} />Логотип</button>
+                    <button class="c lgo" onclick={() => openLogo(r.note, icon(r))}><Icon name="tag" size={14} />{_t('Логотип')}</button>
                   {/if}
-                  <button class="c del" onclick={() => (armed === r.id ? remove(r) : (armed = r.id))}>{armed === r.id ? 'Точно удалить?' : 'Удалить правило'}</button>
+                  <button class="c del" onclick={() => (armed === r.id ? remove(r) : (armed = r.id))}>{armed === r.id ? _t('Точно удалить?') : _t('Удалить правило')}</button>
                 </div>
               {/if}
             </div></div>

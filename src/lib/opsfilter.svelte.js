@@ -1,5 +1,6 @@
 // Период и фильтры «Операций» живут здесь, чтобы переживать перерисовку страницы (смена вкладки, правка операции)
-const SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+import { _t } from './i18n.js';
+const SHORT = [_t('янв'), _t('фев'), _t('мар'), _t('апр'), _t('мая'), _t('июн'), _t('июл'), _t('авг'), _t('сен'), _t('окт'), _t('ноя'), _t('дек')];
 const pad = (n) => String(n).padStart(2, '0');
 export const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
@@ -17,10 +18,10 @@ export const envOptions = (cats, accs) => [...new Set((cats ?? []).filter((c) =>
 // окно «Свой период»
 export const cal = $state({ open: false });
 
-export const TYPES = [['EXPENSE', 'Расход', 'arrowup'], ['INCOME', 'Доход', 'arrowdown'], ['RETURN', 'Возврат', 'back'], ['TRANSFER', 'Перевод', 'swap']];
-export const SUMR = [['до 100', 0, 100], ['100–1 000', 100, 1000], ['1 000–10 000', 1000, 10000], ['от 10 000', 10000, 1e12]];
-export const SRC = [['bank', 'Из банка', 'bank'], ['manual', 'Вручную', 'pen']];
-export const FLAGS = [['uncat', 'Без категории', 'tag'], ['split', 'Разделённые', 'split'], ['note', 'С заметкой', 'pen']];
+export const TYPES = [['EXPENSE', _t('Расход'), 'arrowup'], ['INCOME', _t('Доход'), 'arrowdown'], ['RETURN', _t('Возврат'), 'back'], ['TRANSFER', _t('Перевод'), 'swap']];
+export const SUMR = [[_t('до 100'), 0, 100], ['100–1 000', 100, 1000], ['1 000–10 000', 1000, 10000], [_t('от 10 000'), 10000, 1e12]];
+export const SRC = [['bank', _t('Из банка'), 'bank'], ['manual', _t('Вручную'), 'pen']];
+export const FLAGS = [['uncat', _t('Без категории'), 'tag'], ['split', _t('Разделённые'), 'split'], ['note', _t('С заметкой'), 'pen']];
 
 // быстрые периоды в окне «Свой период»
 export function quick(name) {
@@ -45,7 +46,7 @@ export function rangeLabel(a, b) {
   if (ya === yb && ma === mb) return `${da}–${db} ${SHORT[ma - 1]}`;
   return `${dayLabel(a)} – ${dayLabel(b)}`;
 }
-export const customLabel = () => per.name || rangeLabel(per.from, per.to);
+export const customLabel = () => (per.name && _t(per.name)) || rangeLabel(per.from, per.to);
 
 // ключ кэша списка за выбранный период
 export function perKey() {
@@ -54,7 +55,7 @@ export function perKey() {
   if (per.mode === 'custom' && per.from) return `ops.r.${per.from}.${per.to || per.from}`;
   return `ops.m.${per.y}-${per.m}`;
 }
-export const perWord = () => (per.mode === 'all' ? 'за всё время' : per.mode === 'year' ? `за ${per.yr} год` : per.mode === 'custom' ? 'за период' : 'за месяц');
+export const perWord = () => (per.mode === 'all' ? _t('за всё время') : per.mode === 'year' ? _t('за {a} год', { a: per.yr }) : per.mode === 'custom' ? _t('за период') : _t('за месяц'));
 
 // снять свой период: возвращаемся на текущий месяц
 export function resetPeriod() {

@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Окно «Логотипы»: все названия платежей, по нажатию — выбор значка. Размер и жесты те же, что у «Аналитики»
   import { untrack } from 'svelte';
   import { lw, closeLogos } from './logoswin.svelte.js';
@@ -26,7 +27,7 @@
   async function load() {
     err = '';
     try { all = await loadPayNames(refresh('cats', loadCategories)); }
-    catch { err = 'Не удалось загрузить'; }
+    catch { err = _t('Не удалось загрузить'); }
   }
   $effect(() => {
     if (!lw.open) return;
@@ -34,18 +35,18 @@
   });
 </script>
 
-<Sheet open={lw.open} onclose={closeLogos} title="Логотипы" sub="значки платежей" z={50}>
+<Sheet open={lw.open} onclose={closeLogos} title={_t('Логотипы')} sub={_t('значки платежей')} z={50}>
   <div class="head">
-    <label class="srch"><Icon name="search" size={16} /><input type="search" placeholder="Название платежа" autocomplete="off" bind:value={q} /></label>
+    <label class="srch"><Icon name="search" size={16} /><input type="search" placeholder={_t('Название платежа')} autocomplete="off" bind:value={q} /></label>
     <div class="seg" style:--p={tab}><i></i>
-      {#each ['Без логотипа', 'С логотипом'] as t, i (t)}<button class:on={tab === i} aria-pressed={tab === i} onclick={() => (tab = i)}>{t}</button>{/each}
+      {#each [_t('Без логотипа'), _t('С логотипом')] as t, i (t)}<button class:on={tab === i} aria-pressed={tab === i} onclick={() => (tab = i)}>{t}</button>{/each}
     </div>
   </div>
   {#if err}<p class="msg bad">{err}</p>{/if}
   {#if !all}
-    {#if !err}<p class="msg">Загружаю…</p>{:else}<button class="again" onclick={load}>Повторить</button>{/if}
+    {#if !err}<p class="msg">{_t('Загружаю…')}</p>{:else}<button class="again" onclick={load}>{_t('Повторить')}</button>{/if}
   {:else if !list.length}
-    <p class="msg">{q.trim() ? 'Ничего не найдено' : tab ? 'Платежей с логотипом пока нет' : 'У всех платежей есть логотип'}</p>
+    <p class="msg">{q.trim() ? _t('Ничего не найдено') : tab ? _t('Платежей с логотипом пока нет') : _t('У всех платежей есть логотип')}</p>
   {:else}
     {#key tab}
       <div class="list">
@@ -53,7 +54,7 @@
           <button class="r" class:rise={i < 14} style="--i:{Math.min(i, 14)}" onclick={() => openLogo(x.name, x.icon)}>
             <OpAvatar icon={x.icon} size={38} name={x.name} />
             <span class="m"><b>{x.name}</b><small>{x.cat}</small></span>
-            <span class="n" aria-label="{fmt(x.n)} {plural(x.n, 'платёж', 'платежа', 'платежей')}">{fmt(x.n)}</span>
+            <span class="n" aria-label="{fmt(x.n)} {plural(x.n, _t('платёж'), _t('платежа'), _t('платежей'))}">{fmt(x.n)}</span>
           </button>
         {/each}
       </div>

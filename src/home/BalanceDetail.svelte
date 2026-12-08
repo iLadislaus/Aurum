@@ -1,4 +1,5 @@
 <script>
+  import { _t } from '../lib/i18n.js';
   import { fmt, signed, cash, actualLabel } from '../lib/format.js';
   // Подробный баланс для вкладки «Счета»: сумма, прирост и распределение денег
   let { total, delta, pct, cardCash, envs, debt = 0, at = 0 } = $props();
@@ -9,24 +10,24 @@
   let all = $derived(Math.max(0, cardCash) + Math.max(0, envs));
   const share = (v) => (all > 0 ? Math.max(0, v) / all : 0);
   let segs = $derived([
-    { k: 'c', label: 'Карты и наличные', v: cardCash, p: share(cardCash) },
-    { k: 'e', label: 'Конверты', v: envs, p: share(envs) }
+    { k: 'c', label: _t('Карты и наличные'), v: cardCash, p: share(cardCash) },
+    { k: 'e', label: _t('Конверты'), v: envs, p: share(envs) }
   ]);
   const pc = (p) => (p > 0 && p < 0.01 ? '<1' : Math.round(p * 100)) + '%';
 </script>
 
 <div class="bd">
   <div class="au"></div>
-  <div class="top"><span class="dot"></span>Общий баланс {#if stamp}<i>· {stamp}</i>{/if}</div>
+  <div class="top"><span class="dot"></span>{_t('Общий баланс')} {#if stamp}<i>· {stamp}</i>{/if}</div>
   <div class="sum"><span>{#each [...sp[0]] as ch, i}{#if /\d/.test(ch)}<span class="dw"><span class="dg" style="--i:{i}">{ch}</span></span>{:else}{ch}{/if}{/each}</span><small><span class="dw"><span class="dg" style="--i:{sp[0].length}">{sp[1]}</span></span>&nbsp;₴</small></div>
-  <div class="dl" class:dn={delta < 0}>{delta >= 0 ? '▲' : '▼'} {signed(delta)} ₴ за месяц · {pct >= 0 ? '+' : '−'}{Math.abs(pct).toFixed(1).replace('.', ',')}%</div>
+  <div class="dl" class:dn={delta < 0}>{delta >= 0 ? '▲' : '▼'} {signed(delta)} ₴ {_t('за месяц')} · {pct >= 0 ? '+' : '−'}{Math.abs(pct).toFixed(1).replace('.', ',')}%</div>
   <div class="bar">{#each segs as s (s.k)}<i class={s.k} style:flex={Math.max(s.p, 0.012)}></i>{/each}</div>
   <div class="rows">
     {#each segs as s (s.k)}
       <div class="rw"><i class="sq {s.k}"></i><span>{s.label}</span><em>{pc(s.p)}</em><b class:neg={s.v < 0}>{cash(s.v, 0)}</b></div>
     {/each}
     {#if debt}
-      <div class="rw dbt"><i class="sq d"></i><span>Долги<small>не входят в баланс</small></span><b class="neg">{cash(-Math.abs(debt), 0)}</b></div>
+      <div class="rw dbt"><i class="sq d"></i><span>{_t('Долги')}<small>{_t('не входят в баланс')}</small></span><b class="neg">{cash(-Math.abs(debt), 0)}</b></div>
     {/if}
   </div>
 </div>

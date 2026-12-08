@@ -1,4 +1,5 @@
 <script>
+  import { _t } from '../lib/i18n.js';
   import { money, signed } from '../lib/format.js';
   let { months, shown, wide = false } = $props();
 
@@ -35,23 +36,23 @@
   const k = (v) => (v >= 0 ? '+' : '−') + (Math.abs(v) / 1000).toFixed(1).replace('.', ',') + 'k';
   const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
   let sub = $derived.by(() => {
-    if (net < 0) return 'расходы больше доходов';
-    if (net === Math.max(...nets) && months.length > 1) return `лучший результат за ${months.length} мес.`;
+    if (net < 0) return _t('расходы больше доходов');
+    if (net === Math.max(...nets) && months.length > 1) return _t('лучший результат за {a} мес.', { a: months.length });
     const p = months[sel - 1];
-    if (!p) return 'накоплено за месяц';
+    if (!p) return _t('накоплено за месяц');
     const dd = net - (p.income - p.expense);
-    return `${dd >= 0 ? '+' : '−'}${Math.abs(dd).toLocaleString('ru-RU')} к ${p.label.toLowerCase()}`;
+    return _t('{a}{b} к {c}', { a: dd >= 0 ? '+' : '−', b: Math.abs(dd).toLocaleString('ru-RU'), c: p.label.toLowerCase() });
   });
 </script>
 
 <div class="grp" class:wide>
   <div class="top">
-    <div class="l">{cap(cur.name)} · накоплено</div>
+    <div class="l">{cap(cur.name)} · {_t('накоплено')}</div>
     <div class="big" class:neg={net < 0} class:in={go}>{signed(net)}</div>
     <div class="sub">{sub}</div>
   </div>
   <div class="cv" bind:clientWidth={cw} bind:clientHeight={ch}>
-  <svg viewBox="0 0 {W} {H}" role="img" aria-label="Накопление по месяцам">
+  <svg viewBox="0 0 {W} {H}" role="img" aria-label={_t('Накопление по месяцам')}>
     <defs>
       <linearGradient id="fcN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E5584A" stop-opacity=".1" /><stop offset="1" stop-color="#E5584A" stop-opacity=".62" /></linearGradient>
       <clipPath id="fcUp"><rect x="0" y="0" width={W} height={geo.z} /></clipPath>
@@ -81,9 +82,9 @@
   </svg>
   </div>
   <div class="tri" class:in={go}>
-    <div><div class="a">Доходы</div><div class="b pos">{signed(cur.income, 0)}&nbsp;₴</div></div>
-    <div><div class="a">Расходы</div><div class="b neg">{money(cur.expense)}</div></div>
-    <div><div class="a">Накоплено</div><div class="b">{money(net)}</div></div>
+    <div><div class="a">{_t('Доходы')}</div><div class="b pos">{signed(cur.income, 0)}&nbsp;₴</div></div>
+    <div><div class="a">{_t('Расходы')}</div><div class="b neg">{money(cur.expense)}</div></div>
+    <div><div class="a">{_t('Накоплено')}</div><div class="b">{money(net)}</div></div>
   </div>
 </div>
 

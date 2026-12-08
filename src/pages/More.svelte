@@ -1,4 +1,5 @@
 <script>
+  import { _t } from '../lib/i18n.js';
   import Screen from '../lib/Screen.svelte';
   import Icon from '../lib/Icon.svelte';
   import { sb } from '../lib/supabase.js';
@@ -11,18 +12,20 @@
   import { openApps } from '../lib/appswin.svelte.js';
   import { peek } from '../lib/cache.svelte.js';
   import { view } from '../lib/desktop.svelte.js';
+  import { openLang } from '../lib/langwin.svelte.js';
+  import { LANGS, lang } from '../lib/i18n.js';
 
   let rules = $state(null), mono = $state(''), apps = $state(0);
 
   const ago = (iso) => {
     const d = Math.round((Date.now() - new Date(iso)) / 3600000);
-    return d < 1 ? 'только что' : d < 24 ? `${d} ч назад` : `${Math.round(d / 24)} дн. назад`;
+    return d < 1 ? _t('только что') : d < 24 ? _t('{a} ч назад', { a: d }) : _t('{a} дн. назад', { a: Math.round(d / 24) });
   };
 
   $effect(() => {
     sb.from('rules').select('id', { count: 'exact', head: true }).then((r) => { if (r.count != null) rules = r.count; });
     sb.from('transactions').select('date').not('mono_op_id', 'is', null).order('date', { ascending: false }).limit(1)
-      .then((r) => { if (r.data?.[0]) mono = 'последняя операция ' + ago(r.data[0].date); });
+      .then((r) => { if (r.data?.[0]) mono = _t('последняя операция') + ' ' + ago(r.data[0].date); });
     sb.from('app_links').select('id', { count: 'exact', head: true }).eq('status', 'active').then((r) => { if (r.count != null) apps = r.count; });
   });
 
@@ -31,43 +34,48 @@
 
 </script>
 
-<Screen title="Ещё">
+<Screen title={_t('Ещё')}>
   <div class="grp rise" style="--i:1">
     <!-- на десктопе «Аналитика» есть в боковом меню -->
     {#if !view.desktop}<button class="it" onclick={() => openAnalytics(bg.ym)}>
       <span class="ic"><Icon name="chart" size={17} /></span>
-      <span class="m"><b>Аналитика</b><small>финансовый отчёт и выгрузка в Excel</small></span>
+      <span class="m"><b>{_t('Аналитика')}</b><small>{_t('финансовый отчёт и выгрузка в Excel')}</small></span>
       <span class="ch"><Icon name="chevron" size={14} /></span>
     </button>{/if}
     <button class="it" onclick={openRules}>
       <span class="ic"><Icon name="sliders" size={17} /></span>
-      <span class="m"><b>Правила</b><small>автокатегории для операций</small></span>
+      <span class="m"><b>{_t('Правила')}</b><small>{_t('автокатегории для операций')}</small></span>
       {#if ruleCount != null}<span class="pill">{ruleCount}</span>{/if}<span class="ch"><Icon name="chevron" size={14} /></span>
     </button>
     <button class="it" onclick={openLogos}>
       <span class="ic"><Icon name="tag" size={17} /></span>
-      <span class="m"><b>Логотипы</b><small>значки платежей</small></span>
+      <span class="m"><b>{_t('Логотипы')}</b><small>{_t('значки платежей')}</small></span>
       <span class="ch"><Icon name="chevron" size={14} /></span>
     </button>
     <button class="it" onclick={openNotify}>
       <span class="ic"><Icon name="bell" size={17} /></span>
-      <span class="m"><b>Уведомления</b><small>платежи, бюджет, советы</small></span>
+      <span class="m"><b>{_t('Уведомления')}</b><small>{_t('платежи, бюджет, советы')}</small></span>
       <span class="ch"><Icon name="chevron" size={14} /></span>
+    </button>
+    <button class="it" onclick={openLang}>
+      <span class="ic"><Icon name="globe" size={17} /></span>
+      <span class="m"><b>{_t('Язык')}</b><small>{_t('интерфейс и названия')}</small></span>
+      <span class="lv">{LANGS.find((l) => l.id === lang)?.name}</span><span class="ch"><Icon name="chevron" size={14} /></span>
     </button>
   </div>
   <div class="grp rise" style="--i:2">
     <button class="it" onclick={openMono}>
       <span class="ic"><Icon name="bank" size={17} /></span>
-      <span class="m"><b>Monobank</b><small>{mono || 'синхронизация'}</small></span>
-      <span class="pill ok">онлайн</span><span class="ch"><Icon name="chevron" size={14} /></span>
+      <span class="m"><b>Monobank</b><small>{mono || _t('синхронизация')}</small></span>
+      <span class="pill ok">{_t('онлайн')}</span><span class="ch"><Icon name="chevron" size={14} /></span>
     </button>
     <button class="it" onclick={openApps}>
       <span class="ic"><Icon name="car" size={17} /></span>
-      <span class="m"><b>Подключённые приложения</b><small>{apps ? 'Garage видит категорию для заправок' : 'Garage: заправки из операций'}</small></span>
+      <span class="m"><b>{_t('Подключённые приложения')}</b><small>{apps ? _t('Garage видит категорию для заправок') : _t('Garage: заправки из операций')}</small></span>
       {#if apps}<span class="pill ok">{apps}</span>{/if}<span class="ch"><Icon name="chevron" size={14} /></span>
     </button>
   </div>
-  <p class="ver rise" style="--i:3">Aurum · версия {__APP_VERSION__}</p>
+  <p class="ver rise" style="--i:3">{_t('Aurum · версия')} {__APP_VERSION__}</p>
 </Screen>
 
 <style>
@@ -82,5 +90,6 @@
   .ch { color: var(--muted); opacity: .6; display: grid; transform: rotate(-90deg); }
   .pill { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 99px; background: var(--gold-soft); color: var(--gold); font-variant-numeric: tabular-nums; }
   .pill.ok { background: rgba(48,209,88,.16); color: var(--pos); }
+  .lv { font-size: 13px; color: var(--gold); white-space: nowrap; }
   .ver { margin: 18px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
 </style>

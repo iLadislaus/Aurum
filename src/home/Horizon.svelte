@@ -1,4 +1,5 @@
 <script>
+  import { _t } from '../lib/i18n.js';
   import OpAvatar from '../lib/OpAvatar.svelte';
   import SwipeRow from '../lib/SwipeRow.svelte';
   import { longpress } from '../lib/longpress.js';
@@ -15,16 +16,16 @@
 
   const edit = (p) => { closeHorizon(); openNewPay(p); };
   async function remove(p) { try { await deletePlanned(p.id); await refresh('home', loadHome); } catch { /* список останется как был */ } }
-  const menu = (el, p) => openCtx(el, [{ t: 'Изменить', icon: 'pen', run: () => edit(p) }, { t: 'Удалить платёж', icon: 'trash', danger: true, run: () => remove(p) }]);
+  const menu = (el, p) => openCtx(el, [{ t: _t('Изменить'), icon: 'pen', run: () => edit(p) }, { t: _t('Удалить платёж'), icon: 'trash', danger: true, run: () => remove(p) }]);
 </script>
 
 <div class="grp" class:in={shown}>
   <div class="rg"><div class="seg">
-    <button class:on={hz.range === 'd'} onclick={() => setRange('d')}>14 дней</button>
-    <button class:on={hz.range === 'm'} onclick={() => setRange('m')}>Месяц</button>
+    <button class:on={hz.range === 'd'} onclick={() => setRange('d')}>{_t('14 дней')}</button>
+    <button class:on={hz.range === 'm'} onclick={() => setRange('m')}>{_t('Месяц')}</button>
   </div></div>
   {#each list as p (p.id)}
-    <SwipeRow id={'hz' + p.id} rlabel="Изменить" rconfirm={false} ondelete={() => remove(p)} onrepeat={() => edit(p)}>
+    <SwipeRow id={'hz' + p.id} rlabel={_t('Изменить')} rconfirm={false} ondelete={() => remove(p)} onrepeat={() => edit(p)}>
       <div class="row" use:longpress={(el) => menu(el, p)}>
         <OpAvatar icon={p.icon} />
         <div class="mid">
@@ -35,10 +36,10 @@
       </div>
     </SwipeRow>
   {:else}
-    <p class="none">{hz.range === 'm' ? 'В ближайший месяц платежей нет' : 'На 14 дней платежей нет'}</p>
+    <p class="none">{hz.range === 'm' ? _t('В ближайший месяц платежей нет') : _t('На 14 дней платежей нет')}</p>
   {/each}
   {#if list.length}
-    <div class="foot"><span>{hz.range === 'm' ? 'За месяц' : 'За 14 дней'}</span><b>{money(left)}</b></div>
+    <div class="foot"><span>{hz.range === 'm' ? _t('За месяц') : _t('За 14 дней')}</span><b>{money(left)}</b></div>
   {/if}
 </div>
 

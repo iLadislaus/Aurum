@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   import { view, layer } from './desktop.svelte.js';
   // Единое окно снизу: размер, анимация и жесты одни для всех. Открывается сразу на максимум, свайп вниз закрывает целиком.
   // fit: окно по высоте содержимого (до 88%), без половины и «на весь экран»; закрывается свайпом вниз
@@ -67,11 +68,11 @@
 </script>
 
 <div class="as" class:open style:z-index={z} aria-hidden={!open}>
-  <button class="ov" aria-label="Закрыть" style:opacity={open ? Math.max(0, 1 - pos / H) : 0} onclick={() => onclose?.()}></button>
+  <button class="ov" aria-label={_t('Закрыть')} style:opacity={open ? Math.max(0, 1 - pos / H) : 0} onclick={() => onclose?.()}></button>
   <div class="sh" class:wide class:dragging class:fit class:tall={fit && minh} bind:this={shEl} role="dialog" aria-modal="true" aria-label={title} style:min-height={fit && minh ? minh : undefined} style:top={fit || view.desktop ? undefined : `calc(env(safe-area-inset-top, 0px) + ${ceil}px)`} style:transform={open && !view.desktop ? `translateY(${pos}px)` : undefined}>
     <div class="top" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
       <div class="gr"></div>
-      <button class="x" aria-label="Закрыть" onclick={() => onclose?.()}>✕</button>
+      <button class="x" aria-label={_t('Закрыть')} onclick={() => onclose?.()}>✕</button>
       {@render lead?.()}
       <h3>{title}</h3>
       {#if sub}<p class="st">{sub}</p>{/if}

@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Импорт операций из Excel или CSV: файл → какие колонки что значат → проверка → запись
   import Sheet from './Sheet.svelte';
   import Icon from './Icon.svelte';
@@ -30,9 +31,9 @@
     err = ''; done = 0;
     try {
       const t = await readTable(file);
-      if (!t.rows.length) throw new Error('В файле нет строк с данными');
+      if (!t.rows.length) throw new Error(_t('В файле нет строк с данными'));
       table = t; fileName = file.name; map = guessMap(t.head);
-    } catch (e) { err = e.message || 'Не удалось прочитать файл'; table = null; }
+    } catch (e) { err = e.message || _t('Не удалось прочитать файл'); table = null; }
   }
   const drop = (e) => { e.preventDefault(); over = false; take(e.dataTransfer?.files?.[0]); };
 
@@ -42,7 +43,7 @@
   let bad = $derived(list.filter((o) => o.err));
   let dups = $derived(list.filter((o) => !o.err && o.dup).length);
   let total = $derived(good.reduce((s, o) => s + (o.action === 'EXPENSE' ? -o.amount : o.amount), 0));
-  const KIND = { EXPENSE: 'Расход', INCOME: 'Доход', RETURN: 'Возврат' };
+  const KIND = { EXPENSE: _t('Расход'), INCOME: _t('Доход'), RETURN: _t('Возврат') };
   const dd = (o) => { const [y, m, d] = o.day.split('-'); return `${d}.${m}.${y}`; };
 
   async function go() {
@@ -52,24 +53,24 @@
       done = await importOps(good);
       keys.changed++;
       prefetchAll(true);
-    } catch (e) { err = (e.done ? `Загружено ${e.done}, дальше ошибка: ` : '') + (e.message || 'Не удалось загрузить'); done = e.done || 0; }
+    } catch (e) { err = (e.done ? _t('Загружено {a}, дальше ошибка: ', { a: e.done }) : '') + (e.message || _t('Не удалось загрузить')); done = e.done || 0; }
     busy = false;
   }
 </script>
 
-<Sheet open={imp.open} onclose={close} title="Импорт операций" sub={table ? fileName : "Excel (.xlsx) или CSV"} z={58} wide fit>
+<Sheet open={imp.open} onclose={close} title={_t('Импорт операций')} sub={table ? fileName : _t("Excel (.xlsx) или CSV")} z={58} wide fit>
   {#if done && !err}
-    <div class="ok"><span class="ci"><Icon name="check" size={26} /></span><b>Загружено {done} {done === 1 ? 'операция' : done < 5 ? 'операции' : 'операций'}</b><p>Они уже в списке операций и в балансах счетов.</p></div>
+    <div class="ok"><span class="ci"><Icon name="check" size={26} /></span><b>{_t('Загружено')} {done} {done === 1 ? _t('операция') : done < 5 ? _t('операции') : _t('операций')}</b><p>{_t('Они уже в списке операций и в балансах счетов.')}</p></div>
   {:else if !table}
     <button class="dz" class:over ondragover={(e) => { e.preventDefault(); over = true; }} ondragleave={() => (over = false)} ondrop={drop} onclick={() => picker.click()}>
       <span class="ci"><Icon name="down" size={24} /></span>
-      <b>Перетащите файл сюда или нажмите, чтобы выбрать</b>
-      <small>Подойдёт выгрузка из Aurum, выписка банка или своя таблица: нужны хотя бы дата и сумма</small>
+      <b>{_t('Перетащите файл сюда или нажмите, чтобы выбрать')}</b>
+      <small>{_t('Подойдёт выгрузка из Aurum, выписка банка или своя таблица: нужны хотя бы дата и сумма')}</small>
     </button>
     <input type="file" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden bind:this={picker} onchange={(e) => { take(e.currentTarget.files[0]); e.currentTarget.value = ''; }} />
     {#if err}<p class="er">{err}</p>{/if}
   {:else}
-    <div class="lb">Колонки файла</div>
+    <div class="lb">{_t('Колонки файла')}</div>
     <div class="map">
       {#each FIELDS as [k, label] (k)}
         <label><span>{label}{#if k === 'date' || k === 'amount'}<i>*</i>{/if}</span>
@@ -79,39 +80,39 @@
           </select>
         </label>
       {/each}
-      <label><span>Счёт по умолчанию</span>
+      <label><span>{_t('Счёт по умолчанию')}</span>
         <select bind:value={acc0}>{#each own as a (a.id)}<option value={a.id}>{a.name}</option>{/each}</select>
       </label>
     </div>
-    <p class="hint">Минус в сумме — расход, плюс — доход. Категории ищутся по названию, остальные будут «Без категории». Банковские счета Monobank не выбираются: их операции приходят из банка.</p>
+    <p class="hint">{_t('Минус в сумме — расход, плюс — доход. Категории ищутся по названию, остальные будут «Без категории». Банковские счета Monobank не выбираются: их операции приходят из банка.')}</p>
 
     <div class="stat">
-      <div><span>Будет добавлено</span><b>{good.length}</b></div>
-      <div><span>Итого</span><b class:pos={total > 0}>{total > 0 ? '+' : ''}{cash(total, 0)}</b></div>
-      <div><span>Уже есть похожие</span><b>{dups}</b></div>
-      <div><span>С ошибками</span><b class:neg={bad.length > 0}>{bad.length}</b></div>
+      <div><span>{_t('Будет добавлено')}</span><b>{good.length}</b></div>
+      <div><span>{_t('Итого')}</span><b class:pos={total > 0}>{total > 0 ? '+' : ''}{cash(total, 0)}</b></div>
+      <div><span>{_t('Уже есть похожие')}</span><b>{dups}</b></div>
+      <div><span>{_t('С ошибками')}</span><b class:neg={bad.length > 0}>{bad.length}</b></div>
     </div>
-    {#if dups}<label class="tg"><input type="checkbox" bind:checked={skipDup} /> Пропустить похожие на уже добавленные (тот же день, сумма и счёт)</label>{/if}
+    {#if dups}<label class="tg"><input type="checkbox" bind:checked={skipDup} /> {_t('Пропустить похожие на уже добавленные (тот же день, сумма и счёт)')}</label>{/if}
 
     <div class="tb">
-      <div class="tr th"><span>Дата</span><span>Название</span><span>Категория</span><span>Счёт</span><span class="r">Сумма</span></div>
+      <div class="tr th"><span>{_t('Дата')}</span><span>{_t('Название')}</span><span>{_t('Категория')}</span><span>{_t('Счёт')}</span><span class="r">{_t('Сумма')}</span></div>
       {#each list.slice(0, 60) as o (o.line)}
         {#if o.err}
-          <div class="tr bad"><span>Строка {o.line}</span><span class="wide">{o.err}</span></div>
+          <div class="tr bad"><span>{_t('Строка')} {o.line}</span><span class="wide">{o.err}</span></div>
         {:else}
-          <div class="tr" class:dim={o.dup && skipDup}><span>{dd(o)}</span><span class="nm">{o.note || '—'}{#if o.dup}<em>похожая есть</em>{/if}</span><span class="mu">{o.catName}</span><span class="mu">{o.accName}</span><span class="r" class:pos={o.action !== 'EXPENSE'}>{o.action === 'EXPENSE' ? '−' : '+'}{cash(o.amount, 2, o.currency).replace('−', '')}<small>{KIND[o.action]}</small></span></div>
+          <div class="tr" class:dim={o.dup && skipDup}><span>{dd(o)}</span><span class="nm">{o.note || '—'}{#if o.dup}<em>{_t('похожая есть')}</em>{/if}</span><span class="mu">{o.catName}</span><span class="mu">{o.accName}</span><span class="r" class:pos={o.action !== 'EXPENSE'}>{o.action === 'EXPENSE' ? '−' : '+'}{cash(o.amount, 2, o.currency).replace('−', '')}<small>{KIND[o.action]}</small></span></div>
         {/if}
       {/each}
-      {#if list.length > 60}<div class="more">и ещё {list.length - 60} строк</div>{/if}
+      {#if list.length > 60}<div class="more">{_t('и ещё')} {list.length - 60} {_t('строк')}</div>{/if}
     </div>
     {#if err}<p class="er">{err}</p>{/if}
   {/if}
 
   {#snippet footer()}
     {#if done && !err}
-      <button class="go" onclick={close}>Готово</button>
+      <button class="go" onclick={close}>{_t('Готово')}</button>
     {:else if table}
-      <div class="ft"><button class="sec" onclick={reset}>Другой файл</button><button class="go" disabled={busy || !good.length} onclick={go}>{busy ? 'Загружаю…' : `Загрузить ${good.length}`}</button></div>
+      <div class="ft"><button class="sec" onclick={reset}>{_t('Другой файл')}</button><button class="go" disabled={busy || !good.length} onclick={go}>{busy ? _t('Загружаю…') : _t('Загрузить {a}', { a: good.length })}</button></div>
     {/if}
   {/snippet}
 </Sheet>

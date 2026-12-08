@@ -1,4 +1,5 @@
 <script>
+  import { _t, MONTHS, MONTHS_SHORT } from '../lib/i18n.js';
   // «Разложить деньги» на компьютере: всё на одной странице — пончик свободных денег выбранного источника,
   // месяц по источникам и прошлые раскладки с отменой, «Сейчас уйдёт» и таблица категорий с полем суммы.
   // Считается только то, что разложено этой функцией в текущем месяце; накопления в конвертах не учитываются
@@ -11,8 +12,8 @@
   import { layer } from '../lib/desktop.svelte.js';
   import { fmt, plural } from '../lib/format.js';
 
-  const MON = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
-  const SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  const MON = MONTHS;
+  const SHORT = MONTHS_SHORT;
   const now = new Date();
   const month = monthKey(now.getFullYear(), now.getMonth());
   const label = `${MON[now.getMonth()]} ${now.getFullYear()}`;
@@ -30,7 +31,7 @@
       const [p, ds] = await Promise.all([loadPlan(month), loadDist(month)]);
       const ci = await loadCashIn(month, ds.cash);
       plan = p.plan; got = ci.got; xfer = ci.xfer; dist = ds;
-    } catch (e) { err = e.message || 'Не удалось загрузить'; }
+    } catch (e) { err = e.message || _t('Не удалось загрузить'); }
   }
   const off = layer(20, closeDist);
   onDestroy(off);
@@ -57,19 +58,19 @@
     const g = gotT[t], dn = doneT[t] + used(t), base = Math.max(g, dn, 1), L = (dn / base) * 100, G = 1.6;
     return L > 0 ? [{ c: rem < 0 ? '#FF8A7E' : '#F6E3A1', da: `${Math.max(0.01, L - G)} ${100 - L + G}`, off: -G / 2 }] : [];
   });
-  const status = $derived(gotT[t] <= 0 ? `${TABS[t]}: в ${MON[now.getMonth()].replace(/ь$|й$/, 'е')} на Cash ещё ничего не пришло` : rem < 0 ? `Не хватает ${fmt(-rem)} ₴, уменьши суммы` : rem === 0 ? `${TABS[t]}: всё разложено ✓` : `${TABS[t]}: свободно для раскладки ${fmt(rem)} ₴`);
+  const status = $derived(gotT[t] <= 0 ? _t('{a}: в этом месяце на Cash ещё ничего не пришло', { a: _t(TABS[t]) }) : rem < 0 ? _t('Не хватает {a} ₴, уменьши суммы', { a: fmt(-rem) }) : rem === 0 ? _t('{a}: всё разложено ✓', { a: _t(TABS[t]) }) : _t('{a}: свободно для раскладки {b} ₴', { a: TABS[t], b: fmt(rem) }));
 
-  const srcs = $derived(TABS.map((n, k) => { const dn = doneT[k] + used(k), p = gotT[k] ? Math.min(100, Math.round((dn / gotT[k]) * 100)) : 0; return { n, p, t: gotT[k] ? `${fmt(dn)} из ${fmt(gotT[k])} ₴` : 'не приходило' }; }));
+  const srcs = $derived(TABS.map((n, k) => { const dn = doneT[k] + used(k), p = gotT[k] ? Math.min(100, Math.round((dn / gotT[k]) * 100)) : 0; return { n: _t(n), p, t: gotT[k] ? _t('{a} из {b} ₴', { a: fmt(dn), b: fmt(gotT[k]) }) : _t('не приходило') }; }));
   const catName = (id) => d?.cats.find((c) => c.id === id)?.name ?? '—';
   const batches = $derived([...(dist?.batches ?? [])].reverse().map((b) => {
     const s = [0, 1, 2].map((k) => b.items.reduce((x, i) => x + (i.a[k] || 0), 0));
     const dt = new Date(b.ts);
-    return { b, sum: s[0] + s[1] + s[2], tab: TABS.filter((_, k) => s[k] > 0).join(' + ') || '—', when: `${dt.getDate()} ${SHORT[dt.getMonth()]}, ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`, list: b.items.map((i) => catName(i.cat)).join(', ') };
+    return { b, sum: s[0] + s[1] + s[2], tab: TABS.filter((_, k) => s[k] > 0).map((x) => _t(x)).join(' + ') || '—', when: `${dt.getDate()} ${SHORT[dt.getMonth()]}, ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`, list: b.items.map((i) => catName(i.cat)).join(', ') };
   }));
 
   const items = $derived(R.map((r) => ({ cat: r.c.id, env: r.c.env, name: r.c.name, a: A[r.c.id] || [0, 0, 0] })).filter((i) => i.a.some((v) => v > 0)));
-  const alloc = $derived([...R.map((r, i) => ({ f: tot(r.c.id), c: PAL[i % PAL.length], n: r.c.name })).filter((x) => x.f > 0), ...(rem > 0 ? [{ f: rem, c: 'rgba(232,194,119,.15)', n: 'свободно' }] : [])]);
-  const nT = (n) => `${n} ${plural(n, 'перевод', 'перевода', 'переводов')}`;
+  const alloc = $derived([...R.map((r, i) => ({ f: tot(r.c.id), c: PAL[i % PAL.length], n: r.c.name })).filter((x) => x.f > 0), ...(rem > 0 ? [{ f: rem, c: 'rgba(232,194,119,.15)', n: _t('свободно') }] : [])]);
+  const nT = (n) => _t('{a} {b}', { a: n, b: plural(n, 'перевод', 'перевода', 'переводов') });
 
   const num = (v) => Number(String(v ?? '').replace(/[^\d]/g, '')) || 0;
   function ed(id, v) { const arr = [...(A[id] || [0, 0, 0])]; arr[t] = num(v); A[id] = arr; ask = false; okMsg = ''; }
@@ -89,25 +90,25 @@
     try {
       const n = items.length, s = allSum;
       await formDist(month, label, dist.cash, items.map((i) => ({ ...i })));
-      A = {}; txt = {}; ask = false; okMsg = `Готово: ${nT(n)} на ${fmt(s)} ₴. Отменить можно в списке раскладок.`;
+      A = {}; txt = {}; ask = false; okMsg = _t('Готово: {a} на {b} ₴. Отменить можно в списке раскладок.', { a: nT(n), b: fmt(s) });
       await load(); prefetchAll(true);
-    } catch (e) { err = e.message || 'Не удалось создать переводы'; }
+    } catch (e) { err = e.message || _t('Не удалось создать переводы'); }
     busy = false;
   }
   async function undo(b) {
     busy = true; err = '';
     try { await undoDist(month, b); okMsg = ''; await load(); prefetchAll(true); }
-    catch (e) { err = e.message || 'Не удалось отменить'; }
+    catch (e) { err = e.message || _t('Не удалось отменить'); }
     busy = false;
   }
-  const groups = $derived([['Обязательные', R.filter((r) => r.c.mand)], ['Необязательные', R.filter((r) => !r.c.mand)]].filter(([, l]) => l.length));
+  const groups = $derived([[_t('Обязательные'), R.filter((r) => r.c.mand)], [_t('Необязательные'), R.filter((r) => !r.c.mand)]].filter(([, l]) => l.length));
   const gs = (l, k) => l.reduce((s, r) => s + (k === 'plan' ? r.plan : k === 'done' ? mine(r) : Math.max(0, r.plan - mine(r))), 0);
 </script>
 
 <section class="dp">
   <div class="dh">
-    <div class="t"><button class="bk" onclick={closeDist}><span class="ch">‹</span>Бюджет</button><h1>Разложить деньги</h1><div class="sb">{label} · из Cash в конверты · считается только раскладка этого месяца</div></div>
-    <div class="sg">{#each TABS as n, k (n)}<button class:on={k === t} onclick={() => { t = k; ask = false; }}>{n}<span class="fr">· {fmt(freeT[k])} ₴</span></button>{/each}</div>
+    <div class="t"><button class="bk" onclick={closeDist}><span class="ch">‹</span>{_t('Бюджет')}</button><h1>{_t('Разложить деньги')}</h1><div class="sb">{label} · {_t('из Cash в конверты · считается только раскладка этого месяца')}</div></div>
+    <div class="sg">{#each TABS as n, k (n)}<button class:on={k === t} onclick={() => { t = k; ask = false; }}>{_t(n)}<span class="fr">· {fmt(freeT[k])} ₴</span></button>{/each}</div>
   </div>
   {#if err}<p class="er">{err}</p>{/if}
 
@@ -122,40 +123,40 @@
             <g transform="rotate(-90 60 60)">{#each ring as r (r.c)}<circle class="arc" cx="60" cy="60" r="45" fill="none" pathLength="100" stroke-width="11" stroke-linecap="round" stroke={r.c} stroke-dasharray={r.da} stroke-dashoffset={r.off} />{/each}</g>
           </svg>
           <div class="orb"><i></i></div><div class="orb b"><i></i></div>
-          <div class="ct"><small>{rem < 0 ? 'лишнее' : 'свободно'}</small><b>{rem < 0 ? '−' : ''}{fmt(Math.abs(rem))} <em>₴</em></b></div>
+          <div class="ct"><small>{rem < 0 ? _t('лишнее') : _t('свободно')}</small><b>{rem < 0 ? '−' : ''}{fmt(Math.abs(rem))} <em>₴</em></b></div>
         </div>
         <div class="kvs">
-          <div class="cap"><span class="dot"></span>{TABS[t]} · {MON[now.getMonth()]}</div>
-          <div class="kv"><i style="background:#E8C277"></i><span>Пришло на Cash</span><b>{fmt(gotT[t])} ₴</b></div>
-          <div class="kv ln"><i style="background:#F6E3A1"></i><span>Разложено</span><b>{fmt(doneT[t] + used(t))} ₴</b></div>
-          <div class="kv ln"><i style="background:rgba(232,194,119,.3)"></i><span>Ещё по плану</span><b>{fmt(needAll)} ₴</b></div>
+          <div class="cap"><span class="dot"></span>{_t(TABS[t])} · {MON[now.getMonth()]}</div>
+          <div class="kv"><i style="background:#E8C277"></i><span>{_t('Пришло на Cash')}</span><b>{fmt(gotT[t])} ₴</b></div>
+          <div class="kv ln"><i style="background:#F6E3A1"></i><span>{_t('Разложено')}</span><b>{fmt(doneT[t] + used(t))} ₴</b></div>
+          <div class="kv ln"><i style="background:rgba(232,194,119,.3)"></i><span>{_t('Ещё по плану')}</span><b>{fmt(needAll)} ₴</b></div>
         </div>
       </div>
       <div class="stt">{status}</div>
     </div>
 
     <div class="lux c4 rise col">
-      <h2>{MON[now.getMonth()][0].toUpperCase() + MON[now.getMonth()].slice(1)} по источникам</h2>
+      <h2>{MON[now.getMonth()][0].toUpperCase() + MON[now.getMonth()].slice(1)} {_t('по источникам')}</h2>
       {#each srcs as x (x.n)}<div class="src"><span class="n">{x.n}</span><span class="bar"><i class:ok={x.p >= 100} style:width="{x.p}%"></i></span><span class="v">{x.t}</span></div>{/each}
-      <div class="bh">Раскладки · {batches.length}</div>
+      <div class="bh">{_t('Раскладки')} · {batches.length}</div>
       {#if batches.length}
-        <div class="bl">{#each batches as x (x.b.id)}<div class="bt"><span class="tag">{x.tab}</span><div class="bm"><b>{fmt(x.sum)} ₴</b><small>{x.when}</small><small class="ls">{x.list}</small></div><button class="un" disabled={busy} onclick={() => undo(x.b)}>Отменить</button></div>{/each}</div>
-      {:else}<p class="sb">В этом месяце ещё не раскладывали</p>{/if}
+        <div class="bl">{#each batches as x (x.b.id)}<div class="bt"><span class="tag">{x.tab}</span><div class="bm"><b>{fmt(x.sum)} ₴</b><small>{x.when}</small><small class="ls">{x.list}</small></div><button class="un" disabled={busy} onclick={() => undo(x.b)}>{_t('Отменить')}</button></div>{/each}</div>
+      {:else}<p class="sb">{_t('В этом месяце ещё не раскладывали')}</p>{/if}
     </div>
 
     <div class="lux c3 rise col now">
-      <h2>Сейчас уйдёт</h2>
+      <h2>{_t('Сейчас уйдёт')}</h2>
       <div class="al">{#each alloc as x, i (i)}<i title={x.n} style:flex={x.f} style:background={x.c}></i>{/each}</div>
       <div class="big">{fmt(allSum)}<small>₴</small></div>
-      <div class="sb">{items.length ? `${nT(items.length)} из Cash в конверты` : 'впиши суммы в таблице или заполни по плану'}</div>
+      <div class="sb">{items.length ? _t('{a} из Cash в конверты', { a: nT(items.length) }) : _t('впиши суммы в таблице или заполни по плану')}</div>
       {#if okMsg}<div class="ok">{okMsg}</div>{/if}
       <div class="acts">
-        <button class="btn" disabled={!dist || freeT[t] <= 0} onclick={autoFill}><Icon name="chart" size={15} />Заполнить по плану</button>
+        <button class="btn" disabled={!dist || freeT[t] <= 0} onclick={autoFill}><Icon name="chart" size={15} />{_t('Заполнить по плану')}</button>
         {#if ask}
-          <button class="btn gold" disabled={busy} onclick={make}>{busy ? 'Создаю…' : `Создать ${nT(items.length)}`}</button>
-          <button class="btn" disabled={busy} onclick={() => (ask = false)}>Не сейчас</button>
+          <button class="btn gold" disabled={busy} onclick={make}>{busy ? _t('Создаю…') : _t('Создать {a}', { a: nT(items.length) })}</button>
+          <button class="btn" disabled={busy} onclick={() => (ask = false)}>{_t('Не сейчас')}</button>
         {:else}
-          <button class="btn gold" disabled={allSum <= 0 || over || !dist} onclick={() => (ask = true)}>Сформировать</button>
+          <button class="btn gold" disabled={allSum <= 0 || over || !dist} onclick={() => (ask = true)}>{_t('Сформировать')}</button>
         {/if}
       </div>
     </div>
@@ -163,7 +164,7 @@
 
   {#if d && dist}
     <div class="lux tb">
-      <div class="dt th"><span>Категория</span><span>План</span><span>Разложено</span><span>Осталось</span><span class="pc">Закрыто</span><span>Из {WORD[t]}</span></div>
+      <div class="dt th"><span>{_t('Категория')}</span><span>{_t('План')}</span><span>{_t('Разложено')}</span><span>{_t('Осталось')}</span><span class="pc">{_t('Закрыто')}</span><span>{_t('Из')} {WORD[t]}</span></div>
       {#each groups as [h, l] (h)}
         <div class="dt gh"><span>{h}</span><span>{fmt(gs(l, 'plan'))}</span><span>{fmt(gs(l, 'done'))}</span><span>{fmt(gs(l, 'left'))}</span><span class="pc"></span><span></span></div>
         {#each l as r (r.c.id)}
@@ -172,17 +173,17 @@
           {@const p = Math.min(100, Math.round((m / r.plan) * 100))}
           {@const e = envOf(r.c.env)}
           <div class="dt rw">
-            <div class="nm"><div class="ic"><Icon name={r.c.icon} size={16} /></div><div class="m"><b>{r.c.name}</b><small>✉ {e.name} · {fmt(r.c.pocket ?? e.balance)} ₴<span class="lg">&nbsp;{(e.pockets?.length > 1 ? 'в кармашке' : 'в конверте')}</span></small></div></div>
-            <span class="mu">{fmt(r.plan)}</span><span>{fmt(m)}</span><span class={left <= 0 ? 'pos' : 'gd'}>{left <= 0 ? 'готово ✓' : fmt(left)}</span>
+            <div class="nm"><div class="ic"><Icon name={r.c.icon} size={16} /></div><div class="m"><b>{r.c.name}</b><small>✉ {e.name} · {fmt(r.c.pocket ?? e.balance)} ₴<span class="lg">&nbsp;{(e.pockets?.length > 1 ? _t('в кармашке') : _t('в конверте'))}</span></small></div></div>
+            <span class="mu">{fmt(r.plan)}</span><span>{fmt(m)}</span><span class={left <= 0 ? 'pos' : 'gd'}>{left <= 0 ? _t('готово ✓') : fmt(left)}</span>
             <span class="pr pc"><span class="bar"><i class:ok={p >= 100} style:width="{p}%"></i></span><small class="mu">{p}%</small></span>
-            <span><input class="am" inputmode="numeric" placeholder="0" value={shown(r.c.id)} oninput={(ev) => ed(r.c.id, ev.currentTarget.value)} onfocus={(ev) => ev.currentTarget.select()} onblur={() => blur(r.c.id)} aria-label="Сумма {r.c.name}" /></span>
+            <span><input class="am" inputmode="numeric" placeholder="0" value={shown(r.c.id)} oninput={(ev) => ed(r.c.id, ev.currentTarget.value)} onfocus={(ev) => ev.currentTarget.select()} onblur={() => blur(r.c.id)} aria-label={_t('Сумма {a}', { a: r.c.name })} /></span>
           </div>
         {/each}
       {/each}
-      {#if !groups.length}<p class="msg">Нет категорий с конвертом и планом на этот месяц. Задай план и привяжи конверты в «Категориях».</p>{/if}
+      {#if !groups.length}<p class="msg">{_t('Нет категорий с конвертом и планом на этот месяц. Задай план и привяжи конверты в «Категориях».')}</p>{/if}
     </div>
-    <p class="sb nt">Накопления в конвертах план не закрывают: они показаны серым под категорией. Категории без конверта платятся из Cash напрямую и здесь не раскладываются.</p>
-  {:else if !err}<p class="msg">Загружаю…</p>{/if}
+    <p class="sb nt">{_t('Накопления в конвертах план не закрывают: они показаны серым под категорией. Категории без конверта платятся из Cash напрямую и здесь не раскладываются.')}</p>
+  {:else if !err}<p class="msg">{_t('Загружаю…')}</p>{/if}
 </section>
 
 <style>

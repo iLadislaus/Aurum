@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Подгонка своей картинки в круг: тянуть пальцем и менять размер ползунком. На выходе маленький JPEG
   let { src, ondone, onback } = $props();
   const BOX = 210, OUT = 192;
@@ -33,10 +34,10 @@
   <img bind:this={img} {src} alt="" draggable="false" onload={() => { w = img.naturalWidth; h = img.naturalHeight; zoom = 1; x = y = 0; }} onerror={() => (bad = true)}
     style:width="{w * scale}px" style:height="{h * scale}px" style:transform="translate(calc(-50% + {cx}px), calc(-50% + {cy}px))" />
 </div>
-{#if bad}<p class="er">Эту картинку открыть не получилось</p>{/if}
-<input type="range" min="1" max="4" step="0.01" bind:value={zoom} aria-label="Размер" />
-<button class="go" disabled={!w} onclick={done}>Загрузить</button>
-<button class="back" onclick={onback}>Назад</button>
+{#if bad}<p class="er">{_t('Эту картинку открыть не получилось')}</p>{/if}
+<input type="range" min="1" max="4" step="0.01" bind:value={zoom} aria-label={_t('Размер')} />
+<button class="go" disabled={!w} onclick={done}>{_t('Загрузить')}</button>
+<button class="back" onclick={onback}>{_t('Назад')}</button>
 
 <style>
   .crop { position: relative; width: 210px; height: 210px; margin: 4px auto 6px; border-radius: 50%; overflow: hidden; touch-action: none; background: #fff; box-shadow: 0 0 0 2px var(--gold); }

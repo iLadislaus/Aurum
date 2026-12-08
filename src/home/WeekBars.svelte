@@ -1,9 +1,10 @@
 <script>
+  import { _t } from '../lib/i18n.js';
   // Средние траты по дням недели за последние 12 недель (только на компьютере)
   import { fmt } from '../lib/format.js';
   let { week = [], shown, compact = false } = $props();
-  const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-  const FULL = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
+  const DAYS = [_t('Пн'), _t('Вт'), _t('Ср'), _t('Чт'), _t('Пт'), _t('Сб'), _t('Вс')];
+  const FULL = [_t('понедельник'), _t('вторник'), _t('среда'), _t('четверг'), _t('пятница'), _t('суббота'), _t('воскресенье')];
   const max = $derived(Math.max(1, ...week));
   const peak = $derived(week.indexOf(Math.max(...week)));
   const k = (v) => (v >= 1000 ? (v / 1000).toFixed(1).replace('.', ',').replace(',0', '') + 'k' : String(v));
@@ -12,14 +13,14 @@
 <div class="cd" class:in={shown} class:cp={compact}>
   <div class="bars">
     {#each week as v, i}
-      <div class="b" title="{DAYS[i]}: {fmt(v)} ₴ в среднем">
+      <div class="b" title={_t('{a}: {b} ₴ в среднем', { a: DAYS[i], b: fmt(v) })}>
         <span class="v" class:on={i === peak}>{k(v)}</span>
         <div class="col"><i class:on={i === peak} style:height="{(v / max) * 100}%" style:transition-delay="{i * 50}ms"></i></div>
         <span class="d" class:on={i === peak}>{DAYS[i]}</span>
       </div>
     {/each}
   </div>
-  {#if max > 1 && !compact}<p class="nt">Самый дорогой день — {FULL[peak]}: {fmt(week[peak])} ₴ в среднем</p>{/if}
+  {#if max > 1 && !compact}<p class="nt">{_t('Самый дорогой день')} — {FULL[peak]}: {fmt(week[peak])} ₴ {_t('в среднем')}</p>{/if}
 </div>
 
 <style>

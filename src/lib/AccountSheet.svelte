@@ -1,4 +1,6 @@
 <script>
+  import { _t } from './i18n.js';
+  import { LOC } from './i18n.js';
   import { acct, closeAcct } from './acctsheet.svelte.js';
   import { peek, refresh, put } from './cache.svelte.js';
   import { loadAccountOps } from './data.js';
@@ -18,18 +20,18 @@
     if (!acct.open || !acct.id) return;
     q = ''; err = ''; k = ++kn;
     const id = acct.id;
-    refresh('ops.' + id, () => loadAccountOps(id)).catch((e) => { if (!peek('ops.' + id)) err = e.message || 'Не удалось загрузить операции'; });
+    refresh('ops.' + id, () => loadAccountOps(id)).catch((e) => { if (!peek('ops.' + id)) err = e.message || _t('Не удалось загрузить операции'); });
   });
 
   // форматтеры создаём один раз: toLocaleDateString с часовым поясом на каждую операцию заметно тормозит
   const dayFmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' });
-  const titleFmt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
+  const titleFmt = new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'long' });
   const dayKey = (iso) => dayFmt.format(new Date(iso));
   function dayTitle(key) {
     const today = dayKey(new Date().toISOString());
     const diff = Math.round((new Date(today) - new Date(key)) / 86400000);
-    if (diff <= 0) return 'Сегодня';
-    if (diff === 1) return 'Вчера';
+    if (diff <= 0) return _t('Сегодня');
+    if (diff === 1) return _t('Вчера');
     return titleFmt.format(new Date(key + 'T12:00:00'));
   }
   let groups = $derived.by(() => {
@@ -63,23 +65,23 @@
 <Sheet open={acct.open} onclose={closeAcct} title={acct.name} sub={acct.kind} z={55} snap={0.3}>
       {#key k}
       <div class="hero">
-        <small>Остаток</small>
+        <small>{_t('Остаток')}</small>
         <div class="big" class:neg={balance < 0}>{c(balance)}</div>
         {#if acct.limit > 0}
           <div class="bar"><i style:width="{Math.max(1.5, used * 100)}%"></i></div>
           <div class="cols">
-            <div><span>Кредитный лимит</span><b>{cash(acct.limit, 0, acct.currency)}</b></div>
-            <div><span>Доступно</span><b>{c(avail)}</b></div>
+            <div><span>{_t('Кредитный лимит')}</span><b>{cash(acct.limit, 0, acct.currency)}</b></div>
+            <div><span>{_t('Доступно')}</span><b>{c(avail)}</b></div>
           </div>
         {/if}
       </div>
 
       {#if data}
         <div class="mo rise" style="--i:1">
-          <div><span>Пришло за месяц</span><b class="pos">{data.inc > 0 ? '+' : ''}{cash(data.inc, 0, acct.currency)}</b></div>
-          <div><span>Ушло за месяц</span><b>{cash(data.out, 0, acct.currency)}</b></div>
+          <div><span>{_t('Пришло за месяц')}</span><b class="pos">{data.inc > 0 ? '+' : ''}{cash(data.inc, 0, acct.currency)}</b></div>
+          <div><span>{_t('Ушло за месяц')}</span><b>{cash(data.out, 0, acct.currency)}</b></div>
         </div>
-        <label class="srch rise" style="--i:2"><Icon name="search" size={16} /><input type="search" placeholder="Поиск по операциям" bind:value={q} /></label>
+        <label class="srch rise" style="--i:2"><Icon name="search" size={16} /><input type="search" placeholder={_t('Поиск по операциям')} bind:value={q} /></label>
         {#each groups as g, gi (g.key)}
           <div class="dh rise" style="--i:{Math.min(3 + gi * 2, 11)}"><span>{g.title}</span><span>{g.sum > 0 ? '+' : ''}{cash(g.sum, 0, acct.currency)}</span></div>
           <div class="cd rise" style="--i:{Math.min(4 + gi * 2, 12)}">
@@ -87,17 +89,17 @@
               <div class="r" role="button" tabindex="0" onclick={() => show(o)} onkeydown={(e) => e.key === 'Enter' && show(o)}>
                 <OpAvatar icon={o.icon} size={34} name={o.splits ? '' : o.name} cur={o.cur} />
                 <div class="m"><div class="n">{o.name}</div><div class="s">{o.cat}</div></div>
-                <span class="ar"><b class:pos={o.amount > 0}>{o.amount > 0 ? '+' : ''}{c(o.amount)}</b>{#if o.net != null}<small class="nt">итого {c(o.net)}</small>{/if}</span>
+                <span class="ar"><b class:pos={o.amount > 0}>{o.amount > 0 ? '+' : ''}{c(o.amount)}</b>{#if o.net != null}<small class="nt">{_t('итого')} {c(o.net)}</small>{/if}</span>
               </div>
             {/each}
           </div>
         {:else}
-          <p class="empty">{q ? 'Ничего не найдено' : 'Операций по этому счёту пока нет'}</p>
+          <p class="empty">{q ? _t('Ничего не найдено') : _t('Операций по этому счёту пока нет')}</p>
         {/each}
       {:else if err}
         <p class="empty">{err}</p>
       {:else}
-        <p class="empty">Загружаю…</p>
+        <p class="empty">{_t('Загружаю…')}</p>
       {/if}
       {/key}
 </Sheet>

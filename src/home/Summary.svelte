@@ -1,4 +1,5 @@
 <script>
+  import { _t } from '../lib/i18n.js';
     import Icon from '../lib/Icon.svelte';
   import OpAvatar from '../lib/OpAvatar.svelte';
   import { openNewPay } from '../lib/newpay.svelte.js';
@@ -35,19 +36,19 @@
 
 <div class="cd" id="hz-anchor" class:in={shown}>
   <i class="au" aria-hidden="true"></i>
-  <div class="s top" role="button" tabindex="0" aria-label="Открыть счета" onclick={onaccounts} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onaccounts?.())}>
-    <div class="cap"><span class="dot"></span>Общий баланс {#if stamp}<i>· {stamp}</i>{/if}</div>
+  <div class="s top" role="button" tabindex="0" aria-label={_t('Открыть счета')} onclick={onaccounts} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onaccounts?.())}>
+    <div class="cap"><span class="dot"></span>{_t('Общий баланс')} {#if stamp}<i>· {stamp}</i>{/if}</div>
     <div class="lf" bind:this={lfEl}>
       <div class="sum" class:in={shown} bind:this={sumEl}><span class="num">{#each [...sp[0]] as ch, i}{#if /\d/.test(ch)}<span class="dw"><span class="dg" style="--i:{i}">{ch}</span></span>{:else}{ch}{/if}{/each}</span><small><span class="dw"><span class="dg" style="--i:{sp[0].length}">{sp[1]}</span></span>&nbsp;₴</small></div>
     </div>
     <div class="kp">
-      <span>Карты<b>{money(d.cardsCash ?? 0)}</b></span>
-      <span>Конверты<b>{money(d.envs ?? 0)}</b></span>
-      <span>Сегодня<b>{(d.today ?? 0) > 0 ? '−' : ''}{money(d.today ?? 0)}</b></span>
+      <span>{_t('Карты')}<b>{money(d.cardsCash ?? 0)}</b></span>
+      <span>{_t('Конверты')}<b>{money(d.envs ?? 0)}</b></span>
+      <span>{_t('Сегодня')}<b>{(d.today ?? 0) > 0 ? '−' : ''}{money(d.today ?? 0)}</b></span>
     </div>
   </div>
 
-  <button class="s bud" onclick={onbudget} aria-label="Открыть бюджет">
+  <button class="s bud" onclick={onbudget} aria-label={_t('Открыть бюджет')}>
     <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
       <defs>
         <linearGradient id="smRg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9C7420" /><stop offset="1" stop-color="#F6E3A1" /></linearGradient>
@@ -59,21 +60,21 @@
       </g>
       <text x="60" y="68" text-anchor="middle" class="pc" class:over>{Math.round(ratio * 100)}%</text>
     </svg>
-    <div class="bm"><b>Бюджет на {month}</b><small>{over ? `перерасход ${money(-remaining)}` : `осталось ${money(remaining)} из ${money(d.budget.plan)}`}</small></div>
-    <div class="bd"><small>{over ? 'Лимит' : 'Можно в день'}</small><b>{money(over ? d.budget.plan : perDay)}</b><em>{daysLeft % 10 === 1 && daysLeft % 100 !== 11 ? 'остался' : 'осталось'} {daysLeft} {plural(daysLeft, 'день', 'дня', 'дней')}</em></div>
+    <div class="bm"><b>{_t('Бюджет на')} {month}</b><small>{over ? _t('перерасход {a}', { a: money(-remaining) }) : _t('осталось {a} из {b}', { a: money(remaining), b: money(d.budget.plan) })}</small></div>
+    <div class="bd"><small>{over ? _t('Лимит') : _t('Можно в день')}</small><b>{money(over ? d.budget.plan : perDay)}</b><em>{daysLeft % 10 === 1 && daysLeft % 100 !== 11 ? _t('остался') : _t('осталось')} {daysLeft} {plural(daysLeft, _t('день'), _t('дня'), _t('дней'))}</em></div>
   </button>
 
   <div class="s hz">
     <div class="hh">
-      <button class="ht" onclick={onhorizon} aria-label="На горизонте"><b>На горизонте</b> {#if soon.length}<i>· {RANGE_NAME[hz.range]} · {money(soonSum)}</i>{/if}</button>
-      <button class="pl" onclick={() => openNewPay()} aria-label="Новый платёж"><Icon name="plus" size={16} /></button>
+      <button class="ht" onclick={onhorizon} aria-label={_t('На горизонте')}><b>{_t('На горизонте')}</b> {#if soon.length}<i>· {RANGE_NAME[hz.range]} · {money(soonSum)}</i>{/if}</button>
+      <button class="pl" onclick={() => openNewPay()} aria-label={_t('Новый платёж')}><Icon name="plus" size={16} /></button>
     </div>
     {#if soon.length}
       <div class="chs">
         {#each soon as p (p.id)}
           <button class="chip" onclick={onhorizon} aria-label={p.name}>
             <OpAvatar icon={p.icon} name={p.name} size={26} />
-            <span><b>{p.name}</b><small>{p.days <= 0 ? 'сегодня' : p.days + ' дн'} · {money(p.amount)}</small></span>
+            <span><b>{p.name}</b><small>{p.days <= 0 ? _t('сегодня') : p.days + _t(' дн')} · {money(p.amount)}</small></span>
           </button>
         {/each}
       </div>

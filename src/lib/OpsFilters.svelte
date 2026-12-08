@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   // Панель «Добавить фильтры»: секции свёрнуты, раскрываются по одной. Магазины появляются после выбора вида, счёта или категории.
     import Icon from './Icon.svelte';
   import { fl, toggle, applyFilters, envOptions, TYPES, SUMR, SRC, FLAGS, clearFilters, filterCount } from './opsfilter.svelte.js';
@@ -6,7 +7,7 @@
   let { ops = [], accs = [], cats = [] } = $props();
   let openSec = $state('');
 
-  const catName = (id) => (id === 'none' ? 'Без категории' : cats.find((c) => c.id === id)?.name ?? '…');
+  const catName = (id) => (id === 'none' ? _t('Без категории') : cats.find((c) => c.id === id)?.name ?? '…');
   const accName = (id) => accs.find((a) => a.id === id)?.name ?? '…';
   const envOpts = $derived(envOptions(cats, accs));
 
@@ -36,7 +37,7 @@
     if (id === 'src') return fl.src.map((v) => SRC.find((x) => x[0] === v)[1]).join(', ');
     return fl.flags.map((v) => FLAGS.find((x) => x[0] === v)[1]).join(', ');
   };
-  const secs = [['types', 'Вид трат', 'swap'], ['accs', 'Счета', 'wallet'], ['envs', 'Конверты', 'mail'], ['cats', 'Категории', 'tag'], ['mers', 'Магазины', 'cart'], ['sum', 'Сумма', 'coin'], ['src', 'Источник', 'bank'], ['flags', 'Особые', 'split']];
+  const secs = [['types', _t('Вид трат'), 'swap'], ['accs', _t('Счета'), 'wallet'], ['envs', _t('Конверты'), 'mail'], ['cats', _t('Категории'), 'tag'], ['mers', _t('Магазины'), 'cart'], ['sum', _t('Сумма'), 'coin'], ['src', _t('Источник'), 'bank'], ['flags', _t('Особые'), 'split']];
   const flip = (id) => (openSec = openSec === id ? '' : id);
 </script>
 
@@ -46,7 +47,7 @@
     <button class="sh" onclick={() => flip(id)}>
       <span class="ic"><Icon name={icon} size={16} /></span>
       <span class="tt">{title}</span>
-      <span class="sm" class:g={!!t}>{t || (id === 'sum' ? 'Любая' : 'Все')}</span>
+      <span class="sm" class:g={!!t}>{t || (id === 'sum' ? _t('Любая') : _t('Все'))}</span>
       <span class="cv" class:up={openSec === id}><Icon name="chevron" size={16} /></span>
     </button>
     {#if openSec === id}
@@ -78,7 +79,7 @@
     {#if s[0] === 'envs' && !envOpts.length}{:else if s[0] !== 'mers'}{@render sec(s[0], s[1], s[2])}
     {:else if showMers}<div>{@render sec(s[0], s[1], s[2])}</div>{/if}
   {/each}
-  {#if filterCount() > 0}<button class="rs" onclick={clearFilters}>Сбросить фильтры</button>{/if}
+  {#if filterCount() > 0}<button class="rs" onclick={clearFilters}>{_t('Сбросить фильтры')}</button>{/if}
 </div>
 
 <style>

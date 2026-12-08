@@ -1,4 +1,5 @@
 <script>
+  import { _t } from '../lib/i18n.js';
   // Траты месяца по категориям (только на компьютере): кольцо и легенда, как в утверждённом макете
   import { fmt } from '../lib/format.js';
   let { top = [], shown, compact = false } = $props();
@@ -18,9 +19,9 @@
 
 <div class="cd" class:in={shown} class:cp={compact}>
   {#if !segs.length}
-    <p class="em">В этом месяце трат пока нет</p>
+    <p class="em">{_t('В этом месяце трат пока нет')}</p>
   {:else}
-    <svg viewBox="0 0 120 120" class="ring" role="img" aria-label="Траты месяца по категориям">
+    <svg viewBox="0 0 120 120" class="ring" role="img" aria-label={_t('Траты месяца по категориям')}>
       {#if compact}<circle cx="60" cy="60" r="44" class="trk" /><circle cx="60" cy="60" r="35" class="core" />{/if}
       <g transform="rotate(-90 60 60)">
         {#each segs as s, i}
@@ -30,8 +31,8 @@
       </g>
       {#if compact}
         <!-- без крупных цифр в кольце: подпись, а при наведении — категория и её доля -->
-        <text x="60" y="57" text-anchor="middle" class="c1">{hov >= 0 ? lead.pct + '%' : 'ТОП-' + segs.length}</text>
-        <text x="60" y="70" text-anchor="middle" class="c2">{hov >= 0 ? (lead.name.length > 12 ? lead.name.slice(0, 11) + '…' : lead.name) : segs.length === 1 ? 'категория' : segs.length < 5 ? 'категории' : 'категорий'}</text>
+        <text x="60" y="57" text-anchor="middle" class="c1">{hov >= 0 ? lead.pct + '%' : _t('ТОП-') + segs.length}</text>
+        <text x="60" y="70" text-anchor="middle" class="c2">{hov >= 0 ? (lead.name.length > 12 ? lead.name.slice(0, 11) + '…' : lead.name) : segs.length === 1 ? _t('категория') : segs.length < 5 ? _t('категории') : _t('категорий')}</text>
       {:else}
       <text x="60" y="55" text-anchor="middle" class="t1">{lead.name.length > 14 ? lead.name.slice(0, 13) + '…' : lead.name}</text>
       <text x="60" y="73" text-anchor="middle" class="t2">{lead.pct}%</text>

@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   import { np, closeNewPay } from './newpay.svelte.js';
   import { savePlanned, loadHome, loadCategories } from './data.js';
   import { refresh, peek } from './cache.svelte.js';
@@ -6,7 +7,7 @@
   import FloatWin from './FloatWin.svelte';
   import OpAvatar from './OpAvatar.svelte';
 
-  const PER = [{ k: 'week', t: 'Неделя' }, { k: 'month', t: 'Месяц' }, { k: 'year', t: 'Год' }];
+  const PER = [{ k: 'week', t: _t('Неделя') }, { k: 'month', t: _t('Месяц') }, { k: 'year', t: _t('Год') }];
   const iso = (d) => d.toLocaleDateString('sv-SE');
   const nextMonth = () => { const d = new Date(); d.setMonth(d.getMonth() + 1); return iso(d); };
 
@@ -27,33 +28,33 @@
 
   async function save() {
     if (busy) return;
-    if (!name.trim()) { err = 'Введите название'; return; }
-    if (!num) { err = 'Введите сумму'; return; }
+    if (!name.trim()) { err = _t('Введите название'); return; }
+    if (!num) { err = _t('Введите сумму'); return; }
     busy = true; err = '';
     try {
       await savePlanned({ id: np.edit?.id, name: name.trim(), amount: num, categoryId: cat, period, nextDate: date });
       await refresh('home', loadHome);
       closeNewPay();
-    } catch (e) { err = e.message || 'Не удалось сохранить'; busy = false; }
+    } catch (e) { err = e.message || _t('Не удалось сохранить'); busy = false; }
   }
 </script>
 
-<FloatWin open={np.open} onclose={closeNewPay} title={np.edit ? 'Изменить платёж' : 'Новый платёж'} top={np.top} z={57}>
+<FloatWin open={np.open} onclose={closeNewPay} title={np.edit ? _t('Изменить платёж') : _t('Новый платёж')} top={np.top} z={57}>
   <div class="bd">
     <div class="grp">
-      <label class="r"><span>Название</span><input placeholder="Например, Netflix" maxlength="40" bind:value={name} oninput={() => (err = '')} /></label>
-      <label class="r"><span>Сумма</span><input class="n" inputmode="decimal" placeholder="0" bind:value={amount} oninput={() => (err = '')} /><em>₴</em></label>
+      <label class="r"><span>{_t('Название')}</span><input placeholder={_t('Например, Netflix')} maxlength="40" bind:value={name} oninput={() => (err = '')} /></label>
+      <label class="r"><span>{_t('Сумма')}</span><input class="n" inputmode="decimal" placeholder="0" bind:value={amount} oninput={() => (err = '')} /><em>₴</em></label>
     </div>
-    <div class="lb">Категория</div>
+    <div class="lb">{_t('Категория')}</div>
     <div class="strip">
       {#each list as c (c.id)}
         <button class:on={cat === c.id} onclick={() => (cat = cat === c.id ? null : c.id)}><OpAvatar icon={c.icon} size={24} /><span>{c.name}</span></button>
       {/each}
     </div>
     <div class="seg">{#each PER as p (p.k)}<button class:on={period === p.k} onclick={() => (period = p.k)}>{p.t}</button>{/each}</div>
-    <div class="grp"><label class="r"><span>Следующий платёж</span><input class="d" type="date" bind:value={date} /></label></div>
+    <div class="grp"><label class="r"><span>{_t('Следующий платёж')}</span><input class="d" type="date" bind:value={date} /></label></div>
     {#if err}<p class="er">{err}</p>{/if}
-    <button class="go" disabled={busy} onclick={save}>{busy ? 'Сохраняю…' : 'Сохранить'}</button>
+    <button class="go" disabled={busy} onclick={save}>{busy ? _t('Сохраняю…') : _t('Сохранить')}</button>
   </div>
 </FloatWin>
 

@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   import { tabs, nav } from './nav.svelte.js';
 
   let inner;
@@ -43,13 +44,13 @@
   </defs>
 </svg>
 
-<nav class:press={pressed} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} aria-label="Основное меню">
+<nav class:press={pressed} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} aria-label={_t('Основное меню')}>
   <div class="in" bind:this={inner} style:--i={index}>
     <div class="pill"></div>
 
     <button class:on={nav.tab === 'home'} onclick={() => pick('home')} aria-current={nav.tab === 'home' ? 'page' : undefined}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M12 3.4 3.6 10.6a.8.8 0 0 0-.3.6V19a1.5 1.5 0 0 0 1.5 1.5h4.2v-5.8h5.6v5.8h4.2A1.5 1.5 0 0 0 20.2 19v-7.8a.8.8 0 0 0-.3-.6z" /></svg>
-      <span>Главная</span>
+      <span>{_t('Главная')}</span>
     </button>
 
     <button class:on={nav.tab === 'accounts'} onclick={() => pick('accounts')} aria-current={nav.tab === 'accounts' ? 'page' : undefined}>
@@ -58,12 +59,12 @@
         <path d="M6 6.5l9-2.8a1.4 1.4 0 0 1 1.8 1.3v1.5" />
         <path class="h" d="M14.5 14h5.5" />
       </svg>
-      <span>Счета</span>
+      <span>{_t('Счета')}</span>
     </button>
 
     <button class:on={nav.tab === 'ops'} onclick={() => pick('ops')} aria-current={nav.tab === 'ops' ? 'page' : undefined}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></svg>
-      <span>Операции</span>
+      <span>{_t('Операции')}</span>
     </button>
 
     <button class:on={nav.tab === 'budget'} onclick={() => pick('budget')} aria-current={nav.tab === 'budget' ? 'page' : undefined}>
@@ -71,12 +72,12 @@
         <path class="f" d="M11 3.6A8.6 8.6 0 1 0 20.4 13H11z" />
         <path class="f" d="M13.6 3.2a8.6 8.6 0 0 1 7.2 7.2h-7.2z" />
       </svg>
-      <span>Бюджет</span>
+      <span>{_t('Бюджет')}</span>
     </button>
 
     <button class:on={nav.tab === 'more'} onclick={() => pick('more')} aria-current={nav.tab === 'more' ? 'page' : undefined}>
       <svg viewBox="0 0 24 24" aria-hidden="true" class="dots"><g class="d"><circle cx="5.5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="18.5" cy="12" r="1.7" /></g></svg>
-      <span>Ещё</span>
+      <span>{_t('Ещё')}</span>
     </button>
   </div>
 </nav>

@@ -1,4 +1,5 @@
 <script>
+  import { _t, MONTHS_CAP } from '../lib/i18n.js';
   import { anGo } from '../lib/analytics.svelte.js';
   import { go } from '../lib/hotkeys.js';
   import { untrack } from 'svelte';
@@ -15,7 +16,7 @@
   import CatsPage from '../desk/CatsPage.svelte';
   import { envGroups } from '../lib/pockets.js';
 
-  const MON = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const MON = MONTHS_CAP;
   const now = new Date();
   const cur = now.getFullYear() * 12 + now.getMonth();
   let pick = $state(false), err = $state('');
@@ -25,7 +26,7 @@
   const months = Array.from({ length: 8 }, (_, i) => cur - 5 + i);
 
   async function load(m = month) {
-    try { bd[m] = await loadBudgetMonth(m); err = ''; } catch (e) { if (!bd[m]) err = e.message || 'Не удалось загрузить'; }
+    try { bd[m] = await loadBudgetMonth(m); err = ''; } catch (e) { if (!bd[m]) err = e.message || _t('Не удалось загрузить'); }
   }
   // грузим при открытии, смене месяца и когда обновились общие данные (новая операция, возврат в приложение).
   // untrack обязателен: load читает и перезаписывает bd — без него эффект запускал бы сам себя без остановки
@@ -44,19 +45,19 @@
 
   function info(c) {
     const o = { cap: '', tone: '', ticks: [], w: c.plan > 0 ? Math.min(100, c.fact / c.plan * 100) : 0 };
-    if (c.plan > 0 && c.fact > c.plan) { o.cap = `перерасход ${fmt(c.fact - c.plan)} ₴`; o.tone = 'o'; return o; }
-    if (!c.plan) { o.cap = c.fact ? 'без плана' : ''; return o; }
-    if (c.mode === 'lump') { if (c.fact >= c.plan) { o.cap = 'оплачено ✓'; o.tone = 'g'; } else o.cap = 'разово · ждёт оплаты'; return o; }
+    if (c.plan > 0 && c.fact > c.plan) { o.cap = _t('перерасход {a} ₴', { a: fmt(c.fact - c.plan) }); o.tone = 'o'; return o; }
+    if (!c.plan) { o.cap = c.fact ? _t('без плана') : ''; return o; }
+    if (c.mode === 'lump') { if (c.fact >= c.plan) { o.cap = _t('оплачено ✓'); o.tone = 'g'; } else o.cap = _t('разово · ждёт оплаты'); return o; }
     const e = pace(c);
     if (c.mode === 'spread') {
       o.ticks = [{ at: T * 100 }];
       const dd = c.fact - e;
-      if (c.fact > e * 1.2 && dd >= Math.max(100, c.plan * .03)) { o.cap = `впереди на ${fmt(dd)} ₴` + (left ? ` · по ${fmt((c.plan - c.fact) / left)} ₴/день` : ''); o.tone = 'w'; }
+      if (c.fact > e * 1.2 && dd >= Math.max(100, c.plan * .03)) { o.cap = _t('впереди на {a} ₴', { a: fmt(dd) }) + (left ? _t(' · по {a} ₴/день', { a: fmt((c.plan - c.fact) / left) }) : ''); o.tone = 'w'; }
     } else {
       const due = Math.min(c.parts, Math.max(1, Math.ceil(T * c.parts - 1e-9)));
       for (let k = 1; k < c.parts; k++) o.ticks.push({ at: k / c.parts * 100, f: k !== due });
       const need = e - c.fact;
-      o.cap = need > 0 ? `порция ${due} из ${c.parts} · ещё ${fmt(need)} ₴` : 'порция в графике';
+      o.cap = need > 0 ? _t('порция {a} из {b} · ещё {c} ₴', { a: due, b: c.parts, c: fmt(need) }) : _t('порция в графике');
     }
     return o;
   }
@@ -79,17 +80,17 @@
   // компьютер: исполнение плана (процент, прошедшая доля месяца) и две группы для двойного кольца
   const P = $derived(pctOf(spent, planned));
   const TP = $derived(Math.round(T * 100));
-  const gs = $derived([['Обязательные', mand, '#F6E3A1', 50], ['Необязательные', opt, '#D9A542', 36]].map(([n, l, col, r]) => { const f = sum(l, 'fact'), p = sum(l, 'plan'), q = pctOf(f, p); return { n, col, r, f, p, q, over: f > p, fast: f <= p && ym === cur && q > TP + 10 }; }));
+  const gs = $derived([[_t('Обязательные'), mand, '#F6E3A1', 50], [_t('Необязательные'), opt, '#D9A542', 36]].map(([n, l, col, r]) => { const f = sum(l, 'fact'), p = sum(l, 'plan'), q = pctOf(f, p); return { n, col, r, f, p, q, over: f > p, fast: f <= p && ym === cur && q > TP + 10 }; }));
   const glist = $derived.by(() => {
-    if (by !== 'env' || !d?.envs) return [['Обязательные', mand], ['Необязательные', opt]];
+    if (by !== 'env' || !d?.envs) return [[_t('Обязательные'), mand], [_t('Необязательные'), opt]];
     const { groups, none } = envGroups([...mand, ...opt].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), d.envs);
-    return [...groups.filter((g) => g.cats.length).map((g) => ['✉ ' + g.env.name, g.cats]), ['₴ Без конверта', none]];
+    return [...groups.filter((g) => g.cats.length).map((g) => ['✉ ' + g.env.name, g.cats]), [_t('₴ Без конверта'), none]];
   });
   const incGroups = $derived(['Аванс', 'Зарплата', 'Другое'].map((g, i) => { const l = inc.filter((c) => c.grp === g); return { g, l, plan: sum(l, 'plan'), got: sum(l, 'fact'), free: d?.free[i] ?? 0 }; }).filter((x) => x.l.length));
 </script>
 
 {#snippet bysw()}
-  <span class="bys" role="group" aria-label="Группировать"><button class:on={by === 'mand'} onclick={(e) => { e.stopPropagation(); setBy('mand'); }}>Обязательные</button><button class:on={by === 'env'} onclick={(e) => { e.stopPropagation(); setBy('env'); }}>По конвертам</button></span>
+  <span class="bys" role="group" aria-label={_t('Группировать')}><button class:on={by === 'mand'} onclick={(e) => { e.stopPropagation(); setBy('mand'); }}>{_t('Обязательные')}</button><button class:on={by === 'env'} onclick={(e) => { e.stopPropagation(); setBy('env'); }}>{_t('По конвертам')}</button></span>
 {/snippet}
 
 {#if view.desktop && bg.plan}<PlanPage />
@@ -99,14 +100,14 @@
 <!-- компьютер: по утверждённому макету «Бюджет v2» — одна таблица вместо двух списков и графика -->
 <section>
   <div class="head rise">
-    <div class="ht"><div class="eb">{MON[ym % 12]} {Math.floor(ym / 12)}{#if ym === cur}{` · ${left === 1 ? 'остался' : 'осталось'} ${left} ${plural(left, 'день', 'дня', 'дней')}`}{/if}</div><h1 class="large-title">Бюджет</h1></div>
+    <div class="ht"><div class="eb">{MON[ym % 12]} {Math.floor(ym / 12)}{#if ym === cur}{` · ${left === 1 ? _t('остался') : _t('осталось')} ${left} ${plural(left, _t('день'), _t('дня'), _t('дней'))}`}{/if}</div><h1 class="large-title">{_t('Бюджет')}</h1></div>
     <div class="dk">
-      <button class="btn gold" onclick={openPlan}><Icon name="chart" size={16} />План</button>
-      <button class="btn" onclick={openCats}><Icon name="tag" size={16} />Категории</button>
-      <button class="btn" onclick={openDist}><Icon name="swap" size={16} />Разложить{#if badge > 0}<span class="bd2">{fmt(badge)}</span>{/if}</button>
+      <button class="btn gold" onclick={openPlan}><Icon name="chart" size={16} />{_t('План')}</button>
+      <button class="btn" onclick={openCats}><Icon name="tag" size={16} />{_t('Категории')}</button>
+      <button class="btn" onclick={openDist}><Icon name="swap" size={16} />{_t('Разложить')}{#if badge > 0}<span class="bd2">{fmt(badge)}</span>{/if}</button>
       <div class="pk">
         <button class="mp" class:o={pick} onclick={() => (pick = !pick)}>{MON[ym % 12]} {Math.floor(ym / 12)}<Icon name="chevron" size={14} /></button>
-        <div class="pop" class:o={pick}>{#each months as m (m)}<button class:on={m === ym} onclick={() => { bg.ym = m; pick = false; }}>{MON[m % 12]} {Math.floor(m / 12)}{#if m === cur}<small>сейчас</small>{/if}</button>{/each}<button class="own" onclick={() => { pick = false; anGo.plan = true; go('analytics'); }}>Свой период<small>в аналитике</small></button></div>
+        <div class="pop" class:o={pick}>{#each months as m (m)}<button class:on={m === ym} onclick={() => { bg.ym = m; pick = false; }}>{MON[m % 12]} {Math.floor(m / 12)}{#if m === cur}<small>{_t('сейчас')}</small>{/if}</button>{/each}<button class="own" onclick={() => { pick = false; anGo.plan = true; go('analytics'); }}>{_t('Свой период')}<small>{_t('в аналитике')}</small></button></div>
       </div>
     </div>
   </div>
@@ -117,17 +118,17 @@
         <div class="dg">
       <div class="cd c7 hero rise">
         <i class="au"></i>
-        <div class="cap"><span class="dot"></span>Бюджет · потрачено</div>
-        <div class="bvl"><div class="v">{fmt(spent)}<small>₴</small></div><span class="mu">из {fmt(planned)} ₴ · {P}%</span></div>
-        <div class="bar0"><i class:ov={spent > planned} style:width="{planned ? Math.min(100, spent / planned * 100) : 0}%"></i>{#if ym === cur}<em style:left="{T * 100}%"></em><span class:rt={T > .8} class:lf={T < .12} style:left="{T * 100}%">сегодня · {TP}% месяца</span>{/if}</div>
-        {#if spent > planned}<div class="pn neg">Перерасход {fmt(spent - planned)} ₴: потрачено больше, чем запланировано на месяц</div>
-        {:else if ym === cur && P > TP + 3}<div class="pn warn">Чуть быстрее плана: потрачено {P}% бюджета, а прошло {TP}% месяца</div>
-        {:else if ym === cur}<div class="pn pos">В графике: потрачено {P}% бюджета, прошло {TP}% месяца</div>
-        {:else}<div class="pn mu">Исполнено {P}% плана</div>{/if}
-        <div class="st3"><div><span>Можно в день</span><b>{left && ym >= cur ? '≈ ' + fmt(perDay) + ' ₴' : '—'}</b></div><div><span>Осталось по плану</span><b>{fmt(Math.max(0, planned - spent))} ₴</b></div><div><span>Вне плана</span><b class:neg={sum(out, 'fact') > 0}>{fmt(sum(out, 'fact'))} ₴</b></div></div>
+        <div class="cap"><span class="dot"></span>{_t('Бюджет · потрачено')}</div>
+        <div class="bvl"><div class="v">{fmt(spent)}<small>₴</small></div><span class="mu">{_t('из')} {fmt(planned)} ₴ · {P}%</span></div>
+        <div class="bar0"><i class:ov={spent > planned} style:width="{planned ? Math.min(100, spent / planned * 100) : 0}%"></i>{#if ym === cur}<em style:left="{T * 100}%"></em><span class:rt={T > .8} class:lf={T < .12} style:left="{T * 100}%">{_t('сегодня')} · {TP}% {_t('месяца')}</span>{/if}</div>
+        {#if spent > planned}<div class="pn neg">{_t('Перерасход')} {fmt(spent - planned)} ₴: {_t('потрачено больше, чем запланировано на месяц')}</div>
+        {:else if ym === cur && P > TP + 3}<div class="pn warn">{_t('Чуть быстрее плана: потрачено')} {P}% {_t('бюджета, а прошло')} {TP}% {_t('месяца')}</div>
+        {:else if ym === cur}<div class="pn pos">{_t('В графике: потрачено')} {P}% {_t('бюджета, прошло')} {TP}% {_t('месяца')}</div>
+        {:else}<div class="pn mu">{_t('Исполнено')} {P}% {_t('плана')}</div>{/if}
+        <div class="st3"><div><span>{_t('Можно в день')}</span><b>{left && ym >= cur ? '≈ ' + fmt(perDay) + ' ₴' : '—'}</b></div><div><span>{_t('Осталось по плану')}</span><b>{fmt(Math.max(0, planned - spent))} ₴</b></div><div><span>{_t('Вне плана')}</span><b class:neg={sum(out, 'fact') > 0}>{fmt(sum(out, 'fact'))} ₴</b></div></div>
       </div>
       <div class="lux c5 ex rise" style="--i:1">
-        <div class="lt"><h3>Исполнение плана</h3><b class="gt">{P}%</b></div>
+        <div class="lt"><h3>{_t('Исполнение плана')}</h3><b class="gt">{P}%</b></div>
         <div class="dn">
           <svg width="132" height="132" viewBox="0 0 120 120" aria-hidden="true">
             {#each gs as g (g.n)}
@@ -138,20 +139,20 @@
           </svg>
           <div class="lgd">
             {#each gs as g (g.n)}
-              <div class="lr"><i style:background={g.col}></i><span>{g.n}</span><b class:neg={g.over} class:warn={g.fast}>{g.q}%</b><small>{fmt(g.f)} из {fmt(g.p)} ₴{g.over ? ' · перерасход' : g.fast ? ' · быстрее плана' : ''}</small></div>
+              <div class="lr"><i style:background={g.col}></i><span>{g.n}</span><b class:neg={g.over} class:warn={g.fast}>{g.q}%</b><small>{fmt(g.f)} {_t('из')} {fmt(g.p)} ₴{g.over ? _t(' · перерасход') : g.fast ? _t(' · быстрее плана') : ''}</small></div>
             {/each}
           </div>
         </div>
         {#if worst}
-          <button class="al" onclick={() => openCatOps(worst, ym)}><b class="neg">!</b><span>{worst.name}: перерасход</span><b class="neg">{fmt(worst.fact - worst.plan)} ₴</b></button>
+          <button class="al" onclick={() => openCatOps(worst, ym)}><b class="neg">!</b><span>{worst.name}: {_t('перерасход')}</span><b class="neg">{fmt(worst.fact - worst.plan)} ₴</b></button>
         {:else}
-          <div class="al ok"><b>✓</b><span>Перерасхода по категориям нет</span></div>
+          <div class="al ok"><b>✓</b><span>{_t('Перерасхода по категориям нет')}</span></div>
         {/if}
       </div>
 
       {#snippet trow(c)}{@const x = info(c)}
         <button class="tr rw" onclick={() => openCatOps(c, ym)}>
-          <span class="nm"><span class="ci"><Icon name={c.icon} size={16} /></span><span class="nt2"><b>{c.name}</b>{#if x.cap}{@const k = x.cap.indexOf(' · по ')}<small class={x.tone}>{k > 0 ? x.cap.slice(0, k) : x.cap}{#if k > 0}<span class="wd">{x.cap.slice(k)}</span>{/if}</small>{/if}</span></span>
+          <span class="nm"><span class="ci"><Icon name={c.icon} size={16} /></span><span class="nt2"><b>{c.name}</b>{#if x.cap}{@const k = x.cap.indexOf(_t(' · по '))}<small class={x.tone}>{k > 0 ? x.cap.slice(0, k) : x.cap}{#if k > 0}<span class="wd">{x.cap.slice(k)}</span>{/if}</small>{/if}</span></span>
           <span class="bl"><i class={x.tone === 'o' ? 'o' : x.tone === 'w' ? 'f' : ''} style:width="{x.w}%"></i>{#each x.ticks.filter((t) => t.f !== undefined) as t}<u style:left="{t.at}%"></u>{/each}{#if ym === cur}<em style:left="{T * 100}%"></em>{/if}</span>
           <span>{fmt(c.fact)} ₴</span><span class="mu">{fmt(c.plan)} ₴</span>
           <span class:neg={c.fact > c.plan} class:pos={c.fact === 0}>{c.fact > c.plan ? '−' + fmt(c.fact - c.plan) : fmt(c.plan - c.fact)} ₴</span>
@@ -164,30 +165,30 @@
         {/if}
       {/snippet}
       <div class="lux c12 ct rise" style="--i:2">
-        <div class="tr th"><span class="byw">Категория {@render bysw()}</span><span>План и факт{#if ym === cur}<span class="wd">{' · черта — сегодня'}</span>{/if}</span><span>Потрачено</span><span>План</span><span>Осталось</span></div>
+        <div class="tr th"><span class="byw">{_t('Категория')} {@render bysw()}</span><span>{_t('План и факт')}{#if ym === cur}<span class="wd">{_t(' · черта — сегодня')}</span>{/if}</span><span>{_t('Потрачено')}</span><span>{_t('План')}</span><span>{_t('Осталось')}</span></div>
         {#each glist as [h, l] (h)}{@render tgrp(h, l)}{/each}
         {#if out.length}
-          <div class="tr gp ob"><span>Вне плана</span><span></span><span>{fmt(sum(out, 'fact'))} ₴</span><span>—</span><span></span></div>
+          <div class="tr gp ob"><span>{_t('Вне плана')}</span><span></span><span>{fmt(sum(out, 'fact'))} ₴</span><span>—</span><span></span></div>
           {#each out as c (c.id)}
             <button class="tr rw" onclick={() => openCatOps(c, ym)}>
-              <span class="nm"><span class="ci re"><Icon name={c.icon} size={16} /></span><span class="nt2"><b>{c.name}</b><small>{c.debt ? 'погашение долга' : 'без плана'}</small></span></span>
+              <span class="nm"><span class="ci re"><Icon name={c.icon} size={16} /></span><span class="nt2"><b>{c.name}</b><small>{c.debt ? _t('погашение долга') : _t('без плана')}</small></span></span>
               <span></span><span class="neg">{fmt(c.fact)} ₴</span><span class="mu">—</span><span></span>
             </button>
           {/each}
         {/if}
       </div>
 
-      <div class="ih c12"><h3>Доходы</h3><span class="mu">получено {fmt(sum(inc, 'fact'))} из {fmt(sum(inc, 'plan'))} ₴</span></div>
+      <div class="ih c12"><h3>{_t('Доходы')}</h3><span class="mu">{_t('получено')} {fmt(sum(inc, 'fact'))} {_t('из')} {fmt(sum(inc, 'plan'))} ₴</span></div>
       {#each incGroups as x, i (x.g)}
         {@const q = x.plan > 0 ? Math.min(100, x.got / x.plan * 100) : x.got > 0 ? 100 : 0}
         <button class="lux inc rise" class:hl={ym === cur && x.free > 0} style:grid-column="span {12 / incGroups.length}" style="--i:{3 + i}" onclick={openDist}>
           <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" fill="none" stroke="rgba(126,208,138,.18)" stroke-width="5" /><circle class="arc" cx="22" cy="22" r="18" fill="none" stroke="#7ED08A" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="{q} 100" transform="rotate(-90 22 22)" /></svg>
           <span class="iw">
-            <span class="il">{x.g}</span>
-            {#if x.got > 0 && x.got >= x.plan}<span class="iv"><b class="pos">✓ {fmt(x.got)} ₴</b> <span class="mu wd">получено</span></span>
-            {:else if x.got > 0}<span class="iv"><b>{fmt(x.got)} ₴</b> <span class="mu">из {fmt(x.plan)}</span></span>
-            {:else}<span class="iv"><b>{fmt(x.plan)} ₴</b> <span class="mu">ожидается</span></span>{/if}
-            <small class:gd={ym === cur && x.free > 0}>{ym === cur && x.free > 0 ? 'свободно ' + fmt(x.free) + ' ₴ →' : x.l.map((c) => c.name).slice(0, 3).join(', ')}</small>
+            <span class="il">{_t(x.g)}</span>
+            {#if x.got > 0 && x.got >= x.plan}<span class="iv"><b class="pos">✓ {fmt(x.got)} ₴</b> <span class="mu wd">{_t('получено')}</span></span>
+            {:else if x.got > 0}<span class="iv"><b>{fmt(x.got)} ₴</b> <span class="mu">{_t('из')} {fmt(x.plan)}</span></span>
+            {:else}<span class="iv"><b>{fmt(x.plan)} ₴</b> <span class="mu">{_t('ожидается')}</span></span>{/if}
+            <small class:gd={ym === cur && x.free > 0}>{ym === cur && x.free > 0 ? _t('свободно ') + fmt(x.free) + ' ₴ →' : x.l.map((c) => c.name).slice(0, 3).join(', ')}</small>
           </span>
         </button>
       {/each}
@@ -195,21 +196,21 @@
   {/if}
 </section>
 {:else}
-<Screen title="Бюджет">
+<Screen title={_t('Бюджет')}>
   <div class="hd">
     <button class="mp" class:o={pick} onclick={() => (pick = !pick)}>{MON[ym % 12]} {Math.floor(ym / 12)}<Icon name="chevron" size={14} /></button>
-    <div class="pop" class:o={pick}>{#each months as m (m)}<button class:on={m === ym} onclick={() => { bg.ym = m; pick = false; }}>{MON[m % 12]} {Math.floor(m / 12)}{#if m === cur}<small>сейчас</small>{/if}</button>{/each}<button class="own" onclick={() => { pick = false; anGo.plan = true; go('analytics'); }}>Свой период<small>в аналитике</small></button></div>
+    <div class="pop" class:o={pick}>{#each months as m (m)}<button class:on={m === ym} onclick={() => { bg.ym = m; pick = false; }}>{MON[m % 12]} {Math.floor(m / 12)}{#if m === cur}<small>{_t('сейчас')}</small>{/if}</button>{/each}<button class="own" onclick={() => { pick = false; anGo.plan = true; go('analytics'); }}>{_t('Свой период')}<small>{_t('в аналитике')}</small></button></div>
   </div>
 
   {#snippet group(h, l)}
     {#if l.length}
-      <h2>{h}<span><b>{fmt(sum(l, 'fact'))}</b> из {fmt(sum(l, 'plan'))} ₴</span></h2>
+      <h2>{h}<span><b>{fmt(sum(l, 'fact'))}</b> {_t('из')} {fmt(sum(l, 'plan'))} ₴</span></h2>
       <div class="grp">{#each l as c (c.id)}{@const x = info(c)}
         <button class="r" onclick={() => openCatOps(c, ym)}>
           <div class="ic"><Icon name={c.icon} size={17} /></div>
           <div class="m"><b>{c.name}</b>{#if x.cap}<small class={x.tone}>{x.cap}</small>{/if}
             <div class="bar"><i class={x.tone === 'o' ? 'o' : x.tone === 'w' ? 'w' : ''} style:width="{x.w}%"></i>{#each x.ticks as t}<s class:f={t.f} style:left="{t.at}%"></s>{/each}</div></div>
-          <div class="rt" class:o={x.tone === 'o'}>{x.tone === 'o' ? '−' + fmt(c.fact - c.plan) : fmt(Math.max(0, c.plan - c.fact))} ₴<small>из {fmt(c.plan)}</small></div>
+          <div class="rt" class:o={x.tone === 'o'}>{x.tone === 'o' ? '−' + fmt(c.fact - c.plan) : fmt(Math.max(0, c.plan - c.fact))} ₴<small>{_t('из')} {fmt(c.plan)}</small></div>
         </button>{/each}</div>
     {/if}
   {/snippet}
@@ -219,32 +220,32 @@
   {:else}
     <div class="cd">
       <i class="au"></i>
-      <div class="cap"><span class="dot"></span>Бюджет · потрачено</div>
-      <div class="big"><div class="v">{fmt(spent)}<small>₴</small></div><div class="of">{#if spent > planned}<b>перерасход {fmt(spent - planned)} ₴</b>{/if}из {fmt(planned)} ₴</div></div>
+      <div class="cap"><span class="dot"></span>{_t('Бюджет · потрачено')}</div>
+      <div class="big"><div class="v">{fmt(spent)}<small>₴</small></div><div class="of">{#if spent > planned}<b>{_t('перерасход')} {fmt(spent - planned)} ₴</b>{/if}{_t('из')} {fmt(planned)} ₴</div></div>
       <div class="trk"><i class:ov={spent > planned} style:width="{planned ? Math.min(100, spent / planned * 100) : 0}%"></i><s style:left="{T * 100}%"></s></div>
-      <div class="kp"><span>Можно в день<b>{left && ym >= cur ? '≈ ' + fmt(perDay) + ' ₴' : '—'}</b></span><span>Осталось<b>{left} дн.</b></span><span>Вне плана<b>{fmt(sum(out, 'fact'))} ₴</b></span></div>
+      <div class="kp"><span>{_t('Можно в день')}<b>{left && ym >= cur ? '≈ ' + fmt(perDay) + ' ₴' : '—'}</b></span><span>{_t('Осталось')}<b>{left} {_t('дн.')}</b></span><span>{_t('Вне плана')}<b>{fmt(sum(out, 'fact'))} ₴</b></span></div>
     </div>
 
     <div class="acts">
-      <button class="ab p" onclick={openPlan}><Icon name="chart" size={17} />План</button>
-      <button class="ab" onclick={openCats}><Icon name="tag" size={17} />Категории</button>
-      <button class="ab" onclick={openDist}><Icon name="swap" size={17} />Разложить{#if badge > 0}<span class="bd">{fmt(badge)}</span>{/if}</button>
+      <button class="ab p" onclick={openPlan}><Icon name="chart" size={17} />{_t('План')}</button>
+      <button class="ab" onclick={openCats}><Icon name="tag" size={17} />{_t('Категории')}</button>
+      <button class="ab" onclick={openDist}><Icon name="swap" size={17} />{_t('Разложить')}{#if badge > 0}<span class="bd">{fmt(badge)}</span>{/if}</button>
     </div>
 
     <div class="byr">{@render bysw()}</div>
     {#each glist as [h, l] (h)}{@render group(h, l)}{/each}
 
     {#if out.length}
-      <h2>Вне плана<span><b>{fmt(sum(out, 'fact'))}</b> ₴</span></h2>
-      <div class="grp">{#each out as c (c.id)}<button class="r" onclick={() => openCatOps(c, ym)}><div class="ic re"><Icon name={c.icon} size={17} /></div><div class="m"><b>{c.name}</b><small>{c.debt ? 'погашение долга' : 'без плана'}</small></div><div class="rt o">−{fmt(c.fact)} ₴</div></button>{/each}</div>
+      <h2>{_t('Вне плана')}<span><b>{fmt(sum(out, 'fact'))}</b> ₴</span></h2>
+      <div class="grp">{#each out as c (c.id)}<button class="r" onclick={() => openCatOps(c, ym)}><div class="ic re"><Icon name={c.icon} size={17} /></div><div class="m"><b>{c.name}</b><small>{c.debt ? _t('погашение долга') : _t('без плана')}</small></div><div class="rt o">−{fmt(c.fact)} ₴</div></button>{/each}</div>
     {/if}
 
-    <h2>Доходы<span><b>{fmt(sum(inc, 'fact'))}</b> из {fmt(sum(inc, 'plan'))} ₴</span></h2>
+    <h2>{_t('Доходы')}<span><b>{fmt(sum(inc, 'fact'))}</b> {_t('из')} {fmt(sum(inc, 'plan'))} ₴</span></h2>
     <div class="grp">{#each incGroups as x (x.g)}
       <button class="r" onclick={openDist}>
         <div class="ic"><Icon name={x.g === 'Аванс' ? 'card' : x.g === 'Зарплата' ? 'wallet' : 'swap'} size={17} /></div>
-        <div class="m"><b>{x.g}</b><small>{ym === cur && x.free > 0 ? 'не распределено ' + fmt(x.free) + ' ₴' : x.l.map((c) => c.name).slice(0, 3).join(', ')}</small></div>
-        <div class="rt">{#if x.got > 0 && x.got >= x.plan}<span class="ok">✓ {fmt(x.got)} ₴</span>{:else if x.got > 0}{fmt(x.got)} ₴<small>из {fmt(x.plan)}</small>{:else}<span class="mu">{fmt(x.plan)} ₴</span><small>ожидается</small>{/if}</div>
+        <div class="m"><b>{_t(x.g)}</b><small>{ym === cur && x.free > 0 ? _t('не распределено ') + fmt(x.free) + ' ₴' : x.l.map((c) => c.name).slice(0, 3).join(', ')}</small></div>
+        <div class="rt">{#if x.got > 0 && x.got >= x.plan}<span class="ok">✓ {fmt(x.got)} ₴</span>{:else if x.got > 0}{fmt(x.got)} ₴<small>{_t('из')} {fmt(x.plan)}</small>{:else}<span class="mu">{fmt(x.plan)} ₴</span><small>{_t('ожидается')}</small>{/if}</div>
       </button>{/each}</div>
   {/if}
 </Screen>

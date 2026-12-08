@@ -4,12 +4,10 @@ export const fmt = (n, d = 0) => nf(d).format(n).replace(/[  ]/g, ' ');
 export const money = (v, d = 0) => fmt(v, d) + ' ₴';
 export const signed = (v, d = 2) => (v >= 0 ? '+' : '−') + fmt(Math.abs(v), d);
 
-export const plural = (n, a, b, c) => {
-  const m = n % 100, d = n % 10;
-  if (m > 10 && m < 20) return c;
-  return d === 1 ? a : d >= 2 && d <= 4 ? b : c;
-};
-export const daysLabel = (d) => (d <= 0 ? 'сегодня' : d === 1 ? 'завтра' : `через ${d} ${plural(d, 'день', 'дня', 'дней')}`);
+import { plural as pl, _t, LOC } from './i18n.js';
+// слово после числа: русские формы передаются как есть, перевод и правила языка — в i18n
+export const plural = (n, a, b, c) => pl(n, a, b, c);
+export const daysLabel = (d) => (d <= 0 ? _t('сегодня') : d === 1 ? _t('завтра') : _t('через {a} {b}', { a: d, b: plural(d, 'день', 'дня', 'дней') }));
 
 const SYM = { UAH: '₴', USD: '$', EUR: '€' };
 // «−1 313,04 ₴»: настоящий минус, символ валюты после числа
@@ -22,8 +20,8 @@ export const cardTheme = (name = '') => (/mono/i.test(name) ? (/\bblack\b/i.test
 export function actualLabel(at, now = Date.now()) {
   if (!at) return '';
   const d = new Date(at), tz = 'Europe/Kyiv';
-  const day = (x) => x.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: tz });
-  const time = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: tz });
-  const date = day(d) === day(new Date(now)) ? '' : d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', timeZone: tz }) + ', ';
-  return 'актуально на ' + date + time;
+  const day = (x) => x.toLocaleDateString(LOC, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: tz });
+  const time = d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', timeZone: tz });
+  const date = day(d) === day(new Date(now)) ? '' : d.toLocaleDateString(LOC, { day: '2-digit', month: '2-digit', timeZone: tz }) + ', ';
+  return _t('актуально на {a}', { a: date + time });
 }

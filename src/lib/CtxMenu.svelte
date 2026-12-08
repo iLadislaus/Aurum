@@ -1,4 +1,5 @@
 <script>
+  import { _t } from './i18n.js';
   import { ctx, closeCtx } from './ctxmenu.svelte.js';
   import Icon from './Icon.svelte';
   import { layer } from './desktop.svelte.js';
@@ -7,7 +8,7 @@
 </script>
 
 <div class="cx" class:open={ctx.open} aria-hidden={!ctx.open}>
-  <button class="bl" aria-label="Закрыть меню" onclick={closeCtx}></button>
+  <button class="bl" aria-label={_t('Закрыть меню')} onclick={closeCtx}></button>
   <div class="lift" style:top="{ctx.top}px" style:left="{ctx.left}px" style:width="{ctx.width}px" style:height="{ctx.height}px" inert>{@html ctx.html}</div>
   <div class="menu" class:up={ctx.up} style:left="{ctx.mleft}px" style:top={ctx.up ? 'auto' : ctx.mtop + 'px'} style:bottom={ctx.up ? ctx.mbottom + 'px' : 'auto'} role="menu">
     {#each ctx.items as it, k}

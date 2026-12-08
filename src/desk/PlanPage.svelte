@@ -1,4 +1,5 @@
 <script>
+  import { _t, MONTHS, MONTHS_GEN } from '../lib/i18n.js';
   // «План на месяц» на компьютере: рядом с полем плана — план и факт прошлого месяца, среднее за год и тренд.
   // Нажатие на любую из этих цифр ставит её в план; «Заполнить всё» делает то же сразу для всех строк.
   // Накопления в конвертах в план не входят — остаток конверта виден под названием категории
@@ -15,9 +16,8 @@
   import { layer } from '../lib/desktop.svelte.js';
   import { fmt } from '../lib/format.js';
 
-  const FULL = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
-  const GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-  const PREP = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
+  const FULL = MONTHS;
+  const GEN = MONTHS_GEN;
   const ym = bg.ym;
   const month = monthKey(Math.floor(ym / 12), ym % 12);
   const pv = ym - 1;
@@ -34,7 +34,7 @@
       const r = await loadPlan(month);
       const t = {}; for (const [k, v] of Object.entries(r.plan)) t[k] = v ? fmt(v) : '';
       txt = t; ids = r.ids; prev = r.plan;
-    } catch (e) { err = e.message || 'Не удалось загрузить план'; }
+    } catch (e) { err = e.message || _t('Не удалось загрузить план'); }
     try {
       const raw = await loadReportData();
       // 12 полных месяцев до планируемого: факт по категориям, планы, доходы
@@ -70,17 +70,17 @@
     return { pp: hist.plans.get(pv)?.get(c.id) ?? 0, pf: vals[11] ?? 0, avg: live.reduce((s, v) => s + v, 0) / live.length };
   };
   const round50 = (v) => Math.round(v / 50) * 50;
-  const FILLS = [['pp', `Как план ${GEN[pv % 12]}`], ['pf', `По факту ${GEN[pv % 12]}`], ['avg', 'По среднему за год']];
+  const FILLS = [['pp', _t('Как план {a}', { a: GEN[pv % 12] })], ['pf', _t('По факту {a}', { a: GEN[pv % 12] })], ['avg', _t('По среднему за год')]];
   function fillAll(k) {
     for (const c of d?.cats ?? []) { const i = info(c); if (i) txt[c.id] = i[k] ? fmt(k === 'avg' ? round50(i[k]) : Math.round(i[k])) : ''; }
     mode = k;
   }
   const hint = (c, i) => {
     const v = pl(c);
-    if (!v) return ['нет плана', 'mu'];
+    if (!v) return [_t('нет плана'), 'mu'];
     if (c.income || !i?.avg) return ['', 'mu'];
     const p = Math.round(((v - i.avg) / i.avg) * 100);
-    return p < -15 ? [`ниже среднего на ${-p}%`, 'gd'] : p > 25 ? [`выше среднего на ${p}%`, 'mu'] : ['около среднего', 'mu'];
+    return p < -15 ? [_t('ниже среднего на {a}%', { a: -p }), 'gd'] : p > 25 ? [_t('выше среднего на {a}%', { a: p }), 'mu'] : [_t('около среднего'), 'mu'];
   };
   const tot = (l, k) => l.reduce((s, c) => s + (info(c)?.[k] ?? 0), 0);
 
@@ -101,7 +101,7 @@
       const vals = {}; for (const c of d.cats) vals[c.id] = pl(c);
       await savePlan(month, vals, ids, prev);
       closePlan();
-    } catch (e) { err = e.message || 'Не удалось сохранить'; }
+    } catch (e) { err = e.message || _t('Не удалось сохранить'); }
     busy = false;
   }
   const blur = (c) => { txt[c.id] = pl(c) ? fmt(pl(c)) : ''; };
@@ -109,32 +109,32 @@
 
 <section class="dp">
   <div class="dh">
-    <div class="t"><button class="bk" onclick={closePlan}><span class="ch">‹</span>Бюджет</button><h1>План на {FULL[ym % 12]} {Math.floor(ym / 12)}</h1><div class="sb">нажми на любую цифру — она встанет в план</div></div>
-    <div class="fa"><span class="sb">Заполнить всё:</span>
+    <div class="t"><button class="bk" onclick={closePlan}><span class="ch">‹</span>{_t('Бюджет')}</button><h1>{_t('План на')} {FULL[ym % 12]} {Math.floor(ym / 12)}</h1><div class="sb">{_t('нажми на любую цифру — она встанет в план')}</div></div>
+    <div class="fa"><span class="sb">{_t('Заполнить всё')}:</span>
     <div class="sg">{#each FILLS as [k, t] (k)}<button class:on={mode === k} disabled={!hist || hist.none} onclick={() => fillAll(k)}>{t}</button>{/each}</div></div>
-    <button class="btn gold" disabled={busy || !d} onclick={save}>{busy ? 'Сохраняю…' : 'Сохранить план'}</button>
+    <button class="btn gold" disabled={busy || !d} onclick={save}>{busy ? _t('Сохраняю…') : _t('Сохранить план')}</button>
   </div>
   {#if err}<p class="er">{err}</p>{/if}
 
   <div class="dg">
-    <div class="c5 rise"><PlanHead {ring} label={'План ' + GEN[ym % 12]} wide /></div>
+    <div class="c5 rise"><PlanHead {ring} label={_t('План ') + GEN[ym % 12]} wide /></div>
     <div class="lux c7 rise ch">
-      <div class="tt"><h2>Расходы по месяцам и новый план</h2>{#if avgExp}<span class="sb">в среднем {fmt(Math.round(avgExp))} ₴ в месяц</span>{/if}</div>
+      <div class="tt"><h2>{_t('Расходы по месяцам и новый план')}</h2>{#if avgExp}<span class="sb">{_t('в среднем')} {fmt(Math.round(avgExp))} ₴ {_t('в месяц')}</span>{/if}</div>
       {#if bars.length}
         <div class="bars">
           {#each bars as b (b.m + b.nx)}
             <div class="bm" class:nx={b.nx}><div class="cl"><i class="in" style:height="{b.inc}%" style:animation-delay="{b.dl}ms"></i><i class="pl" class:nx={b.nx} style:height="{b.pl}%" style:animation-delay="{b.dl}ms"></i><i class="fa" class:over={b.over} style:height="{b.fa}%" style:animation-delay="{b.dl}ms"></i></div><span>{b.m}</span></div>
           {/each}
         </div>
-        <div class="lg"><span><i class="in"></i>Доход</span><span><i class="pl"></i>План расходов</span><span><i class="fa"></i>Факт расходов</span><span><i class="ov"></i>Факт выше плана</span><span class="nx">{MON[ym % 12]} — новый план</span></div>
-      {:else}<p class="msg">{hist?.none ? 'История не загрузилась' : 'Считаю историю…'}</p>{/if}
+        <div class="lg"><span><i class="in"></i>{_t('Доход')}</span><span><i class="pl"></i>{_t('План расходов')}</span><span><i class="fa"></i>{_t('Факт расходов')}</span><span><i class="ov"></i>{_t('Факт выше плана')}</span><span class="nx">{MON[ym % 12]} — {_t('новый план')}</span></div>
+      {:else}<p class="msg">{hist?.none ? _t('История не загрузилась') : _t('Считаю историю…')}</p>{/if}
     </div>
   </div>
 
   {#if d}
     <div class="lux tb">
-      <div class="pt th"><span>Категория</span><span><i class="hl">План {GEN[pv % 12]}</i><i class="hs">План {MON[pv % 12].toLowerCase()}.</i></span><span><i class="hl">Факт {GEN[pv % 12]}</i><i class="hs">Факт {MON[pv % 12].toLowerCase()}.</i></span><span><i class="hl">Среднее в месяц</i><i class="hs">Среднее</i></span><span><i class="hl">План {GEN[ym % 12]}</i><i class="hs">План {MON[ym % 12].toLowerCase()}.</i></span></div>
-      {#each [['Доходы', inc], ['Обязательные', mand], ['Необязательные', opt]] as [h, l] (h)}
+      <div class="pt th"><span>{_t('Категория')}</span><span><i class="hl">{_t('План')} {GEN[pv % 12]}</i><i class="hs">{_t('План')} {MON[pv % 12].toLowerCase()}.</i></span><span><i class="hl">{_t('Факт')} {GEN[pv % 12]}</i><i class="hs">{_t('Факт')} {MON[pv % 12].toLowerCase()}.</i></span><span><i class="hl">{_t('Среднее в месяц')}</i><i class="hs">{_t('Среднее')}</i></span><span><i class="hl">{_t('План')} {GEN[ym % 12]}</i><i class="hs">{_t('План')} {MON[ym % 12].toLowerCase()}.</i></span></div>
+      {#each [[_t('Доходы'), inc], [_t('Обязательные'), mand], [_t('Необязательные'), opt]] as [h, l] (h)}
         {#if l.length}
           <div class="pt gh"><span>{h}</span><span>{hist && !hist.none ? fmt(tot(l, 'pp')) : ''}</span><span>{hist && !hist.none ? fmt(tot(l, 'pf')) : ''}</span><span>{hist && !hist.none ? fmt(Math.round(tot(l, 'avg'))) : ''}</span><span>{fmt(sum(l))} ₴</span></div>
           {#each l as c (c.id)}
@@ -142,20 +142,20 @@
             {@const e = envOf(c.env)}
             {@const h2 = hint(c, i)}
             <div class="pt rw">
-              <div class="nm"><div class="ic"><Icon name={c.icon} size={16} /></div><div class="m"><b>{c.name}</b><small>{#if c.income}доход{:else if e}✉ {e.name} · <span class="hl">{(e.pockets?.length > 1 ? 'в кармашке' : 'в конверте')} </span>{fmt(c.pocket ?? e.balance)} ₴{:else}₴ платится из Cash{/if}</small></div></div>
+              <div class="nm"><div class="ic"><Icon name={c.icon} size={16} /></div><div class="m"><b>{c.name}</b><small>{#if c.income}{_t('доход')}{:else if e}✉ {e.name} · <span class="hl">{(e.pockets?.length > 1 ? _t('в кармашке') : _t('в конверте'))} </span>{fmt(c.pocket ?? e.balance)} ₴{:else}₴ {_t('платится из Cash')}{/if}</small></div></div>
               {#if i}
-                <span><button class="pk" title="Взять в план" onclick={() => set(c, i.pp)}>{fmt(i.pp)}</button></span>
-                <span><button class="pk" title="Взять в план" onclick={() => set(c, i.pf)}>{fmt(Math.round(i.pf))}{#if !c.income && i.pp}<small class:neg={i.pf > i.pp} class:pos={i.pf <= i.pp}>{Math.round((i.pf / i.pp) * 100)}% плана</small>{/if}</button></span>
-                <span><button class="pk" title="Взять в план" onclick={() => set(c, round50(i.avg))}>{fmt(Math.round(i.avg))}</button></span>
+                <span><button class="pk" title={_t('Взять в план')} onclick={() => set(c, i.pp)}>{fmt(i.pp)}</button></span>
+                <span><button class="pk" title={_t('Взять в план')} onclick={() => set(c, i.pf)}>{fmt(Math.round(i.pf))}{#if !c.income && i.pp}<small class:neg={i.pf > i.pp} class:pos={i.pf <= i.pp}>{Math.round((i.pf / i.pp) * 100)}% {_t('плана')}</small>{/if}</button></span>
+                <span><button class="pk" title={_t('Взять в план')} onclick={() => set(c, round50(i.avg))}>{fmt(Math.round(i.avg))}</button></span>
               {:else}<span class="mu">…</span><span class="mu">…</span><span class="mu">…</span>{/if}
-              <span class="in"><input class="am" class:lo={h2[1] === 'gd'} inputmode="numeric" placeholder="0" bind:value={txt[c.id]} onfocus={(ev) => ev.currentTarget.select()} onblur={() => blur(c)} oninput={() => (mode = '')} aria-label="План {c.name}" /><small class={h2[1]}>{h2[0]}</small></span>
+              <span class="in"><input class="am" class:lo={h2[1] === 'gd'} inputmode="numeric" placeholder="0" bind:value={txt[c.id]} onfocus={(ev) => ev.currentTarget.select()} onblur={() => blur(c)} oninput={() => (mode = '')} aria-label={_t('План {a}', { a: c.name })} /><small class={h2[1]}>{h2[0]}</small></span>
             </div>
           {/each}
         {/if}
       {/each}
     </div>
-    <p class="sb nt">Накопления в конвертах в план не входят: остаток конверта виден под названием категории. Подсказка под полем сравнивает план со средним: золотая — план заметно ниже обычных трат.</p>
-  {:else}<p class="msg">Загружаю категории…</p>{/if}
+    <p class="sb nt">{_t('Накопления в конвертах в план не входят: остаток конверта виден под названием категории. Подсказка под полем сравнивает план со средним: золотая — план заметно ниже обычных трат.')}</p>
+  {:else}<p class="msg">{_t('Загружаю категории…')}</p>{/if}
 </section>
 
 <style>

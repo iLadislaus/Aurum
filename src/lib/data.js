@@ -1,4 +1,5 @@
-import { sb } from './supabase.js';
+import { LOC, _t, MONTHS, MONTHS_SHORT } from './i18n.js';
+import { sb, withNames } from './supabase.js';
 import { loadMonthSpend } from './spend.js';
 import { linkReturns, returnChoices, dayKey } from './report.js';
 import { OP_COLS } from './opcols.js';
@@ -8,8 +9,8 @@ import { opsRows, opsFreshSince } from './opsstore.js';
 import { pocketBalances, pocketList } from './pockets.js';
 
 const first = (y, m) => new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
-const MON = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-const MON_FULL = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+const MON = MONTHS_SHORT;
+const MON_FULL = MONTHS;
 
 // на какой момент верны загруженные данные: ответы могли прийти из памяти с последней сверки
 const asOf = (started) => Math.min(started, opsFreshSince() ?? started);
@@ -22,13 +23,13 @@ function whenLabel(iso) {
   const today = ymd(new Date());
   const day = ymd(new Date(iso));
   const diff = Math.round((new Date(today) - new Date(day)) / 86400000);
-  if (diff <= 0) return 'сегодня';
-  if (diff === 1) return 'вчера';
+  if (diff <= 0) return _t('сегодня');
+  if (diff === 1) return _t('вчера');
   const d = new Date(iso);
-  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Kyiv' });
+  return d.toLocaleDateString(LOC, { day: 'numeric', month: 'long', timeZone: 'Europe/Kyiv' });
 }
 
-const PERIOD = { week: 'каждую неделю', month: 'каждый месяц', year: 'каждый год' };
+const PERIOD = { week: _t('каждую неделю'), month: _t('каждый месяц'), year: _t('каждый год') };
 
 export async function loadHome() {
   const now = new Date();
@@ -84,7 +85,7 @@ export async function loadHome() {
   const horizon = rec.data.map((p) => ({
     id: p.id,
     name: clean(p.name).split('\n')[0],
-    cat: clean(catMap.get(p.category_id)?.name) || 'Без категории',
+    cat: clean(catMap.get(p.category_id)?.name) || _t('Без категории'),
     period: PERIOD[p.period] ?? '',
     amount: Number(p.amount),
     days: Math.round((new Date(p.next_date) - new Date(day0)) / 86400000),
@@ -104,13 +105,13 @@ export async function loadHome() {
   flagPaired(latest, recent);
 
   // нераспределённые операции за всё время: без категории или в категории Uncategorized
-  const unIds = cats.data.filter((c) => UNCAT.test(c.name || '')).map((c) => c.id);
+  const unIds = cats.data.filter((c) => UNCAT.test(c.raw_name ?? c.name ?? '')).map((c) => c.id);
   const un = list.filter((t) => t.action !== 'TRANSFER' && (t.category_id == null || unIds.includes(t.category_id)));
   const uncat = { n: un.length, first: un[0] ? mapOp(un[0], catMap, am, new Map()) : null };
 
   // для компьютера: крупнейшие траты месяца по категориям и средние траты по дням недели за 12 недель
-  const byCat = [...spend].map(([id, v]) => ({ name: clean(catMap.get(id)?.name) || 'Без категории', v })).filter((x) => x.v > 0).sort((p, q) => q.v - p.v);
-  const top = byCat.length > 5 ? [...byCat.slice(0, 4), { name: 'Другое', v: byCat.slice(4).reduce((s, x) => s + x.v, 0) }] : byCat;
+  const byCat = [...spend].map(([id, v]) => ({ name: clean(catMap.get(id)?.name) || _t('Без категории'), v })).filter((x) => x.v > 0).sort((p, q) => q.v - p.v);
+  const top = byCat.length > 5 ? [...byCat.slice(0, 4), { name: _t('Другое'), v: byCat.slice(4).reduce((s, x) => s + x.v, 0) }] : byCat;
   const since = Date.now() - 84 * 86400000, wd = Array(7).fill(0);
   for (const t of list) {
     if (Date.parse(t.date) < since) break;
@@ -198,8 +199,9 @@ export async function loadAccounts() {
 }
 
 // Изменение счёта: название, значок и (для наличных и конвертов) «Источник бюджета». Остаток и валюта не трогаются
-export async function updateAccount(id, { name, icon, budgetSource, withSource }) {
-  const { error } = await sb.from('accounts').update({ name, icon }).eq('id', id);
+export async function updateAccount(id, { name, names, icon, budgetSource, withSource, rename = false }) {
+  // исходное название (name) при переводах не меняем: по нему узнаются служебные счета. Долг (одно имя) меняет и его
+  const { error } = await withNames((row) => sb.from('accounts').update(row).eq('id', id), rename ? { name, icon } : { icon }, names, { name, icon });
   if (error) throw error;
   if (!withSource) return;
   // источник бюджета в базе только один: включаем через функцию, она снимает метку с остальных
@@ -237,8 +239,8 @@ function buildAccountOps(id, rows, { cm, am, sc, sp }) {
     if (d.getFullYear() * 12 + d.getMonth() === mk) { if (v > 0) inc += v; else out += v; }
     return {
       id: t.id, date: t.date, amount: v, raw: Number(t.amount), action: t.action, note: t.note || '', account_id: t.account_id,
-      name: clean(t.note) || clean(c?.name) || (t.action === 'TRANSFER' ? 'Перевод' : 'Операция'),
-      cat: t.action === 'TRANSFER' ? 'Перевод' : clean(c?.name) || 'Без категории',
+      name: clean(t.note) || clean(c?.name) || (t.action === 'TRANSFER' ? _t('Перевод') : _t('Операция')),
+      cat: t.action === 'TRANSFER' ? _t('Перевод') : clean(c?.name) || _t('Без категории'),
       icon: t.action === 'TRANSFER' ? 'swap' : c?.icon || 'tag',
       op: full[i]
     };
@@ -303,13 +305,13 @@ export async function loadOpsForAll(ids, rows = opsRows()) {
 }
 
 // Новый счёт. Начальный остаток записывается операцией «Коррекция баланса» (категория 25), как уже сделано в базе
-export async function createAccount({ type, name, icon, currency, budgetSource, balance }) {
+export async function createAccount({ type, name, names, icon, currency, budgetSource, balance }) {
   const debt = type === 'debt';
-  const { data, error } = await sb.from('accounts').insert({
+  const { data, error } = await withNames((row) => sb.from('accounts').insert(row).select('id').single(), {
     name, icon, currency,
     block: type === 'env' ? 'env' : type === 'cash' ? 'card' : null,
     is_foreign: type === 'fx' || debt, is_debt: debt, is_budget_source: budgetSource
-  }).select('id').single();
+  }, names);
   if (error) throw error;
   if (balance) {
     const { error: e2 } = await sb.from('transactions').insert({
@@ -338,13 +340,13 @@ function flagPaired(raw, ops) {
 
 
 // Одна операция для списков (Операции и «Последние операции» на Главной)
-export const UNCAT = /^uncategorized/i;
+export const UNCAT = /^(uncategorized|без категор)/i;
 const OP_SYM = { UAH: '₴', USD: '$', EUR: '€' };
 // подпись разделённой операции: самая крупная категория первой, затем остальные
 function splitLabel(parts, cm, n) {
-  if (!parts?.length) return `${n} категории`;
-  const nm = [...parts].sort((a, b) => b.amount - a.amount).map((p) => clean(cm.get(p.category_id)?.name) || 'Без категории');
-  return nm.length > 2 ? `${nm[0]} + ещё ${nm.length - 1}` : nm.join(' + ');
+  if (!parts?.length) return _t('{a} категории', { a: n });
+  const nm = [...parts].sort((a, b) => b.amount - a.amount).map((p) => clean(cm.get(p.category_id)?.name) || _t('Без категории'));
+  return nm.length > 2 ? _t('{a} + ещё {b}', { a: nm[0], b: nm.length - 1 }) : nm.join(' + ');
 }
 function mapOp(t, cm, am, sc, sp) {
   const c = cm.get(t.category_id), acc = am.get(t.account_id), fa = am.get(t.from_account_id), ta = am.get(t.to_account_id);
@@ -353,7 +355,7 @@ function mapOp(t, cm, am, sc, sp) {
   // обычная операция показывается в валюте своего счёта: так долг в долларах (счёт не «валютный») не превращается в гривны
   const cur = tr ? (fa?.is_foreign ? fa.currency : ta?.is_foreign ? ta.currency : 'UAH') : acc?.currency || 'UAH';
   const amount = Number(t.amount);
-  const un = !tr && !sc.get(t.id) && (t.category_id == null || UNCAT.test(c?.name || ''));
+  const un = !tr && !sc.get(t.id) && (t.category_id == null || UNCAT.test(c?.raw_name ?? c?.name ?? ''));
   const dc = tr && c?.is_debt ? c : null; // перевод по долгу: берём долг («Debt taken») или гасим («Debt repayment»)
   return {
     id: t.id, date: t.date, action: t.action, amount, to_amount: t.to_amount == null ? null : Number(t.to_amount),
@@ -361,8 +363,8 @@ function mapOp(t, cm, am, sc, sp) {
     currency: t.currency, return_shop: t.return_shop ?? null, rate: t.rate, mono: !!t.mono_op_id, splits: sc.get(t.id) ?? 0,
     v: dc ? (dc.type === 'EXPENSE' ? -amount : amount) : t.action === 'INCOME' || t.action === 'RETURN' ? amount : t.action === 'EXPENSE' ? -amount : amount,
     foreign, cur, sym: OP_SYM[cur] ?? cur,
-    name: clean(t.note) || clean(c?.name) || (tr ? 'Перевод' : 'Операция'),
-    cat: dc ? clean(dc.name) : tr ? 'Перевод' : sc.get(t.id) ? splitLabel(sp?.get(t.id), cm, sc.get(t.id)) : un ? 'Без категории' : clean(c?.name) || 'Без категории',
+    name: clean(t.note) || clean(c?.name) || (tr ? _t('Перевод') : _t('Операция')),
+    cat: dc ? clean(dc.name) : tr ? _t('Перевод') : sc.get(t.id) ? splitLabel(sp?.get(t.id), cm, sc.get(t.id)) : un ? _t('Без категории') : clean(c?.name) || _t('Без категории'),
     acc: tr ? `${clean(fa?.name) || '?'} → ${clean(ta?.name) || '?'}` : clean(acc?.name),
     icon: tr && !dc ? 'swap' : sc.get(t.id) ? 'split' : c?.icon || 'tag',
     uncat: un
@@ -441,16 +443,16 @@ export async function setTransferEnd(o, side, accId) {
   const chk = await sb.from('transactions').select('mono_op_id,action,from_account_id,to_account_id').eq('id', o.id).limit(1);
   if (chk.error) throw chk.error;
   const t = chk.data[0];
-  if (!t?.mono_op_id || t.action !== 'TRANSFER') throw new Error('Это не банковский перевод');
-  if (t.from_account_id === t.to_account_id) throw new Error('Объединённую пару менять нельзя');
-  if (await findMarker(o)) throw new Error('Перевод собран из пары: сначала разъедините');
+  if (!t?.mono_op_id || t.action !== 'TRANSFER') throw new Error(_t('Это не банковский перевод'));
+  if (t.from_account_id === t.to_account_id) throw new Error(_t('Объединённую пару менять нельзя'));
+  if (await findMarker(o)) throw new Error(_t('Перевод собран из пары: сначала разъедините'));
   const other = side === 'from' ? t.to_account_id : t.from_account_id;
-  if (accId === other) throw new Error('Счета должны быть разными');
+  if (accId === other) throw new Error(_t('Счета должны быть разными'));
   const a = await sb.from('accounts').select('id,is_monobank,is_debt').in('id', [t[col], accId]);
   if (a.error) throw a.error;
-  if (a.data.find((x) => x.id === t[col])?.is_monobank) throw new Error('Банковский счёт менять нельзя');
+  if (a.data.find((x) => x.id === t[col])?.is_monobank) throw new Error(_t('Банковский счёт менять нельзя'));
   const n = a.data.find((x) => x.id === accId);
-  if (!n || n.is_monobank || n.is_debt) throw new Error('Этот счёт выбрать нельзя');
+  if (!n || n.is_monobank || n.is_debt) throw new Error(_t('Этот счёт выбрать нельзя'));
   const r = await sb.from('transactions').update({ [col]: accId }).eq('id', o.id);
   if (r.error) throw r.error;
 }
@@ -459,14 +461,14 @@ export async function deleteOp(id) {
   // страховка: операции банка удалять нельзя никогда
   const chk = await sb.from('transactions').select('mono_op_id').eq('id', id).limit(1);
   if (chk.error) throw chk.error;
-  if (chk.data[0]?.mono_op_id) throw new Error('Банковские операции удалять нельзя');
+  if (chk.data[0]?.mono_op_id) throw new Error(_t('Банковские операции удалять нельзя'));
   const r = await sb.from('transactions').delete().eq('id', id);
   if (r.error) throw r.error;
 }
 
 // Повтор операции: та же запись с сегодняшней датой
 export async function repeatOp(o) {
-  if (o.mono) throw new Error('Банковскую операцию повторить нельзя: в банке её не было');
+  if (o.mono) throw new Error(_t('Банковскую операцию повторить нельзя: в банке её не было'));
   const row = {
     date: new Date().toISOString(), action: o.action, amount: o.amount, to_amount: o.to_amount, rate: o.rate, currency: o.currency,
     category_id: o.category_id, account_id: o.account_id, from_account_id: o.from_account_id, to_account_id: o.to_account_id, note: o.note || null
@@ -479,7 +481,7 @@ export async function repeatOp(o) {
 export async function loadCategories() {
   const r = await sb.from('categories').select('id,name,type,icon,sort_order,is_debt,target_account_id').order('sort_order');
   if (r.error) throw r.error;
-  return { list: r.data.map((c) => ({ id: c.id, name: clean(c.name), type: c.type, icon: c.icon || 'tag', debt: !!c.is_debt, env: c.type === 'EXPENSE' ? c.target_account_id : null })) };
+  return { list: r.data.map((c) => ({ id: c.id, name: clean(c.name), raw: clean(c.raw_name ?? c.name), type: c.type, icon: c.icon || 'tag', debt: !!c.is_debt, env: c.type === 'EXPENSE' ? c.target_account_id : null })) };
 }
 
 // Названия платежей для окна «Логотипы»: каждое один раз, частые первыми; категория — самая частая у названия
@@ -500,7 +502,7 @@ export async function loadPayNames(categories) {
   return [...all.values()]
     .map(({ cats: used, ...x }) => {
       const c = byId.get([...used].sort((a, b) => b[1] - a[1])[0]?.[0]);
-      return { ...x, cat: c?.name ?? 'без категории', icon: c?.icon ?? 'tag' };
+      return { ...x, cat: c?.name ?? _t('без категории'), icon: c?.icon ?? 'tag' };
     })
     .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
 }
@@ -560,7 +562,7 @@ export async function deleteRule(id) {
 const uncatFilter = async () => {
   const c = await sb.from('categories').select('id,name');
   if (c.error) throw c.error;
-  const ids = c.data.filter((x) => UNCAT.test(x.name || '')).map((x) => x.id);
+  const ids = c.data.filter((x) => UNCAT.test(x.raw_name ?? x.name ?? '')).map((x) => x.id);
   return ids.length ? `category_id.is.null,category_id.in.(${ids.join(',')})` : 'category_id.is.null';
 };
 export async function countUncat(action, note, exceptId) {
@@ -576,11 +578,11 @@ export async function applyUncat(action, note, categoryId) {
 
 // Смена типа обычной операции (расход / доход / возврат); банковские и переводы не трогаем
 export async function setOpType(id, action, categoryId) {
-  if (!['EXPENSE', 'INCOME', 'RETURN'].includes(action)) throw new Error('Недопустимый тип');
+  if (!['EXPENSE', 'INCOME', 'RETURN'].includes(action)) throw new Error(_t('Недопустимый тип'));
   const chk = await sb.from('transactions').select('mono_op_id,action').eq('id', id).limit(1);
   if (chk.error) throw chk.error;
-  if (chk.data[0]?.mono_op_id) throw new Error('У банковской операции тип менять нельзя');
-  if (chk.data[0]?.action === 'TRANSFER') throw new Error('Перевод меняется в режиме «Изменить»');
+  if (chk.data[0]?.mono_op_id) throw new Error(_t('У банковской операции тип менять нельзя'));
+  if (chk.data[0]?.action === 'TRANSFER') throw new Error(_t('Перевод меняется в режиме «Изменить»'));
   const r = await sb.from('transactions').update({ action, category_id: categoryId }).eq('id', id);
   if (r.error) throw r.error;
 }
@@ -593,7 +595,7 @@ export async function loadSplits(id) {
 }
 export async function saveSplits(id, total, parts) {
   const sum = parts.reduce((t, p) => t + p.amount, 0);
-  if (parts.length < 2 || Math.abs(sum - total) > 0.005) throw new Error('Сумма частей должна равняться сумме операции');
+  if (parts.length < 2 || Math.abs(sum - total) > 0.005) throw new Error(_t('Сумма частей должна равняться сумме операции'));
   const d = await sb.from('transaction_splits').delete().eq('transaction_id', id);
   if (d.error) throw d.error;
   const ins = await sb.from('transaction_splits').insert(parts.map((p, i) => ({ transaction_id: id, category_id: p.category_id, amount: p.amount, sort_order: i })));
@@ -620,7 +622,7 @@ export async function saveOp(id, f) {
   if (id) {
     const chk = await sb.from('transactions').select('mono_op_id').eq('id', id).limit(1);
     if (chk.error) throw chk.error;
-    if (chk.data[0]?.mono_op_id) throw new Error('Банковскую операцию править нельзя, только категорию');
+    if (chk.data[0]?.mono_op_id) throw new Error(_t('Банковскую операцию править нельзя, только категорию'));
     const r = await sb.from('transactions').update(row).eq('id', id);
     if (r.error) throw r.error;
     return id;
@@ -698,7 +700,7 @@ export async function splitBankPair(o, marker) {
 // Разъединение прямо из списка (свайп): находит пустышку и возвращает расход и доход
 export async function unmergeOp(o) {
   const m = await findMarker(o);
-  if (!m) throw new Error('Пара не найдена');
+  if (!m) throw new Error(_t('Пара не найдена'));
   await splitBankPair(o, m);
 }
 
