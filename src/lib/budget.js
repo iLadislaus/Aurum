@@ -89,7 +89,7 @@ export async function savePlan(month, vals, ids, prev) {
 const INC_KEYS = ['advance', 'salary', 'other'];
 // корректировки баланса — не доход, в «Получено» не считаются
 export const isCorr = (name) => /balanc|corect|correct|корректир|коригув/i.test(name || '');
-// Что реально лежит на Cash и его можно разложить: доходы, пришедшие на Cash, и переводы на Cash с карт (сняли деньги)
+// Что реально лежит на Банк и его можно разложить: доходы, пришедшие на Банк, и переводы на Банк с карт (сняли деньги)
 export async function loadCashIn(month, cash, rows) {
   if (!cash) return { got: {}, xfer: 0 };
   const [y, m] = month.split('-').map(Number);
@@ -115,7 +115,7 @@ export async function loadDist(month) {
 }
 // items: [{ cat, env, name, a: [аванс, зарплата, другое] }] → по одному переводу Cash → конверт на каждый конверт
 export async function formDist(month, label, cash, items) {
-  if (!cash) throw new Error(_t('Не найден счёт Cash (источник бюджета)'));
+  if (!cash) throw new Error(_t('Не найден счёт «Банк» (источник бюджета)'));
   const now = new Date().toISOString();
   // перевод на каждую категорию отдельно и с кармашком: так в общем конверте видно, чьи это деньги
   const tx = items.map((i) => ({ date: now, action: 'TRANSFER', amount: i.a.reduce((s, v) => s + v, 0), from_account_id: cash, to_account_id: i.env, pocket_id: i.cat, note: `Бюджет ${label}: ${i.name}` }));
@@ -172,7 +172,7 @@ export async function loadBudgetMonth(month) {
     mode: x.spend_mode || 'spread', parts: x.spend_parts || 4, grp: x.type === 'INCOME' ? incomeGroup(x.raw_name ?? x.name) : null, env: x.type === 'INCOME' ? null : x.target_account_id, order: x.sort_order,
     plan: p.plan[x.id] || 0, fact: x.type === 'INCOME' ? p.got[x.id] || 0 : Math.max(0, (x.is_debt ? debts[x.id] : spent.get(x.id)) || 0)
   }));
-  // свободно для раскладки — только то, что физически лежит на Cash (как в окне «Разложить»)
+  // свободно для раскладки — только то, что физически лежит на Банк (как в окне «Разложить»)
   const gk = { 'Аванс': 0, 'Зарплата': 1, 'Другое': 2 };
   const ci = await loadCashIn(month, ds.cash, rows);
   const got = [0, 0, 0]; for (const x of cats) if (x.income && !isCorr(x.name)) got[gk[x.grp]] += ci.got[x.id] || 0;

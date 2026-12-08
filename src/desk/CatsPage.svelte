@@ -1,7 +1,7 @@
 <script>
   import { _t, lang, namesFull } from '../lib/i18n.js';
   import NameFields from '../lib/NameFields.svelte';
-  // «Категории» на компьютере: сверху пончик «с конвертом / из Cash» с плитками-фильтрами и сводкой,
+  // «Категории» на компьютере: сверху пончик «с конвертом / из Банка» с плитками-фильтрами и сводкой,
   // слева таблица (золотая точка — обязательная), справа редактор выбранной категории с тратами за 6 месяцев
   import { onMount, onDestroy } from 'svelte';
   import Icon from '../lib/Icon.svelte';
@@ -58,7 +58,7 @@
 
   const list = $derived.by(() => {
     const s = q.trim().toLowerCase();
-    // расходы идут кучками по конвертам: сначала категории каждого конверта, потом из Cash
+    // расходы идут кучками по конвертам: сначала категории каждого конверта, потом из Банка
     const byEnv = d ? (({ groups, none }) => [...groups.flatMap((g) => g.cats), ...none])(envGroups(exp, d.envs)) : exp;
     const base = tab ? inc : byEnv.filter((c) => !only || (only === 'env' ? envOf(c.env) : !envOf(c.env)));
     return s ? base.filter((c) => c.name.toLowerCase().includes(s)) : base;
@@ -129,7 +129,7 @@
           {@const v = avg(c.id)}
           <button class="ct rw" class:sel={sel === c.id} onclick={() => pick(c)}>
             <span class="nm"><span class="ic"><Icon name={c.icon} size={16} /></span><span class="m"><b>{c.name}{#if c.mand}<i class="md"></i>{/if}</b><small>{modeLine(c)}</small></span></span>
-            <span><span class="tag">{c.income ? _t(c.grp) : e ? '✉ ' + e.name : _t('₴ Из Cash')}</span></span>
+            <span><span class="tag">{c.income ? _t(c.grp) : e ? '✉ ' + e.name : _t('₴ Из Банка')}</span></span>
             <span class="r">{v == null ? '…' : v ? fmt(Math.round(v)) + ' ₴' : '—'}</span>
             <span class="r mu rl">{rules ? rulesOf(c.id) : '…'}</span>
           </button>
@@ -146,7 +146,7 @@
             <div class="fr"><span>{_t('Обязательная')}</span><button class="tg" class:on={draft.mand} onclick={() => (draft.mand = !draft.mand)} aria-label={_t('Обязательная')}></button></div>
             <div class="fr"><span>{_t('Конверт')}</span>
               <select class="dd" aria-label={_t('Конверт')} value={draft.env ?? ''} onchange={(ev) => (draft.env = d.envs.find((x) => String(x.id) === ev.currentTarget.value)?.id ?? null)}>
-                <option value="">₴ {_t('Без конверта · из Cash')}</option>
+                <option value="">₴ {_t('Без конверта · из Банка')}</option>
                 {#each d.envs as e (e.id)}<option value={e.id}>✉ {e.name}{mates(e.id).length ? _t(' (вместе с {a})', { a: mates(e.id).join(', ') }) : ''}</option>{/each}
               </select></div>
             <div class="blk"><div class="lb">{_t('Как тратится')}</div><div class="chips">{#each MODES as m (m)}<button class="chip" class:on={draft.mode === m} onclick={() => (draft.mode = m)}>{m}</button>{/each}</div>
@@ -172,7 +172,7 @@
         {:else}<p class="msg">{_t('Выбери категорию в таблице')}</p>{/if}
       </div>
     </div>
-    <p class="sb nt">{_t('Конверт показывает, из каких денег платится категория: с конвертом копят заранее, без конверта платят сразу из Cash. «В месяц» — средние траты за 6 месяцев, когда они были.')}</p>
+    <p class="sb nt">{_t('Конверт показывает, из каких денег платится категория: с конвертом копят заранее, без конверта платят сразу из Банка. «В месяц» — средние траты за 6 месяцев, когда они были.')}</p>
   {:else}<p class="msg">{err || _t('Загружаю категории…')}</p>{/if}
 </section>
 

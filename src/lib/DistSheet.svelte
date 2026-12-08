@@ -89,7 +89,7 @@
   const mm = (s) => `0:${String(s).padStart(2, '0')}`;
 </script>
 
-<Sheet open={bg.dist} ceil={67} onclose={() => { clearInterval(timer); closeDist(); }} title={_t('Разложить деньги')} sub={_t('{a} · из Cash в конверты', { a: label })} bind:full>
+<Sheet open={bg.dist} ceil={67} onclose={() => { clearInterval(timer); closeDist(); }} title={_t('Разложить деньги')} sub={_t('{a} · из Банка в конверты', { a: label })} bind:full>
   <div class="vp">
     <div class="vs" class:act={view === 1} style:transform="translateX({view === 1 ? 0 : -100}%)" class:off={view !== 1}>
       <div class="cd hz">
@@ -103,7 +103,7 @@
           <div class="mid"><small>{rem < 0 ? _t('лишнее') : isOk ? _t('распределено') : _t('свободно')}</small><b>{rem < 0 ? '−' : ''}{fmt(Math.abs(rem))}<em>₴</em></b></div>
         </div>
         <div class="rg">
-          <div class="ln"><i style="background:#E8C277"></i><span>{_t('Пришло на Cash')}</span><b>{fmt(gotT[t])} ₴</b></div>
+          <div class="ln"><i style="background:#E8C277"></i><span>{_t('Пришло на Банк')}</span><b>{fmt(gotT[t])} ₴</b></div>
           <div class="ln"><i style="background:#F6E3A1"></i><span>{_t('Разложено')}</span><b>{fmt((dist?.done[t] ?? 0) + used(t))} ₴</b></div>
           <div class="ln"><i style="background:rgba(232,194,119,.25)"></i><span>{_t('Ещё по плану')}</span><b>{fmt(needAll)} ₴</b></div>
           <div class="stt">{freeT[t] <= 0 ? _t('{a}: пока нечего раскладывать', { a: _t(TABS[t]) }) : rem < 0 ? _t('Не хватает {a} ₴, уменьши суммы', { a: fmt(-rem) }) : rem === 0 ? _t('{a}: всё ушло в конверты', { a: _t(TABS[t]) }) : _t('{a}: свободно для раскладки {b} ₴', { a: TABS[t], b: fmt(rem) })}</div>
@@ -135,15 +135,15 @@
             <div class="cov" class:o={covO}><div>{#each COV as r (r.c.id)}<div class="row c"><div class="ic"><Icon name={r.c.icon} size={17} /></div><div class="m"><b>{r.c.name}</b><small><Icon name="mail" size={13} />{envOf(r.c.env).name} · {_t('разложено')} {fmt(r.done)} ₴</small></div><span class="nd ok">{_t('готово')} ✓</span></div>{/each}</div></div>
           </div>
         {/if}
-        <p class="hint">{_t('Считается только то, что разложено этой кнопкой в текущем месяце: накопления в конверте план не закрывают. Деньги с Cash раскладываются отдельными переводами в конверты; категории без конверта платятся из Cash напрямую.')}</p>
+        <p class="hint">{_t('Считается только то, что разложено этой кнопкой в текущем месяце: накопления в конверте план не закрывают. Деньги с Банка раскладываются отдельными переводами в конверты; категории без конверта платятся из Банка напрямую.')}</p>
       {/if}
       {#if err && view === 1}<p class="er">{err}</p>{/if}
     </div>
 
     <div class="vs" class:act={view === 2} style:transform="translateX({view === 1 ? 100 : view === 2 ? 0 : -100}%)" class:off={view !== 2}>
       <div class="nav"><button class="back" aria-label={_t('Назад')} onclick={() => (view = 1)}><Icon name="chevron" size={22} /></button><b>{_t('Сформировать')}</b><span class="sp"></span></div>
-      <div class="grp">{#each items as i (i.cat)}<div class="tr"><div class="ic"><Icon name={i.icon} size={17} /></div><div class="arr">Cash <Icon name="arrowup" size={14} /> {i.envName}</div><b>{fmt(i.a.reduce((s, v) => s + v, 0))} ₴</b></div>{/each}</div>
-      <div class="sm"><div><span>{_t('Переводов будет создано')}</span><b>{items.length}</b></div><div><span>{_t('Всего из Cash')}</span><b>{fmt(allSum)} ₴</b></div><div><span>{_t('Операции с датой')}</span><b>{_t('сегодня')}</b></div></div>
+      <div class="grp">{#each items as i (i.cat)}<div class="tr"><div class="ic"><Icon name={i.icon} size={17} /></div><div class="arr">{_t('Банк')} <Icon name="arrowup" size={14} /> {i.envName}</div><b>{fmt(i.a.reduce((s, v) => s + v, 0))} ₴</b></div>{/each}</div>
+      <div class="sm"><div><span>{_t('Переводов будет создано')}</span><b>{items.length}</b></div><div><span>{_t('Всего из Банка')}</span><b>{fmt(allSum)} ₴</b></div><div><span>{_t('Операции с датой')}</span><b>{_t('сегодня')}</b></div></div>
       <p class="hint">{_t('Отменить можно в течение минуты.')}</p>
       {#if err}<p class="er">{err}</p>{/if}
     </div>
@@ -152,7 +152,7 @@
       <div class="dn3">
         <div class="ckm"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></div>
         <h3>{_t('Готово')} · {nT(items.length)}</h3>
-        <p>{fmt(allSum)} ₴ {_t('переведено из Cash в конверты')}</p>
+        <p>{fmt(allSum)} ₴ {_t('переведено из Банка в конверты')}</p>
         {#if batch}<button class="undo" disabled={busy} onclick={undo}>{_t('Отменить')} ({mm(left)})</button>{/if}
         {#if err}<p class="er">{err}</p>{/if}
       </div>

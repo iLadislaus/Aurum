@@ -113,7 +113,7 @@
             <div class="eh"><Icon name={g.env.icon} size={14} /><b>{g.env.name}</b><span>{fmt(g.env.balance)} ₴</span></div>
             <div class="grp">{#each g.cats as c, k (c.id)}{@render row(c, k + gi)}{/each}</div>
           {/each}{/if}
-          {#if only !== 'env'}<h2>{_t('Без конверта · из Cash')}<span>{noE.length}</span></h2>
+          {#if only !== 'env'}<h2>{_t('Без конверта · из Банка')}<span>{noE.length}</span></h2>
           <div class="grp">{#each noE as c, k (c.id)}{@render row(c, k + withE.length)}{/each}</div>{/if}
         {:else}
           <h2>{_t('Доходы')}<span>{inc.length}</span></h2>
@@ -152,7 +152,7 @@
     <div class="vs" class:act={view >= 3} style:transform="translateX({view >= 3 ? 0 : 100}%)" class:off={view < 3}>
       {#if view === 3}
         <div class="nav"><button class="back" aria-label={_t('Назад')} onclick={back}><Icon name="chevron" size={22} /></button><b>{_t('Конверт')}</b><span class="sp"></span></div>
-        <div class="card"><button class="opt" class:on={!draft.env} onclick={() => { draft.env = null; view = 2; }}><div class="ic"><Icon name="cash" size={17} /></div><div class="m"><b>{_t('Без конверта')}</b><small>{_t('платится из Cash')}</small></div><span class="ck"></span></button></div>
+        <div class="card"><button class="opt" class:on={!draft.env} onclick={() => { draft.env = null; view = 2; }}><div class="ic"><Icon name="cash" size={17} /></div><div class="m"><b>{_t('Без конверта')}</b><small>{_t('платится из Банка')}</small></div><span class="ck"></span></button></div>
         <div class="fl">{_t('Существующие конверты')}</div>
         <div class="card">{#each d.envs as e (e.id)}<button class="opt" class:on={draft.env === e.id} onclick={() => { draft.env = e.id; view = 2; }}><div class="ic"><Icon name={e.icon} size={17} /></div><div class="m"><b>{e.name}</b>{#if mates(e.id).length}<small>{_t('вместе с')} {mates(e.id).join(', ')}</small>{/if}</div><span class="ck"></span></button>{/each}</div>
         <p class="hint">{_t('Здесь только выбор. Новые конверты создаются в «Счетах».')}</p>
@@ -172,7 +172,7 @@
   <button class="r" style="--k:{k}" onclick={() => open(c)}>
     <div class="ic"><Icon name={c.icon} size={17} /></div>
     <div class="m"><b>{c.name}</b><small>{c.income ? _t('доход') : _t(c.mode).toLowerCase()}</small></div>
-    <div class="ch">{#if c.mand && !c.income}<em class="bdg">{_t('обяз.')}</em>{/if}{#if c.income}<span class="pill no">{_t(c.grp)}</span>{:else if e}<span class="pill"><Icon name="mail" size={14} />{e.name}</span>{:else}<span class="pill no">Cash</span>{/if}</div>
+    <div class="ch">{#if c.mand && !c.income}<em class="bdg">{_t('обяз.')}</em>{/if}{#if c.income}<span class="pill no">{_t(c.grp)}</span>{:else if e}<span class="pill"><Icon name="mail" size={14} />{e.name}</span>{:else}<span class="pill no">{_t('Банк')}</span>{/if}</div>
     <span class="chev"><Icon name="chevron" size={14} /></span>
   </button>
 {/snippet}
