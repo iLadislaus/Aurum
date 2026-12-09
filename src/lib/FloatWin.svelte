@@ -28,7 +28,7 @@
   @media (prefers-color-scheme: dark), (min-width: 1024px) { .win { box-shadow: inset 0 1px 0 rgba(255, 232, 160, .3), inset 0 0 0 .5px rgba(232, 194, 119, .26), 0 18px 50px rgba(0, 0, 0, .7); } }
   /* Десктоп: окно по центру экрана, а не под карточкой */
   @media (min-width: 1024px) {
-    .ov { background: rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    .ov { background: rgba(0, 0, 0, .72); }
     .win { left: 50%; right: auto; top: 50% !important; width: min(520px, calc(100% - 80px)); max-height: 80%; border-radius: 30px; transform: translate(-50%, -46%) scale(.96); transform-origin: 50% 50%; }
     .open .win { transform: translate(-50%, -50%); }
   }

@@ -112,7 +112,8 @@
   .x { display: none; }
   /* Десктоп: окно по центру экрана, как лист iOS на iPad; один способ закрыть — крестик (или клик мимо окна) */
   @media (min-width: 1024px) {
-    .ov { background: rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
+    /* без backdrop-filter: размытие всего экрана под окном вызывало фризы и пустые слои в Chrome на Mac */
+    .ov { background: rgba(0, 0, 0, .72); }
     .sh, .sh.fit { left: 50%; right: auto; top: 50%; bottom: auto; width: min(620px, calc(100% - 80px)); height: auto; max-height: min(86%, 860px); border-radius: 30px;
       transform: translate(-50%, -46%) scale(.96); opacity: 0; transition: transform .45s cubic-bezier(.3, 1.3, .5, 1), opacity .25s; }
     .sh:not(.fit) { height: min(86%, 860px); }

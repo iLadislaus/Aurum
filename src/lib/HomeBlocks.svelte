@@ -127,7 +127,7 @@
   .x { display: none; }
   /* Десктоп: окно по центру, закрывается крестиком или кликом мимо */
   @media (min-width: 1024px) {
-    .ov { background: rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    .ov { background: rgba(0, 0, 0, .72); }
     .sh { left: 50%; right: auto; top: 50%; bottom: auto; width: min(520px, calc(100% - 80px)); max-height: 86%; padding-bottom: 20px; border-radius: 30px;
       transform: translate(-50%, -46%) scale(.96) !important; opacity: 0; transition: transform .45s cubic-bezier(.3, 1.3, .5, 1), opacity .25s; }
     .hb.open .sh { transform: translate(-50%, -50%) !important; opacity: 1; }

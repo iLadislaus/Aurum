@@ -393,11 +393,13 @@
   .bd.in :global(.cf) { animation-delay: .06s; } .bd.in .lb { animation-delay: .12s; } .bd.in .rb { animation-delay: .16s; } .bd.in .rows { animation-delay: .22s; }
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
   .seg { position: relative; display: flex; padding: 2px; border-radius: 11px; background: var(--fill); margin: 0 0 18px; }
-  .seg .pl { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 4); border-radius: 9px; background: linear-gradient(180deg, #F2D58F, #CD9A3A); transform: translateX(calc(var(--n) * 100%)); transition: transform .4s cubic-bezier(.3, 1.3, .5, 1); }
+  .seg .pl { will-change: transform; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 4); border-radius: 9px; background: linear-gradient(180deg, #F2D58F, #CD9A3A); transform: translateX(calc(var(--n) * 100%)); transition: transform .4s cubic-bezier(.3, 1.3, .5, 1); }
   .seg button { position: relative; z-index: 1; flex: 1; padding: 7px 0; font-size: 12.5px; font-weight: 600; color: var(--muted); transition: color .25s; }
   .seg button.on { color: #1a1206; }
   .mb { position: fixed; inset: 0; z-index: 2; width: 100%; background: none; }
-  .mn { position: absolute; z-index: 6; top: calc(100% + 8px); width: 240px; max-height: 232px; overflow-y: auto; padding: 6px; border-radius: 18px; background: #201d18; box-shadow: 0 18px 40px rgba(0, 0, 0, .7), inset 0 0 0 .6px rgba(232, 194, 119, .28); transform-origin: top; animation: mn .22s cubic-bezier(.3, 1.2, .5, 1); }
+  .mn { position: absolute; z-index: 6; top: calc(100% + 8px); width: 240px; max-height: 232px; overflow-y: auto; padding: 6px; border-radius: 18px; background: #201d18; box-shadow: 0 18px 40px rgba(0, 0, 0, .7), inset 0 0 0 .6px rgba(232, 194, 119, .28); transform-origin: top; animation: mn .22s cubic-bezier(.3, 1.2, .5, 1); transform: translateZ(0); isolation: isolate; contain: layout paint; }
+  /* пока открыт список — декоративные бесконечные анимации стоят, иначе список перерисовывается каждый кадр */
+  .bd:has(.mn) .go::before, .bd:has(.mn) :global(.th) { animation-play-state: paused; }
   .mn.r { right: 0; } .mn.l { left: 0; }
   @keyframes mn { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
   .mn h6 { margin: 0; padding: 8px 10px 4px; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: #8e8a80; font-weight: 600; }
@@ -418,8 +420,8 @@
   .ta b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ta em { font-style: normal; font-size: 11px; color: #a99366; white-space: nowrap; }
   .tar { flex: none; width: 36px; height: 2px; border-radius: 2px; background: rgba(232,194,119,.25); position: relative; overflow: hidden; }
-  .tar::after { content: ""; position: absolute; top: 0; bottom: 0; width: 14px; border-radius: 2px; background: #E8C277; animation: tmv 1.8s ease-in-out infinite; }
-  @keyframes tmv { from { left: -14px; } to { left: 36px; } }
+  .tar::after { content: ""; position: absolute; top: 0; bottom: 0; left: -14px; width: 14px; will-change: transform; border-radius: 2px; background: #E8C277; animation: tmv 1.8s ease-in-out infinite; }
+  @keyframes tmv { from { transform: translateX(0); } to { transform: translateX(50px); } }
   .tx2 { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; font-size: 12px; color: #F6E3A1; }
   .tx2 span { padding: 3px 9px; border-radius: 99px; background: rgba(232,194,119,.12); box-shadow: inset 0 0 0 .5px rgba(232,194,119,.3); }
   .tsm .tt { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; padding-top: 10px; border-top: .5px solid rgba(232,194,119,.18); font-size: 12px; color: #a99366; }
