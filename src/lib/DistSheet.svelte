@@ -40,7 +40,7 @@
   const freeT = $derived([0, 1, 2].map((k) => Math.max(0, gotT[k] - (dist?.done[k] ?? 0))));
   // разложено этой кнопкой в текущем месяце (все источники); накопления в конверте план не закрывают
   const doneOf = (id) => (dist?.rows[id] || [0, 0, 0]).reduce((s, v) => s + v, 0);
-  const rowsAll = $derived((d?.cats ?? []).filter((c) => !c.income && envOf(c.env) && (plan[c.id] || 0) > 0).map((c) => ({ c, plan: plan[c.id] || 0, done: doneOf(c.id), need: Math.max(0, (plan[c.id] || 0) - doneOf(c.id)) })));
+  const rowsAll = $derived((d?.cats ?? []).filter((c) => !c.income && (plan[c.id] || 0) > 0).map((c) => ({ c, plan: plan[c.id] || 0, done: doneOf(c.id), need: Math.max(0, (plan[c.id] || 0) - doneOf(c.id)) })));
   const R = $derived(rowsAll.filter((r) => r.need > 0));
   const COV = $derived(rowsAll.filter((r) => r.need <= 0));
   const a = (id, k) => A[id]?.[k] || 0;
@@ -67,13 +67,16 @@
       if (put > 0) { const arr = [...(A[row.c.id] || [0, 0, 0])]; arr[t] += put; A[row.c.id] = arr; r -= put; delete txt[row.c.id + ':' + t]; }
     }
   }
-  const items = $derived(R.map((r) => ({ cat: r.c.id, env: r.c.env, name: r.c.name, a: A[r.c.id] || [0, 0, 0], icon: r.c.icon, envName: envOf(r.c.env)?.name })).filter((i) => i.a.some((v) => v > 0)));
+  const items = $derived(R.map((r) => ({ cat: r.c.id, env: r.c.env, name: r.c.name, a: A[r.c.id] || [0, 0, 0], icon: r.c.icon, envName: envOf(r.c.env)?.name ?? null })).filter((i) => i.a.some((v) => v > 0)));
+  const moved = $derived(items.filter((i) => i.envName));
+  const stay = $derived(items.filter((i) => !i.envName));
+  const sumOf = (l) => l.reduce((s, i) => s + i.a.reduce((x, v) => x + v, 0), 0);
   const nT = (n) => _t('{a} {b}', { a: n, b: plural(n, 'перевод', 'перевода', 'переводов') });
 
   async function make() {
     busy = true; err = '';
     try {
-      batch = await formDist(month, label, dist.cash, items.map((i) => ({ cat: i.cat, env: i.env, name: i.name, a: i.a })));
+      batch = await formDist(month, label, dist.cash, items.map((i) => ({ cat: i.cat, env: envOf(i.env) ? i.env : null, name: i.name, a: i.a })));
       view = 3; left = 60; clearInterval(timer);
       timer = setInterval(() => { left -= 1; if (left <= 0) { clearInterval(timer); batch = null; } }, 1000);
       refresh('bcats', loadBudgetCats, true).catch(() => {}); prefetchAll(true);
@@ -123,7 +126,7 @@
                 <div class="ic"><Icon name={r.c.icon} size={17} /></div>
                 <div class="m"><b>{r.c.name}</b><small class="pp">{_t('план')} {fmt(r.plan)} · {_t('разложено')} {fmt(r.done + tot(r.c.id))}</small>
                   <div class="bar"><i class:d={lf <= 0} style:width="{Math.min(100, (r.done + tot(r.c.id)) / r.plan * 100)}%"></i></div>
-                  <small class="env"><Icon name="mail" size={12} /><span>{envOf(r.c.env).name}</span></small></div>
+                  <small class="env"><Icon name={envOf(r.c.env) ? 'mail' : 'bank'} size={12} /><span>{envOf(r.c.env)?.name ?? _t('Остаётся в Банке')}</span></small></div>
                 <div class="rt"><input class="am" inputmode="numeric" placeholder="0" value={shown(r.c.id)} oninput={(e) => ed(r.c.id, e.currentTarget.value)} onfocus={(e) => e.currentTarget.select()} onblur={() => blur(r.c.id)} />
                   <span class="nd" class:ok={lf <= 0}>{lf <= 0 ? _t('готово ✓') : _t('ещё ') + fmt(lf)}</span></div>
               </div>{/each}</div>
@@ -132,18 +135,18 @@
         {#if COV.length}
           <div class="grp more-g">
             <button class="more" class:o={covO} onclick={() => (covO = !covO)}><span>{_t('Уже разложено по плану')} · {COV.length}</span><Icon name="chevron" size={16} /></button>
-            <div class="cov" class:o={covO}><div>{#each COV as r (r.c.id)}<div class="row c"><div class="ic"><Icon name={r.c.icon} size={17} /></div><div class="m"><b>{r.c.name}</b><small><Icon name="mail" size={13} />{envOf(r.c.env).name} · {_t('разложено')} {fmt(r.done)} ₴</small></div><span class="nd ok">{_t('готово')} ✓</span></div>{/each}</div></div>
+            <div class="cov" class:o={covO}><div>{#each COV as r (r.c.id)}<div class="row c"><div class="ic"><Icon name={r.c.icon} size={17} /></div><div class="m"><b>{r.c.name}</b><small><Icon name={envOf(r.c.env) ? 'mail' : 'bank'} size={13} />{envOf(r.c.env)?.name ?? _t('Остаётся в Банке')} · {_t('разложено')} {fmt(r.done)} ₴</small></div><span class="nd ok">{_t('готово')} ✓</span></div>{/each}</div></div>
           </div>
         {/if}
-        <p class="hint">{_t('Считается только то, что разложено этой кнопкой в текущем месяце: накопления в конверте план не закрывают. Деньги с Банка раскладываются отдельными переводами в конверты; категории без конверта платятся из Банка напрямую.')}</p>
+        <p class="hint">{_t('Считается только то, что разложено этой кнопкой в текущем месяце: накопления в конверте план не закрывают. Деньги с Банка раскладываются отдельными переводами в конверты; категории без конверта остаются в Банке: сумма для них только подтверждается, перевод не создаётся.')}</p>
       {/if}
       {#if err && view === 1}<p class="er">{err}</p>{/if}
     </div>
 
     <div class="vs" class:act={view === 2} style:transform="translateX({view === 1 ? 100 : view === 2 ? 0 : -100}%)" class:off={view !== 2}>
       <div class="nav"><button class="back" aria-label={_t('Назад')} onclick={() => (view = 1)}><Icon name="chevron" size={22} /></button><b>{_t('Сформировать')}</b><span class="sp"></span></div>
-      <div class="grp">{#each items as i (i.cat)}<div class="tr"><div class="ic"><Icon name={i.icon} size={17} /></div><div class="arr">{_t('Банк')} <Icon name="arrowup" size={14} /> {i.envName}</div><b>{fmt(i.a.reduce((s, v) => s + v, 0))} ₴</b></div>{/each}</div>
-      <div class="sm"><div><span>{_t('Переводов будет создано')}</span><b>{items.length}</b></div><div><span>{_t('Всего из Банка')}</span><b>{fmt(allSum)} ₴</b></div><div><span>{_t('Операции с датой')}</span><b>{_t('сегодня')}</b></div></div>
+      <div class="grp">{#each items as i (i.cat)}<div class="tr"><div class="ic"><Icon name={i.icon} size={17} /></div><div class="arr">{#if i.envName}{_t('Банк')} <Icon name="arrowup" size={14} /> {i.envName}{:else}{_t('Остаётся в Банке')}{/if}</div><b>{fmt(i.a.reduce((s, v) => s + v, 0))} ₴</b></div>{/each}</div>
+      <div class="sm"><div><span>{_t('Переводов будет создано')}</span><b>{moved.length}</b></div><div><span>{_t('Уйдёт в конверты')}</span><b>{fmt(sumOf(moved))} ₴</b></div><div><span>{_t('Остаётся в Банке (подтверждено)')}</span><b>{fmt(sumOf(stay))} ₴</b></div><div><span>{_t('Операции с датой')}</span><b>{_t('сегодня')}</b></div></div>
       <p class="hint">{_t('Отменить можно в течение минуты.')}</p>
       {#if err}<p class="er">{err}</p>{/if}
     </div>
@@ -151,8 +154,8 @@
     <div class="vs" class:act={view === 3} style:transform="translateX({view === 3 ? 0 : 100}%)" class:off={view !== 3}>
       <div class="dn3">
         <div class="ckm"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></div>
-        <h3>{_t('Готово')} · {nT(items.length)}</h3>
-        <p>{fmt(allSum)} ₴ {_t('переведено из Банка в конверты')}</p>
+        <h3>{_t('Готово')} · {nT(moved.length)}</h3>
+        <p>{fmt(sumOf(moved))} ₴ {_t('переведено из Банка в конверты')}{#if stay.length} · {fmt(sumOf(stay))} ₴ {_t('остаётся в Банке')}{/if}</p>
         {#if batch}<button class="undo" disabled={busy} onclick={undo}>{_t('Отменить')} ({mm(left)})</button>{/if}
         {#if err}<p class="er">{err}</p>{/if}
       </div>
@@ -161,7 +164,7 @@
   {#snippet footer()}
     <div class="ft">
       {#if view === 1}<button class="sv" disabled={allSum <= 0 || over || !dist} onclick={() => (view = 2)}>{allSum > 0 ? _t('Сформировать {a} ₴', { a: fmt(allSum) }) : _t('Сформировать')}</button>
-      {:else if view === 2}<button class="sv" disabled={busy || !items.length} onclick={make}>{busy ? _t('Создаю…') : _t('Создать {a}', { a: nT(items.length) })}</button>
+      {:else if view === 2}<button class="sv" disabled={busy || !items.length} onclick={make}>{busy ? _t('Создаю…') : moved.length ? _t('Создать {a}', { a: nT(moved.length) }) : _t('Подтвердить')}</button>
       {:else}<button class="sv" onclick={() => { clearInterval(timer); closeDist(); }}>{_t('Готово')}</button>{/if}
     </div>
   {/snippet}
