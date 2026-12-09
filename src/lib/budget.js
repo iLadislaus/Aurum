@@ -118,25 +118,32 @@ export async function formDist(month, label, cash, items) {
   if (!cash) throw new Error(_t('Не найден счёт «Банк» (источник бюджета)'));
   const now = new Date().toISOString();
   // перевод на каждую категорию отдельно и с кармашком: так в общем конверте видно, чьи это деньги
-  const tx = items.map((i) => ({ date: now, action: 'TRANSFER', amount: i.a.reduce((s, v) => s + v, 0), from_account_id: cash, to_account_id: i.env, pocket_id: i.cat, note: `Бюджет ${label}: ${i.name}` }));
-  const ins = await sb.from('transactions').insert(tx).select('id');
-  if (ins.error) throw ins.error;
-  const ids = ins.data.map((r) => r.id);
+  // категории без конверта (env = null) остаются в Банке: перевода нет, сумма только фиксируется как разложенная
+  const moves = items.filter((i) => i.env);
+  const tx = moves.map((i) => ({ date: now, action: 'TRANSFER', amount: i.a.reduce((s, v) => s + v, 0), from_account_id: cash, to_account_id: i.env, pocket_id: i.cat, note: `Бюджет ${label}: ${i.name}` }));
+  let ids = [];
+  if (tx.length) {
+    const ins = await sb.from('transactions').insert(tx).select('id');
+    if (ins.error) throw ins.error;
+    ids = ins.data.map((r) => r.id);
+  }
   const cur = await loadDist(month);
   for (const i of items) {
     const old = cur.rows[i.cat] || [0, 0, 0], v = old.map((x, k) => x + i.a[k]);
     const r = await sb.from('budget_distribution').upsert({ category_id: i.cat, month, advance: v[0], salary: v[1], other: v[2] }, { onConflict: 'category_id,month' });
     if (r.error) throw r.error;
   }
-  const batch = { id: ids[0], ts: now, ids, items: items.map((i) => ({ cat: i.cat, a: i.a })) };
+  const batch = { id: ids[0] ?? now, ts: now, ids, items: items.map((i) => ({ cat: i.cat, a: i.a })) };
   const tot = items.reduce((s, i) => i.a.map((v, k) => (s[k] || 0) + v), []);
   const mr = await sb.from('budget_distribution_month').upsert({ month, advance_total: cur.done[0] + tot[0], salary_total: cur.done[1] + tot[1], formed_at: now, transfer_ids: ids, batches: [...cur.batches, batch] }, { onConflict: 'month' });
   if (mr.error) throw mr.error;
   return batch;
 }
 export async function undoDist(month, batch) {
-  const del = await sb.from('transactions').delete().in('id', batch.ids);
-  if (del.error) throw del.error;
+  if (batch.ids?.length) {
+    const del = await sb.from('transactions').delete().in('id', batch.ids);
+    if (del.error) throw del.error;
+  }
   const cur = await loadDist(month);
   for (const i of batch.items) {
     const old = cur.rows[i.cat] || [0, 0, 0], v = old.map((x, k) => Math.max(0, x - i.a[k]));

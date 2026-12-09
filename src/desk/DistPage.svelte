@@ -43,7 +43,7 @@
   const doneT = $derived([0, 1, 2].map((k) => dist?.done[k] ?? 0));
   const freeT = $derived([0, 1, 2].map((k) => Math.max(0, gotT[k] - doneT[k])));
   const doneOf = (id) => (dist?.rows[id] || [0, 0, 0]).reduce((s, v) => s + v, 0);
-  const R = $derived((d?.cats ?? []).filter((c) => !c.income && envOf(c.env) && (plan[c.id] || 0) > 0).map((c) => ({ c, plan: plan[c.id] || 0, done: doneOf(c.id) })));
+  const R = $derived((d?.cats ?? []).filter((c) => !c.income && (plan[c.id] || 0) > 0).map((c) => ({ c, plan: plan[c.id] || 0, done: doneOf(c.id) })));
   const a = (id, k) => A[id]?.[k] || 0;
   const tot = (id) => (A[id] || [0, 0, 0]).reduce((s, v) => s + v, 0);
   const used = (k) => R.reduce((s, r) => s + a(r.c.id, k), 0);
@@ -70,6 +70,9 @@
 
   const items = $derived(R.map((r) => ({ cat: r.c.id, env: r.c.env, name: r.c.name, a: A[r.c.id] || [0, 0, 0] })).filter((i) => i.a.some((v) => v > 0)));
   const alloc = $derived([...R.map((r, i) => ({ f: tot(r.c.id), c: PAL[i % PAL.length], n: r.c.name })).filter((x) => x.f > 0), ...(rem > 0 ? [{ f: rem, c: 'rgba(232,194,119,.15)', n: _t('свободно') }] : [])]);
+  const moved = $derived(items.filter((i) => envOf(i.env)));
+  const stay = $derived(items.filter((i) => !envOf(i.env)));
+  const sumOf = (l) => l.reduce((s, i) => s + i.a.reduce((x, v) => x + v, 0), 0);
   const nT = (n) => _t('{a} {b}', { a: n, b: plural(n, 'перевод', 'перевода', 'переводов') });
 
   const num = (v) => Number(String(v ?? '').replace(/[^\d]/g, '')) || 0;
@@ -88,8 +91,8 @@
   async function make() {
     busy = true; err = '';
     try {
-      const n = items.length, s = allSum;
-      await formDist(month, label, dist.cash, items.map((i) => ({ ...i })));
+      const n = moved.length, s = allSum;
+      await formDist(month, label, dist.cash, items.map((i) => ({ ...i, env: envOf(i.env) ? i.env : null })));
       A = {}; txt = {}; ask = false; okMsg = _t('Готово: {a} на {b} ₴. Отменить можно в списке раскладок.', { a: nT(n), b: fmt(s) });
       await load(); prefetchAll(true);
     } catch (e) { err = e.message || _t('Не удалось создать переводы'); }
@@ -148,12 +151,12 @@
       <h2>{_t('Сейчас уйдёт')}</h2>
       <div class="al">{#each alloc as x, i (i)}<i title={x.n} style:flex={x.f} style:background={x.c}></i>{/each}</div>
       <div class="big">{fmt(allSum)}<small>₴</small></div>
-      <div class="sb">{items.length ? _t('{a} из Банка в конверты', { a: nT(items.length) }) : _t('впиши суммы в таблице или заполни по плану')}</div>
+      <div class="sb">{items.length ? (moved.length ? _t('{a} из Банка в конверты', { a: nT(moved.length) }) : _t('остаётся в Банке')) + (stay.length && moved.length ? ' · ' + fmt(sumOf(stay)) + ' ₴ ' + _t('остаётся в Банке') : '') : _t('впиши суммы в таблице или заполни по плану')}</div>
       {#if okMsg}<div class="ok">{okMsg}</div>{/if}
       <div class="acts">
         <button class="btn" disabled={!dist || freeT[t] <= 0} onclick={autoFill}><Icon name="chart" size={15} />{_t('Заполнить по плану')}</button>
         {#if ask}
-          <button class="btn gold" disabled={busy} onclick={make}>{busy ? _t('Создаю…') : _t('Создать {a}', { a: nT(items.length) })}</button>
+          <button class="btn gold" disabled={busy} onclick={make}>{busy ? _t('Создаю…') : (moved.length ? _t('Создать {a}', { a: nT(moved.length) }) : _t('Подтвердить'))}</button>
           <button class="btn" disabled={busy} onclick={() => (ask = false)}>{_t('Не сейчас')}</button>
         {:else}
           <button class="btn gold" disabled={allSum <= 0 || over || !dist} onclick={() => (ask = true)}>{_t('Сформировать')}</button>
@@ -173,16 +176,16 @@
           {@const p = Math.min(100, Math.round((m / r.plan) * 100))}
           {@const e = envOf(r.c.env)}
           <div class="dt rw">
-            <div class="nm"><div class="ic"><Icon name={r.c.icon} size={16} /></div><div class="m"><b>{r.c.name}</b><small>✉ {e.name}</small></div></div>
+            <div class="nm"><div class="ic"><Icon name={r.c.icon} size={16} /></div><div class="m"><b>{r.c.name}</b><small>{e ? '✉ ' + e.name : _t('Остаётся в Банке')}</small></div></div>
             <span class="mu">{fmt(r.plan)}</span><span>{fmt(m)}</span><span class={left <= 0 ? 'pos' : 'gd'}>{left <= 0 ? _t('готово ✓') : fmt(left)}</span>
             <span class="pr pc"><span class="bar"><i class:ok={p >= 100} style:width="{p}%"></i></span><small class="mu">{p}%</small></span>
             <span><input class="am" inputmode="numeric" placeholder="0" value={shown(r.c.id)} oninput={(ev) => ed(r.c.id, ev.currentTarget.value)} onfocus={(ev) => ev.currentTarget.select()} onblur={() => blur(r.c.id)} aria-label={_t('Сумма {a}', { a: r.c.name })} /></span>
           </div>
         {/each}
       {/each}
-      {#if !groups.length}<p class="msg">{_t('Нет категорий с конвертом и планом на этот месяц. Задай план и привяжи конверты в «Категориях».')}</p>{/if}
+      {#if !groups.length}<p class="msg">{_t('Нет категорий с планом на этот месяц. Задай план в «Категориях».')}</p>{/if}
     </div>
-    <p class="sb nt">{_t('Накопления в конвертах план не закрывают. Категории без конверта платятся из Банка напрямую и здесь не раскладываются.')}</p>
+    <p class="sb nt">{_t('Накопления в конвертах план не закрывают. Категории без конверта остаются в Банке: сумма для них только подтверждается, перевод не создаётся.')}</p>
   {:else if !err}<p class="msg">{_t('Загружаю…')}</p>{/if}
 </section>
 
