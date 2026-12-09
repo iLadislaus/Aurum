@@ -787,6 +787,7 @@ export default {
   "Остаётся в Банке (подтверждено)": "Stays in Bank (confirmed)",
   "Подтвердить": "Confirm",
   "Нет категорий с планом на этот месяц. Задай план в «Категориях».": "No categories with a plan this month. Set a plan in Categories.",
+  "Из накоплений": "From savings",
   "Создать {a}": "Create {a}",
   "Создать категорию": "Create category",
   "Создать счёт": "Create account",

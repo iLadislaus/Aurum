@@ -77,6 +77,40 @@ export async function loadHome() {
       expense: Math.max(0, Math.round((Number(s.expense) - (returned.get(d.toISOString().slice(0, 7)) ?? 0)) * 100) / 100)
     };
   });
+  // «из накоплений»: что вынули из конвертов за месяц сверх положенного в них в том же месяце (не больше остатка конверта
+  // на 1-е число и не больше расходов месяца). Путь денег (конверт → кошелёк → карта) не важен — считаем по конверту.
+  // Такие траты покрыты прошлыми месяцами, поэтому «Накоплено» месяца их не уменьшает.
+  const envIds = new Set(accs.data.filter((a) => a.block === 'env' && !a.is_foreign).map((a) => a.id));
+  const envBal = new Map(bal.data.filter((a) => envIds.has(a.id)).map((a) => [a.id, Number(a.balance)]));
+  const flow = (t, id) => {
+    const v = Number(t.amount);
+    if (t.action === 'TRANSFER') {
+      if (envIds.has(t.from_account_id) && envIds.has(t.to_account_id)) return 0; // между конвертами — не трата и не пополнение
+      return t.to_account_id === id ? Number(t.to_amount ?? v) : t.from_account_id === id ? -v : 0;
+    }
+    if (t.account_id !== id) return 0;
+    return t.action === 'EXPENSE' ? -v : v; // доход и возврат на конверт — пополнение
+  };
+  const mk = mons.map((d) => d.toISOString().slice(0, 7));
+  const after = new Map(mk.map((k) => [k, new Map()])), inM = new Map(mk.map((k) => [k, new Map()]));
+  for (const t of list) {
+    const k = dayKey(t.date).slice(0, 7);
+    for (const id of envIds) {
+      const f = flow(t, id);
+      if (!f) continue;
+      for (const m0 of mk) if (k >= m0) after.get(m0).set(id, (after.get(m0).get(id) ?? 0) + f); // изменение с 1-го числа месяца до сегодня
+      if (inM.has(k)) { const r = inM.get(k).get(id) ?? [0, 0]; f > 0 ? (r[0] += f) : (r[1] -= f); inM.get(k).set(id, r); }
+    }
+  }
+  months.forEach((mo, i) => {
+    let s = 0;
+    for (const id of envIds) {
+      const [pin, pout] = inM.get(mk[i]).get(id) ?? [0, 0];
+      const start = (envBal.get(id) ?? 0) - (after.get(mk[i]).get(id) ?? 0);
+      s += Math.min(Math.max(0, start), Math.max(0, pout - pin));
+    }
+    mo.fromSav = Math.round(Math.min(s, mo.expense) * 100) / 100;
+  });
   const cur = sums[sums.length - 1].data;
   const delta = Number(cur.income) - (Number(cur.expense) - Number(cur.returns));
   const start = total - delta;

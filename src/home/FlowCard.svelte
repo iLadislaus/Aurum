@@ -10,7 +10,8 @@
   const TOP = 26, PAD = $derived(wide ? 36 : 24), PLOT = $derived(H - 72);
   let sel = $state(months.length - 1);
   let cur = $derived(months[sel]);
-  let nets = $derived(months.map((m) => m.income - m.expense));
+  // траты из накоплений прошлых месяцев (сверх положенного в конверты в этом месяце) накопление месяца не уменьшают
+  let nets = $derived(months.map((m) => m.income - m.expense + (m.fromSav || 0)));
   let net = $derived(nets[sel]);
 
   let go = $state(false);
@@ -40,7 +41,7 @@
     if (net === Math.max(...nets) && months.length > 1) return _t('лучший результат за {a} мес.', { a: months.length });
     const p = months[sel - 1];
     if (!p) return _t('накоплено за месяц');
-    const dd = net - (p.income - p.expense);
+    const dd = net - nets[sel - 1];
     return _t('{a}{b} к {c}', { a: dd >= 0 ? '+' : '−', b: Math.abs(dd).toLocaleString('ru-RU'), c: p.label.toLowerCase() });
   });
 </script>
@@ -84,6 +85,7 @@
   <div class="tri" class:in={go}>
     <div><div class="a">{_t('Доходы')}</div><div class="b pos">{signed(cur.income, 0)}&nbsp;₴</div></div>
     <div><div class="a">{_t('Расходы')}</div><div class="b neg">{money(cur.expense)}</div></div>
+    {#if cur.fromSav > 0}<div><div class="a">{_t('Из накоплений')}</div><div class="b sv">−{money(cur.fromSav)}</div></div>{/if}
     <div><div class="a">{_t('Накоплено')}</div><div class="b">{money(net)}</div></div>
   </div>
 </div>
@@ -119,7 +121,7 @@
   .a { font-size: 12px; color: #9A917B; }
   .b { font-size: 14px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; transform: translateY(8px); transition: opacity .7s, transform .7s; }
   .tri.in .b { opacity: 1; transform: none; }
-  .pos { color: #7ED08A; } .neg { color: #FF8A7E; }
+  .pos { color: #7ED08A; } .neg { color: #FF8A7E; } .sv { color: #C9C2B2; }
   .wide { height: 100%; display: flex; flex-direction: column; }
   .wide .top { padding: 18px 20px 0; }
   .wide .cv { position: relative; flex: 1; min-height: 190px; }
