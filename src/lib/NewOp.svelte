@@ -27,6 +27,14 @@
   const acctData = () => accLive ?? peek('accounts');
   const catData = () => catLive ?? peek('cats');
   let busy = $state(false), ok = $state(false), err = $state(''), menu = $state(null), fsEdit = $state(null);
+  // «Выбери категорию»: категории по очереди подсвечиваются волной, чтобы было видно, где выбирать
+  let wave = $state(false), rbEl = $state(null), waveT;
+  function nudgeCats() {
+    clearTimeout(waveT); wave = false;
+    if (rbEl) { rbEl.scrollTo({ left: 0, behavior: 'smooth' }); rbEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    navigator.vibrate?.([12, 40, 12]);
+    requestAnimationFrame(() => requestAnimationFrame(() => { wave = true; waveT = setTimeout(() => (wave = false), 1900); }));
+  }
 
   const accs = $derived.by(() => {
     const d = acctData();
@@ -116,7 +124,7 @@
     untrack(() => init(src));
   });
   function init(no) {
-    busy = false; ok = false; err = ''; split = false; parts = []; remember = true; menu = null; fsEdit = null;
+    busy = false; ok = false; err = ''; wave = false; split = false; parts = []; remember = true; menu = null; fsEdit = null;
     debtId = null; newName = ''; newCur = null; payCur = null; fxCur = null; rateIn = null; pendDebt = null; pocketId = null;
     refresh('accounts', loadAccounts).then((d) => (accLive = d)).catch(() => {});
     refresh('cats', loadCategories).then((d) => (catLive = d)).catch(() => {});
@@ -223,7 +231,7 @@
 
   async function save() {
     if (busy || ok) return;
-    if (problem) { err = problem; return; }
+    if (problem) { err = problem; if (problem === _t('Выбери категорию.')) nudgeCats(); return; }
     busy = true; err = '';
     try {
       let f;
@@ -266,7 +274,7 @@
     {#if menu}<button class="mb" aria-label={_t('Закрыть список')} onclick={() => (menu = null)}></button>{/if}
     <div class="seg" style:--n={TYPES.findIndex((t) => t[0] === type)}>
       <i class="pl"></i>
-      {#each TYPES as t (t[0])}<button class:on={type === t[0]} onclick={() => setType(t[0])}>{t[1]}</button>{/each}
+      {#each TYPES as t (t[0])}<button class:on={type === t[0]} onclick={() => { setType(t[0]); wave = false; }}>{t[1]}</button>{/each}
     </div>
 
     <CardFace {theme} {kind}>
@@ -274,7 +282,7 @@
         <div class="big"><input inputmode="decimal" placeholder="0" style:width="{Math.max(1, (amt || '0').length)}ch" bind:value={amt} oninput={() => { err = ''; recalc(); }} /><u>{SYM[cur] ?? cur}</u></div>
       {/snippet}
       {#snippet chip()}
-        {#if !isTr}<div class="ct"><OpAvatar icon={heroIcon} size={34} /><span>{catName}</span></div>{/if}
+        {#if !isTr}<div class="ct" class:wv={wave}><OpAvatar icon={heroIcon} size={34} /><span>{catName}</span></div>{/if}
       {/snippet}
       {#snippet acct()}
         {#if type === 'TRANSFER'}
@@ -297,9 +305,9 @@
     </CardFace>
 
     {#if !isTr && !split}
-      <div class="lb">{_t('Категория')}</div>
-      <div class="rb">
-        {#each cats as c (c.id)}<button class="cc" class:on={catId === c.id} onclick={() => { catId = c.id; err = ''; }}><span><Icon name={c.icon} size={19} /></span>{c.name}</button>{/each}
+      <div class="lb" class:wv={wave}>{_t('Категория')}</div>
+      <div class="rb" class:wv={wave} bind:this={rbEl}>
+        {#each cats as c, i (c.id)}<button class="cc" class:on={catId === c.id} style:--i={Math.min(i, 9)} onclick={() => { catId = c.id; err = ''; wave = false; }}><span><Icon name={c.icon} size={19} /></span>{c.name}</button>{/each}
       </div>
     {/if}
 
@@ -476,5 +484,20 @@
   .go:disabled:not(.ok) { opacity: .6; }
   .rg { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; border: 2px solid #E3B95E; pointer-events: none; animation: ring .7s ease-out .6s both; }
   @keyframes ring { from { transform: scale(1); opacity: .8; } to { transform: scale(2.1); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .mn, .bd.in .seg, .bd.in :global(.cf), .bd.in .lb, .bd.in .rb, .bd.in .rows, .go::before { animation: none; } .seg .pl, .go, .go::before, .go::after, .go .t, .go svg, .rg { transition: none; animation: none; } }
+  /* волна по категориям: каждая по очереди «выбирается» — растёт, золотеет и возвращается */
+  .rb.wv .cc { animation: ccw .9s cubic-bezier(.3, 1.4, .5, 1) calc(var(--i) * 85ms) both; }
+  .rb.wv .cc span { animation: ccs .9s cubic-bezier(.3, 1.4, .5, 1) calc(var(--i) * 85ms) both; }
+  @keyframes ccw { 0%, 100% { color: var(--muted); } 30%, 55% { color: var(--text); } }
+  @keyframes ccs {
+    0% { transform: scale(1); }
+    30% { transform: scale(1.22) translateY(-3px); background-color: #DDB15C; color: #fff; box-shadow: 0 6px 16px -4px rgba(226, 172, 62, .75), 0 0 0 4px rgba(232, 194, 119, .22); }
+    55% { transform: scale(1.1); background-color: #D4A54C; color: #fff; box-shadow: 0 4px 12px -4px rgba(226, 172, 62, .6), 0 0 0 7px rgba(232, 194, 119, 0); }
+    78% { transform: scale(.94); }
+    100% { transform: scale(1); }
+  }
+  .lb.wv { animation: lbw 1.2s ease both; }
+  @keyframes lbw { 0%, 100% { color: var(--muted); transform: none; } 12% { transform: translateX(-4px); } 24% { transform: translateX(4px); } 36% { transform: translateX(-2px); } 20%, 70% { color: #E0B25A; } 48% { transform: none; } }
+  .bd :global(.ct.wv) { animation: ctw 1.4s ease-in-out both; }
+  @keyframes ctw { 0%, 100% { opacity: 1; } 25%, 65% { opacity: .55; } 45% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .mn, .bd.in .seg, .bd.in :global(.cf), .bd.in .lb, .bd.in .rb, .bd.in .rows, .go::before, .rb.wv .cc, .rb.wv .cc span, .lb.wv, .bd :global(.ct.wv) { animation: none; } .seg .pl, .go, .go::before, .go::after, .go .t, .go svg, .rg { transition: none; animation: none; } }
 </style>
