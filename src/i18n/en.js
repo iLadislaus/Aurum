@@ -1,9 +1,10 @@
 // Перевод интерфейса: русская фраза → English. Чего здесь нет, остаётся по-русски.
 export default {
+  "Долг по этой операции уже списан": "The debt for this operation is already written off",
+  "Списано с долга": "Written off the debt",
   "Списать с долга": "Write off the debt",
   "Отменить списание долга": "Undo debt write-off",
   "Это не доход": "This is not an income",
-  "Это не возврат долга": "This is not a debt repayment",
   "Кто вернул долг": "Who paid back",
   "Что в каком конверте": "What's in each envelope",
   "Категории расходов и конверт, из которого они оплачиваются": "Expense categories and the envelope that pays for them",

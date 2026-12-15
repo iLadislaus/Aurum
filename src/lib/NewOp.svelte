@@ -3,7 +3,7 @@
   import { untrack } from 'svelte';
   import { no, closeNewOp } from './newop.svelte.js';
   import { peek, refresh, put } from './cache.svelte.js';
-  import { loadAccounts, loadCategories, createAccount, saveOp, saveSplits, clearSplits, loadSplits, rememberRule, isBackCat } from './data.js';
+  import { loadAccounts, loadCategories, createAccount, saveOp, saveSplits, clearSplits, loadSplits, rememberRule, isBackCat, writeOffCredit } from './data.js';
   import CreditReturn from './CreditReturn.svelte';
   import { prefetchAll } from './prefetch.js';
   import { fmt } from './format.js';
@@ -252,13 +252,11 @@
         const tk = mode === 'taken';
         f = { action: 'TRANSFER', amount: total, note: note.trim(), date: new Date(when).toISOString(), category_id: catId, currency: cur,
           account_id: null, from_account_id: tk ? did : accId, to_account_id: tk ? accId : did, to_amount: fx ? num(amt2) : null, rate: fx ? +(num(amt2) / total).toFixed(6) : null };
-      } else if (mode === 'back') {
-        const cr = credits.find((c) => c.id === backWho), x = cr.currency !== 'UAH';
-        f = { action: 'TRANSFER', amount: x ? num(backVal) : total, note: note.trim(), date: new Date(when).toISOString(), category_id: catId, currency: cr.currency,
-          account_id: null, from_account_id: cr.id, to_account_id: accId, to_amount: x ? total : null, rate: x ? +(total / num(backVal)).toFixed(6) : null };
       } else f = { pocket_id: isTr ? pocketId : null, action: type, amount: total, note: note.trim(), date: new Date(when).toISOString(), category_id: split ? [...eff].sort((a, b) => b.v - a.v)[0].id : catId, currency: cur,
         account_id: accId, from_account_id: fromId, to_account_id: toId, to_amount: fx ? num(amt2) : null, rate: fx ? +(num(amt2) / total).toFixed(6) : null };
       const id = await saveOp(no.edit?.id, f);
+      // доход сохранён как обычно, долг должника уменьшаем отдельной записью
+      if (mode === 'back') { const cr = credits.find((c) => c.id === backWho); await writeOffCredit(id, cr, cr.currency === 'UAH' ? total : num(backVal)); }
       if (split) await saveSplits(id, total, eff.map((p) => ({ category_id: p.id, amount: +p.v.toFixed(2) })));
       else if (no.edit?.splits) await clearSplits(id);
       if (!split && remember && catId && note.trim() && type !== 'TRANSFER' && mode === 'op') await rememberRule(type, note.trim(), catId);

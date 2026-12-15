@@ -459,9 +459,11 @@ export async function setTransferEnd(o, side, accId) {
 
 export async function deleteOp(id) {
   // страховка: операции банка удалять нельзя никогда
-  const chk = await sb.from('transactions').select('mono_op_id').eq('id', id).limit(1);
+  const chk = await sb.from('transactions').select('mono_op_id,action,date').eq('id', id).limit(1);
   if (chk.error) throw chk.error;
   if (chk.data[0]?.mono_op_id) throw new Error(_t('Банковские операции удалять нельзя'));
+  // удаляем доход «возврат долга» — долг должника возвращается
+  if (chk.data[0]?.action === 'INCOME') await undoWriteOff(id);
   const r = await sb.from('transactions').delete().eq('id', id);
   if (r.error) throw r.error;
 }
@@ -716,48 +718,55 @@ export async function importOps(list) {
   return done;
 }
 
-// ---- Возврат долга мне: доход превращается в перевод со счёта должника на карту
+// ---- Возврат долга мне: доход остаётся доходом (деньги на балансе), а долг должника уменьшается
+// отдельной записью на его счёте — «Корректировка баланса» (в отчёты не попадает), с той же датой, что и доход
+const CORR_CAT = 25;
+const BACK_NOTE = 'Возврат долга';
 // доходная категория «Возврат долга» (не долговая: не «Заём» и не расходная «Возврат долга»)
 export const isBackCat = (c) => c?.type === 'INCOME' && !c.debt && /возврат долга|повернення боргу|debt (repayment|return)/i.test(`${c.name} ${c.raw}`);
 
-export async function loadCredits() {
-  const [a, b] = await Promise.all([
-    sb.from('accounts').select('id,name,currency').eq('is_debt', true).order('name'),
-    sb.from('account_balances').select('id,balance')
-  ]);
+async function debtors() {
+  const a = await sb.from('accounts').select('id,name,currency').eq('is_debt', true).order('name');
   if (a.error) throw a.error;
-  if (b.error) throw b.error;
-  const bm = new Map(b.data.map((x) => [x.id, Number(x.balance)]));
-  return { list: a.data.map((x) => ({ id: x.id, name: clean(x.name), currency: x.currency, amount: bm.get(x.id) ?? 0 })).filter((x) => x.amount > 0) };
+  return a.data.map((x) => ({ id: x.id, name: clean(x.name), currency: x.currency }));
 }
 
-// Та же запись (в т.ч. банковская), без второго поступления: amount — в валюте долга, to_amount — гривны на карте
-export async function creditReturn(o, credit, value) {
-  const chk = await sb.from('transactions').select('action,amount,account_id').eq('id', o.id).limit(1);
-  if (chk.error) throw chk.error;
-  const t = chk.data[0];
-  if (t?.action !== 'INCOME' || t.account_id == null) throw new Error(_t('Это не доход'));
+export async function loadCredits() {
+  const [list, b] = await Promise.all([debtors(), sb.from('account_balances').select('id,balance')]);
+  if (b.error) throw b.error;
+  const bm = new Map(b.data.map((x) => [x.id, Number(x.balance)]));
+  return { list: list.map((x) => ({ ...x, amount: bm.get(x.id) ?? 0 })).filter((x) => x.amount > 0) };
+}
+
+// списание по этому доходу, если оно уже есть
+export async function findWriteOff(id) {
+  const t = await sb.from('transactions').select('action,date').eq('id', id).limit(1);
+  if (t.error) throw t.error;
+  if (t.data[0]?.action !== 'INCOME') return null;
+  const list = await debtors();
+  if (!list.length) return null;
+  const r = await sb.from('transactions').select('id,amount,account_id').eq('action', 'EXPENSE').eq('category_id', CORR_CAT)
+    .eq('note', BACK_NOTE).eq('date', t.data[0].date).in('account_id', list.map((x) => x.id)).limit(1);
+  if (r.error) throw r.error;
+  const w = r.data[0], who = w && list.find((x) => x.id === w.account_id);
+  return who ? { id: w.id, amount: Number(w.amount), name: who.name, currency: who.currency } : null;
+}
+
+// value — в валюте долга; сам доход (в т.ч. банковский) не меняется
+export async function writeOffCredit(id, credit, value) {
+  const t = await sb.from('transactions').select('action,date').eq('id', id).limit(1);
+  if (t.error) throw t.error;
+  if (t.data[0]?.action !== 'INCOME') throw new Error(_t('Это не доход'));
+  if (await findWriteOff(id)) throw new Error(_t('Долг по этой операции уже списан'));
   if (!(value > 0) || value > credit.amount + 0.005) throw new Error(_t('Возврат больше суммы долга.'));
-  const uah = Number(t.amount), fx = credit.currency !== 'UAH';
-  if (!fx && Math.abs(value - uah) > 0.005) value = uah;
-  const r = await sb.from('transactions').update({
-    action: 'TRANSFER', account_id: null, from_account_id: credit.id, to_account_id: t.account_id,
-    amount: value, currency: credit.currency, to_amount: fx ? uah : null, rate: fx ? +(uah / value).toFixed(6) : null
-  }).eq('id', o.id);
+  const r = await sb.from('transactions').insert({ date: t.data[0].date, action: 'EXPENSE', amount: value, currency: credit.currency,
+    category_id: CORR_CAT, account_id: credit.id, note: BACK_NOTE });
   if (r.error) throw r.error;
 }
 
-export async function undoCreditReturn(o) {
-  const chk = await sb.from('transactions').select('action,amount,to_amount,from_account_id,to_account_id').eq('id', o.id).limit(1);
-  if (chk.error) throw chk.error;
-  const t = chk.data[0];
-  if (t?.action !== 'TRANSFER') throw new Error(_t('Это не возврат долга'));
-  const a = await sb.from('accounts').select('is_debt').eq('id', t.from_account_id).limit(1);
-  if (a.error) throw a.error;
-  if (!a.data[0]?.is_debt) throw new Error(_t('Это не возврат долга'));
-  const r = await sb.from('transactions').update({
-    action: 'INCOME', account_id: t.to_account_id, from_account_id: null, to_account_id: null,
-    amount: t.to_amount ?? t.amount, currency: 'UAH', to_amount: null, rate: null
-  }).eq('id', o.id);
+export async function undoWriteOff(id) {
+  const w = await findWriteOff(id);
+  if (!w) return;
+  const r = await sb.from('transactions').delete().eq('id', w.id);
   if (r.error) throw r.error;
 }
