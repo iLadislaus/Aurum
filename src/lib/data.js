@@ -715,3 +715,49 @@ export async function importOps(list) {
   }
   return done;
 }
+
+// ---- Возврат долга мне: доход превращается в перевод со счёта должника на карту
+// доходная категория «Возврат долга» (не долговая: не «Заём» и не расходная «Возврат долга»)
+export const isBackCat = (c) => c?.type === 'INCOME' && !c.debt && /возврат долга|повернення боргу|debt (repayment|return)/i.test(`${c.name} ${c.raw}`);
+
+export async function loadCredits() {
+  const [a, b] = await Promise.all([
+    sb.from('accounts').select('id,name,currency').eq('is_debt', true).order('name'),
+    sb.from('account_balances').select('id,balance')
+  ]);
+  if (a.error) throw a.error;
+  if (b.error) throw b.error;
+  const bm = new Map(b.data.map((x) => [x.id, Number(x.balance)]));
+  return { list: a.data.map((x) => ({ id: x.id, name: clean(x.name), currency: x.currency, amount: bm.get(x.id) ?? 0 })).filter((x) => x.amount > 0) };
+}
+
+// Та же запись (в т.ч. банковская), без второго поступления: amount — в валюте долга, to_amount — гривны на карте
+export async function creditReturn(o, credit, value) {
+  const chk = await sb.from('transactions').select('action,amount,account_id').eq('id', o.id).limit(1);
+  if (chk.error) throw chk.error;
+  const t = chk.data[0];
+  if (t?.action !== 'INCOME' || t.account_id == null) throw new Error(_t('Это не доход'));
+  if (!(value > 0) || value > credit.amount + 0.005) throw new Error(_t('Возврат больше суммы долга.'));
+  const uah = Number(t.amount), fx = credit.currency !== 'UAH';
+  if (!fx && Math.abs(value - uah) > 0.005) value = uah;
+  const r = await sb.from('transactions').update({
+    action: 'TRANSFER', account_id: null, from_account_id: credit.id, to_account_id: t.account_id,
+    amount: value, currency: credit.currency, to_amount: fx ? uah : null, rate: fx ? +(uah / value).toFixed(6) : null
+  }).eq('id', o.id);
+  if (r.error) throw r.error;
+}
+
+export async function undoCreditReturn(o) {
+  const chk = await sb.from('transactions').select('action,amount,to_amount,from_account_id,to_account_id').eq('id', o.id).limit(1);
+  if (chk.error) throw chk.error;
+  const t = chk.data[0];
+  if (t?.action !== 'TRANSFER') throw new Error(_t('Это не возврат долга'));
+  const a = await sb.from('accounts').select('is_debt').eq('id', t.from_account_id).limit(1);
+  if (a.error) throw a.error;
+  if (!a.data[0]?.is_debt) throw new Error(_t('Это не возврат долга'));
+  const r = await sb.from('transactions').update({
+    action: 'INCOME', account_id: t.to_account_id, from_account_id: null, to_account_id: null,
+    amount: t.to_amount ?? t.amount, currency: 'UAH', to_amount: null, rate: null
+  }).eq('id', o.id);
+  if (r.error) throw r.error;
+}

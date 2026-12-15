@@ -3,7 +3,8 @@
   import { untrack } from 'svelte';
   import { no, closeNewOp } from './newop.svelte.js';
   import { peek, refresh, put } from './cache.svelte.js';
-  import { loadAccounts, loadCategories, createAccount, saveOp, saveSplits, clearSplits, loadSplits, rememberRule } from './data.js';
+  import { loadAccounts, loadCategories, createAccount, saveOp, saveSplits, clearSplits, loadSplits, rememberRule, isBackCat } from './data.js';
+  import CreditReturn from './CreditReturn.svelte';
   import { prefetchAll } from './prefetch.js';
   import { fmt } from './format.js';
   import Sheet from './Sheet.svelte';
@@ -72,8 +73,12 @@
     if (isTr || split || (no.edit && no.edit.action !== 'TRANSFER')) return 'op';
     const c = cats.find((x) => x.id === catId);
     if (c?.debt) return type === 'INCOME' ? 'taken' : type === 'EXPENSE' ? 'repay' : 'op';
+    // «Возврат долга» от должника: перевод из его счёта на выбранный
+    if (type === 'INCOME' && isBackCat(c) && credits.length && (acc(accId)?.currency ?? 'UAH') === 'UAH') return 'back';
     return (c?.raw ?? c?.name) === 'FX income' && type === 'INCOME' ? 'fxin' : 'op';
   });
+  const credits = $derived((acctData()?.credits ?? []).map((c) => ({ id: c.id, name: c.name, currency: c.currency, amount: c.amount })));
+  let backWho = $state(null), backVal = $state('');
   const debtC = $derived(debtId === 'new' ? newCur : debt?.currency ?? null);
   const payC = $derived(payCur ?? debt?.currency ?? 'UAH');
   const fxC = $derived(fxCur ?? 'USD');
@@ -125,7 +130,7 @@
   });
   function init(no) {
     busy = false; ok = false; err = ''; wave = false; split = false; parts = []; remember = true; menu = null; fsEdit = null;
-    debtId = null; newName = ''; newCur = null; payCur = null; fxCur = null; rateIn = null; pendDebt = null; pocketId = null;
+    backWho = null; backVal = ''; debtId = null; newName = ''; newCur = null; payCur = null; fxCur = null; rateIn = null; pendDebt = null; pocketId = null;
     refresh('accounts', loadAccounts).then((d) => (accLive = d)).catch(() => {});
     refresh('cats', loadCategories).then((d) => (catLive = d)).catch(() => {});
     const e = no.edit;
@@ -219,6 +224,12 @@
       if (covered > debt.amount + 0.005) return _t('Платёж больше долга.');
       return '';
     }
+    if (mode === 'back') {
+      const cr = credits.find((c) => c.id === backWho);
+      if (!cr || !(num(backVal) > 0)) return _t('Укажи, сколько покроет.');
+      if (num(backVal) > cr.amount + 0.005) return _t('Возврат больше суммы долга.');
+      return accId ? '' : _t('Выбери счёт.');
+    }
     if (mode === 'fxin' && !accId) return _t('Нет валютного счёта в этой валюте.');
     if (!accId) return _t('Выбери счёт.');
     if (split) {
@@ -241,6 +252,10 @@
         const tk = mode === 'taken';
         f = { action: 'TRANSFER', amount: total, note: note.trim(), date: new Date(when).toISOString(), category_id: catId, currency: cur,
           account_id: null, from_account_id: tk ? did : accId, to_account_id: tk ? accId : did, to_amount: fx ? num(amt2) : null, rate: fx ? +(num(amt2) / total).toFixed(6) : null };
+      } else if (mode === 'back') {
+        const cr = credits.find((c) => c.id === backWho), x = cr.currency !== 'UAH';
+        f = { action: 'TRANSFER', amount: x ? num(backVal) : total, note: note.trim(), date: new Date(when).toISOString(), category_id: catId, currency: cr.currency,
+          account_id: null, from_account_id: cr.id, to_account_id: accId, to_amount: x ? total : null, rate: x ? +(total / num(backVal)).toFixed(6) : null };
       } else f = { pocket_id: isTr ? pocketId : null, action: type, amount: total, note: note.trim(), date: new Date(when).toISOString(), category_id: split ? [...eff].sort((a, b) => b.v - a.v)[0].id : catId, currency: cur,
         account_id: accId, from_account_id: fromId, to_account_id: toId, to_amount: fx ? num(amt2) : null, rate: fx ? +(num(amt2) / total).toFixed(6) : null };
       const id = await saveOp(no.edit?.id, f);
@@ -326,6 +341,9 @@
         <div class="lb">{_t('В какой валюте платите')}</div>
         <div class="ch">{#each CUR as c (c)}<button class="pp" class:on={payC === c} onclick={() => { payCur = c; rateIn = null; err = ''; }}>{SYM[c]} {c}</button>{/each}</div>
       {/if}
+    {:else if mode === 'back'}
+      <div class="lb">{_t('Кто вернул долг')}</div>
+      <CreditReturn {credits} uah={total} bind:who={backWho} bind:value={backVal} />
     {:else if mode === 'fxin'}
       <div class="lb">{_t('Валюта')}</div>
       <div class="ch">{#each ['USD', 'EUR'] as c (c)}<button class="pp" class:on={fxC === c} onclick={() => { fxCur = c; err = ''; }}>{SYM[c]} {c}</button>{/each}</div>

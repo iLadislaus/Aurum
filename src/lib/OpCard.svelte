@@ -4,7 +4,7 @@
   import { untrack } from 'svelte';
   import { oc, closeOp } from './opcard.svelte.js';
   import { peek, refresh, put } from './cache.svelte.js';
-  import { loadCategories, setOpCategory, setOpType, loadSplits, saveSplits, clearSplits, rememberRule, countUncat, applyUncat, deleteOp, repeatOp, findBankPair, mergeBankPair, setTransferEnd, loadAccList, loadReturnPick, setReturnShop, opsLoader } from './data.js';
+  import { loadCategories, setOpCategory, setOpType, loadSplits, saveSplits, clearSplits, rememberRule, countUncat, applyUncat, deleteOp, repeatOp, findBankPair, mergeBankPair, setTransferEnd, loadAccList, loadReturnPick, setReturnShop, opsLoader, loadCredits, creditReturn, undoCreditReturn, isBackCat } from './data.js';
   import { prefetchAll } from './prefetch.js';
   import { openNewOp } from './newop.svelte.js';
   import { fmt } from './format.js';
@@ -12,6 +12,7 @@
   import Icon from './Icon.svelte';
   import OpAvatar from './OpAvatar.svelte';
   import Sheet from './Sheet.svelte';
+  import CreditReturn from './CreditReturn.svelte';
   import SwipeRow from './SwipeRow.svelte';
   import CardFace from './CardFace.svelte';
   import { logoFor } from './brands.svelte.js';
@@ -36,6 +37,21 @@
     } catch (e) { err = e.message || _t('Не удалось сменить счёт'); }
     busy = false;
   }
+  // доход «Возврат долга»: списываем с того, кто должен мне
+  let credits = $state([]), who = $state(null), back = $state('');
+  const isBack = $derived(isBackCat(cats.find((c) => c.id === o?.category_id)));
+  const canBack = $derived(o?.action === 'INCOME' && isBack && !o.splits && o.cur === 'UAH' && credits.length > 0);
+  async function after(fn) {
+    busy = true; err = '';
+    const key = oc.key;
+    try {
+      await fn();
+      if (/^ops\.(m|y|r|all)\b/.test(key ?? '')) await refresh(key, opsLoader(key), true).catch(() => {});
+      prefetchAll(true); closeOp();
+    } catch (e) { err = e.message || _t('Не удалось сохранить'); }
+    busy = false;
+  }
+  const doBack = () => after(() => creditReturn(o, credits.find((c) => c.id === who), parse(back)));
   // возврат без найденной покупки: магазин можно указать вручную
   let ret = $state(null), shopOpen = $state(false), shopQ = $state('');
   const shops = $derived((ret?.shops ?? []).filter((x) => x.name.toLowerCase().includes(shopQ.trim().toLowerCase())).slice(0, 30));
@@ -75,6 +91,8 @@
     refresh('cats', loadCategories).catch(() => {});
     const cur = untrack(() => o);
     untrack(() => {
+      credits = []; who = null; back = '';
+      loadCredits().then((r) => { if (oc.open) credits = r.list; }).catch(() => {});
       pair = null; mergeOpen = false; ret = null; shopOpen = false; shopQ = '';
       if (cur?.action === 'RETURN') loadRet(cur.id).catch(() => {});
       if (cur?.mono && cur.action === 'TRANSFER') loadAccList().then((r) => { if (oc.open && oc.op?.id === cur.id) accAll = r.list; }).catch(() => {});
@@ -263,6 +281,14 @@
           </div>
         {/if}
       </div>
+
+      {#if canBack}
+        {#key o.id}<CreditReturn {credits} uah={Math.abs(o.amount)} bind:who bind:value={back} />{/key}
+        <button class="ap" disabled={busy || !(parse(back) > 0)} onclick={doBack}>{_t('Списать с долга')}</button>
+      {/if}
+      {#if tr && isBack}
+        <button class="ap" disabled={busy} onclick={() => after(() => undoCreditReturn(o))}>{_t('Отменить списание долга')}</button>
+      {/if}
 
       {#if o.action === 'RETURN' && ret && (ret.shop || !ret.buy)}
         <div class="rsw">
