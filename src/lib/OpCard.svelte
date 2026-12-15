@@ -40,14 +40,18 @@
   // доход «Возврат долга»: списываем с того, кто должен мне
   let credits = $state([]), who = $state(null), back = $state(''), written = $state(undefined);
   const isBack = $derived(isBackCat(cats.find((c) => c.id === o?.category_id)));
+  const SIGN = { UAH: '₴', USD: '$', EUR: '€' };
   const canBack = $derived(o?.action === 'INCOME' && isBack && !o.splits && o.cur === 'UAH' && written === null && credits.length > 0);
   async function after(fn) {
     busy = true; err = '';
     const key = oc.key;
     try {
       await fn();
+      written = await findWriteOff(o.id);
+      credits = (await loadCredits()).list;
+      back = '';
       if (/^ops\.(m|y|r|all)\b/.test(key ?? '')) await refresh(key, opsLoader(key), true).catch(() => {});
-      prefetchAll(true); closeOp();
+      prefetchAll(true);
     } catch (e) { err = e.message || _t('Не удалось сохранить'); }
     busy = false;
   }
@@ -242,7 +246,15 @@
           {/if}
           {#if o.rate}<div class="lr"><span>{_t('Курс')}</span><b>{fmt(Number(o.rate), 2)}</b></div>{/if}
           {#if o.note.trim() && o.note.trim() !== o.name}<div class="lr"><span>{_t('Заметка')}</span><b>{o.note}</b></div>{/if}
+          {#if written && o.action === 'INCOME'}
+            <div class="lr dbt"><span>{_t('Долг')} {written.name}</span><b>{fmt(written.left + written.amount, (written.left + written.amount) % 1 ? 2 : 0)} → <em>{fmt(written.left, written.left % 1 ? 2 : 0)} {SIGN[written.currency] ?? written.currency}</em></b>
+              <button class="undo" disabled={busy} aria-label={_t('Отменить списание долга')} onclick={() => after(() => undoWriteOff(o.id))}><Icon name="back" size={15} /></button></div>
+          {/if}
         </div>
+
+        {#if canBack}
+          {#key o.id}<CreditReturn {credits} {busy} uah={Math.abs(o.amount)} bind:who bind:value={back} onsubmit={doBack} />{/key}
+        {/if}
 
         {#if endPick}
           <div class="pk">
@@ -282,15 +294,6 @@
           </div>
         {/if}
       </div>
-
-      {#if canBack}
-        {#key o.id}<CreditReturn {credits} uah={Math.abs(o.amount)} bind:who bind:value={back} />{/key}
-        <button class="ap" disabled={busy || !(parse(back) > 0)} onclick={doBack}>{_t('Списать с долга')}</button>
-      {/if}
-      {#if written && o.action === 'INCOME'}
-        <p class="rn">{_t('Списано с долга')}: {written.name} −{fmt(written.amount, 2)} {written.currency}</p>
-        <button class="ap" disabled={busy} onclick={() => after(() => undoWriteOff(o.id))}>{_t('Отменить списание долга')}</button>
-      {/if}
 
       {#if o.action === 'RETURN' && ret && (ret.shop || !ret.buy)}
         <div class="rsw">
@@ -390,6 +393,9 @@
   @keyframes pop { from { opacity: 0; transform: scale(.4); } } @keyframes pulse { 50% { box-shadow: 0 8px 26px rgba(235, 199, 122, .75); } }
   .cf :global(.cn.lg), .cn.lg { font-size: 13px; }
   .mct { margin: 14px 4px 2px; } .mct .ct { display: flex; align-items: center; gap: 12px; min-width: 0; } .mct .cn { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; } .mct .cn small { font-size: 13px; font-weight: 500; color: var(--muted); margin-top: 1px; } .mct .q { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgba(229, 88, 77, .14); color: #E5584D; font-weight: 700; flex: none; }
+  .lr.dbt { padding-top: 9px; padding-bottom: 9px; }
+  .lr.dbt em { font-style: normal; color: var(--gold); font-weight: 600; }
+  .undo { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--gold-soft); color: var(--gold); }
   .lr b.gold { color: var(--gold); font-weight: 600; }
   .rsw { display: flex; flex-direction: column; gap: 10px; animation: rise2 .3s cubic-bezier(.2, .8, .2, 1) both; }
   .rs, .rr { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 9px 14px; text-align: left; }

@@ -1,5 +1,6 @@
 // Перевод интерфейса: русская фраза → English. Чего здесь нет, остаётся по-русски.
 export default {
+  "Списать": "Write off",
   "Долг по этой операции уже списан": "The debt for this operation is already written off",
   "Списано с долга": "Written off the debt",
   "Списать с долга": "Write off the debt",
