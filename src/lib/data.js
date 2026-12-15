@@ -48,7 +48,8 @@ export async function loadHome() {
     ...mons.map((d) => sb.rpc('month_summary', { p_month: first(d.getUTCFullYear(), d.getUTCMonth()) }))
   ]);
   for (const r of [bal, cats, accs, rec, plans, ...sums]) if (r.error) throw r.error;
-  const latest = list.slice(0, 12);
+  // тихие списания долга в общих списках не показываются (в истории счёта должника они есть)
+  const latest = list.filter((t) => !isQuiet(t)).slice(0, 12);
 
   const catMap = new Map(cats.data.map((c) => [c.id, c]));
   const total = bal.data.filter((a) => !a.is_foreign).reduce((s, a) => s + Number(a.balance), 0);
@@ -327,6 +328,9 @@ export async function createAccount({ type, name, names, icon, currency, budgetS
 // Пустышка объединённой пары: перевод «со счёта на тот же счёт», в списках не показывается, баланс не меняет
 const isMarker = (t) => t.action === 'TRANSFER' && t.from_account_id != null && t.from_account_id === t.to_account_id;
 
+// Тихая корректировка: уменьшает долг должника внутри дохода «Возврат долга»
+const isQuiet = (t) => t.action === 'EXPENSE' && t.category_id === CORR_CAT && t.note === BACK_NOTE;
+
 // Помечает переводы, собранные из пары банковских операций (у них есть скрытая пустышка): их можно разъединить свайпом
 function flagPaired(raw, ops) {
   const ms = raw.filter(isMarker);
@@ -382,7 +386,7 @@ export async function loadOpsRange(a, b) {
   const every = await allOps();
   const rows = every.filter((t) => { const d = Date.parse(t.date); return d >= from && d < to; });
   const { cm, am, sc, sp } = await loadRefs();
-  const ops = rows.filter((t) => !isMarker(t)).map((t) => mapOp(t, cm, am, sc, sp));
+  const ops = rows.filter((t) => !isMarker(t) && !isQuiet(t)).map((t) => mapOp(t, cm, am, sc, sp));
   countReturns(ops, linkReturns(every).back);
   flagPaired(rows, ops);
   pairRefunds(ops);
@@ -426,7 +430,7 @@ export function opsLoader(key) {
 // Месяцы, в которых есть операции: «2026-10» → сколько операций (для выпадающих списков периода)
 export async function loadOpsMonths() {
   const out = {};
-  for (const t of await opsRows()) { const d = new Date(t.date); const k = d.getFullYear() + '-' + d.getMonth(); out[k] = (out[k] ?? 0) + 1; }
+  for (const t of await opsRows()) { if (isQuiet(t)) continue; const d = new Date(t.date); const k = d.getFullYear() + '-' + d.getMonth(); out[k] = (out[k] ?? 0) + 1; }
   return out;
 }
 
@@ -749,7 +753,14 @@ export async function findWriteOff(id) {
     .eq('note', BACK_NOTE).eq('date', t.data[0].date).in('account_id', list.map((x) => x.id)).limit(1);
   if (r.error) throw r.error;
   const w = r.data[0], who = w && list.find((x) => x.id === w.account_id);
-  return who ? { id: w.id, amount: Number(w.amount), name: who.name, currency: who.currency } : null;
+  if (!who) return null;
+  const h = await sb.from('transactions').select('action,amount,to_amount,account_id,from_account_id,to_account_id')
+    .or(`account_id.eq.${who.id},from_account_id.eq.${who.id},to_account_id.eq.${who.id}`).lte('date', t.data[0].date);
+  if (h.error) throw h.error;
+  const left = h.data.reduce((s, x) => s + (x.action === 'TRANSFER'
+    ? (x.to_account_id === who.id ? Number(x.to_amount ?? x.amount) : 0) - (x.from_account_id === who.id ? Number(x.amount) : 0)
+    : x.action === 'EXPENSE' ? -Number(x.amount) : Number(x.amount)), 0);
+  return { id: w.id, amount: Number(w.amount), name: who.name, currency: who.currency, left: Math.round(left * 100) / 100 };
 }
 
 // value — в валюте долга; сам доход (в т.ч. банковский) не меняется
