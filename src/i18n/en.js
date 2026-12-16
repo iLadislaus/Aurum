@@ -1,5 +1,7 @@
 // Перевод интерфейса: русская фраза → English. Чего здесь нет, остаётся по-русски.
 export default {
+  "Включить": "Turn on",
+  "Уведомления на этом устройстве выключены": "Notifications are off on this device",
   "Списать": "Write off",
   "Долг по этой операции уже списан": "The debt for this operation is already written off",
   "Списано с долга": "Written off the debt",
