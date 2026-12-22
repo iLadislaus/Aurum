@@ -11,7 +11,7 @@
   const iso = (d) => d.toLocaleDateString('sv-SE');
   const nextMonth = () => { const d = new Date(); d.setMonth(d.getMonth() + 1); return iso(d); };
 
-  let name = $state(''), amount = $state(''), cat = $state(null), period = $state('month'), date = $state(nextMonth());
+  let name = $state(''), amount = $state(''), cat = $state(null), period = $state('month'), date = $state(nextMonth()), aliases = $state('');
   let busy = $state(false), err = $state('');
   let cats = $state(peek('cats')?.list ?? []);
   onMount(async () => { try { cats = (await refresh('cats', loadCategories)).list; } catch { /* оставим что есть */ } });
@@ -21,7 +21,7 @@
     if (!np.open) return;
     const e = np.edit;
     name = e?.name ?? ''; amount = e ? String(e.amount).replace('.', ',') : ''; cat = e?.catId ?? null;
-    period = e?.periodKey ?? 'month'; date = e?.date ?? nextMonth(); busy = false; err = '';
+    period = e?.periodKey ?? 'month'; date = e?.date ?? nextMonth(); aliases = e?.aliases?.join(', ') ?? ''; busy = false; err = '';
   });
 
   const num = $derived(Number(String(amount).replace(/\s/g, '').replace(',', '.')) || 0);
@@ -32,7 +32,7 @@
     if (!num) { err = _t('Введите сумму'); return; }
     busy = true; err = '';
     try {
-      await savePlanned({ id: np.edit?.id, name: name.trim(), amount: num, categoryId: cat, period, nextDate: date });
+      await savePlanned({ id: np.edit?.id, name: name.trim(), amount: num, categoryId: cat, period, nextDate: date, aliases });
       await refresh('home', loadHome);
       closeNewPay();
     } catch (e) { err = e.message || _t('Не удалось сохранить'); busy = false; }
@@ -45,6 +45,7 @@
       <label class="r"><span>{_t('Название')}</span><input placeholder={_t('Например, Netflix')} maxlength="40" bind:value={name} oninput={() => (err = '')} /></label>
       <label class="r"><span>{_t('Сумма')}</span><input class="n" inputmode="decimal" placeholder="0" bind:value={amount} oninput={() => (err = '')} /><em>₴</em></label>
     </div>
+    <div class="grp al"><label class="r"><span>{_t('Ещё называется')}</span><input placeholder={_t('Например, Portmone')} maxlength="80" bind:value={aliases} /></label></div>
     <div class="lb">{_t('Категория')}</div>
     <div class="strip">
       {#each list as c (c.id)}
@@ -68,6 +69,7 @@
   .r input.n { font-variant-numeric: tabular-nums; }
   .r input.d { color-scheme: inherit; }
   .r em { font-style: normal; color: var(--muted); }
+  .al { margin-top: 10px; }
   .lb { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 12px 4px 6px; }
   .strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; }
   .strip::-webkit-scrollbar { display: none; }

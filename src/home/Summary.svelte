@@ -74,7 +74,7 @@
         {#each soon as p (p.id)}
           <button class="chip" onclick={onhorizon} aria-label={p.name}>
             <OpAvatar icon={p.icon} name={p.name} size={26} />
-            <span><b>{p.name}</b><small>{p.days <= 0 ? _t('сегодня') : p.days + _t(' дн')} · {money(p.amount)}</small></span>
+            <span><b>{p.name}</b><small>{p.days < 0 ? _t('просрочен') : p.days === 0 ? _t('сегодня') : p.days + _t(' дн')} · {money(p.amount)}</small></span>
           </button>
         {/each}
       </div>

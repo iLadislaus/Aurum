@@ -1,12 +1,13 @@
 <script>
   import { _t } from '../lib/i18n.js';
   import OpAvatar from '../lib/OpAvatar.svelte';
+  import Icon from '../lib/Icon.svelte';
   import SwipeRow from '../lib/SwipeRow.svelte';
   import { longpress } from '../lib/longpress.js';
   import { openCtx } from '../lib/ctxmenu.svelte.js';
   import { openNewPay } from '../lib/newpay.svelte.js';
   import { hz, setRange, inRange, closeHorizon } from '../lib/horizon.svelte.js';
-  import { deletePlanned, loadHome } from '../lib/data.js';
+  import { deletePlanned, payPlanned, loadHome } from '../lib/data.js';
   import { refresh } from '../lib/cache.svelte.js';
   import { money, daysLabel } from '../lib/format.js';
   let { items, shown } = $props();
@@ -16,7 +17,8 @@
 
   const edit = (p) => { closeHorizon(); openNewPay(p); };
   async function remove(p) { try { await deletePlanned(p.id); await refresh('home', loadHome); } catch { /* список останется как был */ } }
-  const menu = (el, p) => openCtx(el, [{ t: _t('Изменить'), icon: 'pen', run: () => edit(p) }, { t: _t('Удалить платёж'), icon: 'trash', danger: true, run: () => remove(p) }]);
+  async function pay(p) { try { await payPlanned(p); await refresh('home', loadHome); } catch { /* список останется как был */ } }
+  const menu = (el, p) => openCtx(el, [{ t: _t('Оплачено'), icon: 'check', run: () => pay(p) }, { t: _t('Изменить'), icon: 'pen', run: () => edit(p) }, { t: _t('Удалить платёж'), icon: 'trash', danger: true, run: () => remove(p) }]);
 </script>
 
 <div class="grp" class:in={shown}>
@@ -29,10 +31,11 @@
       <div class="row" use:longpress={(el) => menu(el, p)}>
         <OpAvatar icon={p.icon} />
         <div class="mid">
-          <div class="t">{p.name}<span class="pill" class:soon={p.days <= 1}>{daysLabel(p.days)}</span></div>
+          <div class="t">{p.name}<span class="pill" class:soon={p.days <= 1}>{p.days < 0 ? _t('просрочен') : daysLabel(p.days)}</span></div>
           <div class="s">{p.cat} · {p.period}</div>
         </div>
         <div class="r">{money(p.amount)}</div>
+        <button class="ok" onclick={(e) => { e.stopPropagation(); pay(p); }} aria-label={_t('Оплачено')}><Icon name="check" size={16} /></button>
       </div>
     </SwipeRow>
   {:else}
@@ -58,6 +61,7 @@
   .pill { margin-left: 8px; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--gold-soft); color: var(--gold); vertical-align: 1px; white-space: nowrap; }
   .pill.soon { background: rgba(215,0,21,.1); color: var(--neg); }
   .r { font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
+  .ok { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--gold-soft); color: var(--gold); border: 0; padding: 0; cursor: pointer; }
   .foot { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--gold-soft); font-size: 14px; color: var(--muted); border-top: .5px solid var(--line); }
   .foot b { color: var(--text); font-weight: 600; white-space: nowrap; }
   .none { margin: 0; padding: 22px 16px 16px; color: var(--muted); font-size: 14px; text-align: center; }
