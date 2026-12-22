@@ -7,6 +7,7 @@ import { offline } from './sync.js';
 import { netDown } from './net.svelte.js';
 import { opsRows, opsFreshSince } from './opsstore.js';
 import { pocketBalances, pocketList } from './pockets.js';
+import { aliasesOf, currentDue, nextDue, findPaid, gap } from './planned.js';
 
 const first = (y, m) => new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
 const MON = MONTHS_SHORT;
@@ -43,7 +44,7 @@ export async function loadHome() {
     sb.from('account_balances').select('id,balance,is_foreign'),
     sb.from('categories').select('id,name,icon,type,is_debt'),
     sb.from('accounts').select('id,name,currency,is_foreign,block,is_monobank'),
-    sb.from('recurring_payments').select('id,name,amount,period,next_date,category_id').eq('active', true).eq('dismissed', false).order('next_date'),
+    sb.from('recurring_payments').select('id,name,pattern,amount,period,next_date,category_id').eq('active', true).eq('dismissed', false).order('next_date'),
     sb.from('budgets').select('category_id,amount').eq('month', first(y, m)),
     ...mons.map((d) => sb.rpc('month_summary', { p_month: first(d.getUTCFullYear(), d.getUTCMonth()) }))
   ]);
@@ -83,17 +84,32 @@ export async function loadHome() {
   const start = total - delta;
   const pct = start > 0 ? (delta / start) * 100 : 0;
 
-  const horizon = rec.data.map((p) => ({
+  // «На горизонте»: оплаченные платежи (нашлась операция) переносятся на следующий срок
+  const plan = rec.data.map((p) => {
+    const name = clean(p.name).split('\n')[0];
+    return { ...p, name, amount: Number(p.amount), aliases: aliasesOf(name, p.pattern), due: currentDue(p.next_date, p.period, day0) };
+  });
+  const paidOps = list.filter((t) => t.action === 'EXPENSE' && !back.has(t.id) && !foreignAcc.has(t.account_id))
+    .map((t) => ({ id: t.id, date: ymd(new Date(t.date)), note: t.note, amount: t.amount }));
+  const paid = findPaid(plan, paidOps);
+  await Promise.all(plan.filter((p) => paid.has(p.id)).map(async (p) => {
+    const next = nextDue(p.due, p.period, day0);
+    // без сети платёж останется как был и перенесётся в следующий раз
+    try { if (!(await movePlanned(p.id, p.next_date, next)).error) p.due = next; } catch { /* позже */ }
+  }));
+  const horizon = plan.map((p) => ({
     id: p.id,
-    name: clean(p.name).split('\n')[0],
+    name: p.name,
     cat: clean(catMap.get(p.category_id)?.name) || _t('Без категории'),
     period: PERIOD[p.period] ?? '',
-    amount: Number(p.amount),
-    days: Math.round((new Date(p.next_date) - new Date(day0)) / 86400000),
+    amount: p.amount,
+    days: gap(day0, p.due),
     icon: catMap.get(p.category_id)?.icon || 'tag',
     catId: p.category_id ?? null,
     periodKey: p.period,
-    date: p.next_date
+    date: p.due,
+    saved: p.next_date,
+    aliases: p.aliases
   }));
 
   const ids = latest.map((t) => t.id);
@@ -639,11 +655,20 @@ export async function saveOp(id, f) {
 }
 
 // Плановый платёж («На горизонте»): новый или (с id) изменённый
-export async function savePlanned({ id, name, amount, categoryId, period, nextDate }) {
-  const row = { name, pattern: name.toLowerCase(), amount, period, next_date: nextDate, category_id: categoryId ?? null };
+export async function savePlanned({ id, name, amount, categoryId, period, nextDate, aliases = '' }) {
+  const row = { name, pattern: [name, ...aliasesOf(name, aliases)].join(', ').toLowerCase(), amount, period, next_date: nextDate, category_id: categoryId ?? null };
   const r = id
     ? await sb.from('recurring_payments').update(row).eq('id', id)
     : await sb.from('recurring_payments').insert({ ...row, active: true, dismissed: false });
+  if (r.error) throw r.error;
+}
+
+// перенос срока; условие на старую дату не даёт перенести дважды с двух устройств
+const movePlanned = (id, from, to) => sb.from('recurring_payments').update({ next_date: to }).eq('id', id).eq('next_date', from);
+
+// кнопка «Оплачено»: расход не создаётся, платёж уходит на следующий срок
+export async function payPlanned(p) {
+  const r = await movePlanned(p.id, p.saved, nextDue(p.date, p.periodKey, ymd(new Date())));
   if (r.error) throw r.error;
 }
 

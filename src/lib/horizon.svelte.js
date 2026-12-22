@@ -7,7 +7,7 @@ export const RANGE_DAYS = { d: 14, m: 30 };
 export const RANGE_NAME = { d: _t('14 дней'), m: _t('Месяц') };
 export const setRange = (r) => { hz.range = r; try { localStorage.setItem(KEY, r); } catch { /* не страшно */ } };
 // платежи, которые попадают в выбранный срок, по возрастанию даты
-export const inRange = (items, r) => [...items].filter((p) => p.days >= 0 && p.days <= RANGE_DAYS[r]).sort((a, b) => a.days - b.days);
+export const inRange = (items, r) => [...items].filter((p) => p.days <= RANGE_DAYS[r]).sort((a, b) => a.days - b.days);
 // где у экрана нижний край карточки баланса: окно появляется чуть ниже него
 export function anchorTop() {
   const el = typeof document !== 'undefined' && document.getElementById('hz-anchor');
